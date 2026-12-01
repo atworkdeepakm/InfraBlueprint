@@ -1,0 +1,3419 @@
+{
+  "id": "dell-networker",
+  "domainId": "backup",
+  "brand": "Dell Technologies",
+  "deviceFamily": "NetWorker",
+  "architectureSummary": "Enterprise centralized Backup & Data Protection control plane consisting of AUTHC (Java/Tomcat REST API v3 on Port 9090), nsrd / nsrmmdbd / nsrjobd core daemons, Dedicated Storage Nodes, and PowerProtect Data Domain DD Boost target devices.",
+  "lastVerifiedDate": "2026-12-01",
+  "verificationBadge": "Official Guide Modeled",
+  "honestLimitations": [
+    "NEVER run unbounded GET /nwrestapi/v3/global/backups or /jobs in large environments — always apply ?q=saveTime:[NOW-7DAYS TO NOW] / ?q=endTime:[NOW-24HOURS TO NOW] to prevent Tomcat JVM OOM/500 timeouts.",
+    "Wait-state/legacy NetWorker 9.2 and 18.x lack full REST API v3 endpoints — switch to Linux/NVE Native CLI (mminfo -xc, + nsradmin).",
+    "NetWorker EOS dates and Dell DSA CVE advisories CANNOT be pulled from the appliance — join externally from an External Master Lifecycle DB on NetWorker Version + OS Platform."
+  ],
+  "clientChecklistHeader": "Dell NetWorker — Read-Only Collection Prerequisites",
+  "clientSetupStepsMarkdown": "Dell NetWorker — Client Read-Only Onboarding Guide\n==================================================\n\nTarget Endpoint: NetWorker Server FQDN / IP (nsrserverhost)\nRequired Port:   HTTPS TCP 9090 (REST API v3 & NWUI) or SSH TCP 22 (Linux/NVE CLI)\nRequired Group:  Monitors (NSR usergroup — never Application Administrators or Security Administrators)\n\nOption 1: NWUI / NMC Web GUI (~2 mins)\n  1. Open https://<NW_SERVER>:9090/nwui (or NMC :9000) as Administrator.\n  2. Navigate to Authentication Server -> Local Users -> Create user collector_ro.\n  3. Open Server -> User Groups -> Monitors and add user=collector_ro,host=* to Users.\n  4. Share only Server FQDN, Port 9090 reachability confirmation, and collector_ro credentials.\n\nOption 2: NetWorker Server CLI (~1 min)\n  1. Create local AUTHC user via authc_mgmt.\n  2. Add user=collector_ro,host=* to NSR usergroup Monitors via nsradmin.",
+  "prerequisiteSummary": {
+    "targetLabel": "Target Server",
+    "targetValue": "NetWorker Server (nsrserverhost)",
+    "targetSub": "Primary NetWorker server FQDN/IP hosting AUTHC & REST v3.",
+    "roleValue": "Monitors",
+    "neverRolesLabel": "Never Application Administrators",
+    "roleSub": "NSR usergroup granting strictly read-only monitoring & catalog queries.",
+    "portSummaryByMethod": {
+      "rest_v3": {
+        "title": "HTTPS TCP 9090",
+        "sub": "REST API v3 (/nwrestapi/v3/global) via Tomcat on TCP 9090."
+      },
+      "ssh_cli": {
+        "title": "SSH TCP 22",
+        "sub": "SSH access to NVE / Linux server for mminfo -xc, & nsradmin."
+      },
+      "web_ui": {
+        "title": "HTTPS TCP 9090 / 9000",
+        "sub": "NWUI web portal (:9090/nwui) or NMC (:9000) console."
+      }
+    },
+    "authSummaryByMethod": {
+      "rest_v3": {
+        "title": "HTTP Basic Auth (AUTHC)",
+        "sub": "Local or AD AUTHC user scoped to NSR usergroup = Monitors."
+      },
+      "ssh_cli": {
+        "title": "SSH Key / OS Read-Only + Monitors",
+        "sub": "SSH user allowed to run mminfo -m/-av and nsradmin print queries."
+      },
+      "web_ui": {
+        "title": "NWUI / NMC Read-Only Login",
+        "sub": "Interactive AUTHC login mapped to Monitors usergroup."
+      }
+    }
+  },
+  "onboardingGuide": {
+    "guiTabLabel": "Option 1: NWUI / NMC Web GUI (~2 mins)",
+    "guiSteps": [
+      "Open https://<NW_SERVER>:9090/nwui (or NetWorker Management Console) and log in as Administrator.",
+      "Navigate to Server / Authentication Server -> Local Users and create user collector_ro with a strong password.",
+      "Navigate to Server -> User Groups -> open Monitors, and add user=collector_ro,host=* to the Users list.",
+      "Ensure collector_ro is NOT present in Application Administrators or Security Administrators.",
+      "Share ONLY: (a) NetWorker Server FQDN/IP, (b) TCP 9090 firewall confirmation, and (c) collector_ro credentials."
+    ],
+    "cliTabLabel": "Option 2: NetWorker Server CLI (~1 min)",
+    "cliSteps": [
+      "SSH into the NetWorker Server / NVE appliance (TCP 22) as root / administrator.",
+      "Create the AUTHC local user collector_ro with authc_mgmt.",
+      "Append user=collector_ro,host=* to the Monitors NSR usergroup using nsradmin."
+    ],
+    "cliCodeBlock": "# 1. Create the local AUTHC user\nauthc_mgmt -u Administrator -p \"<AdminPassword>\" -e add-user -D user-name=collector_ro -D user-password=\"<ReadOnlyPassword>\"\n\n# 2. Bind collector_ro strictly to the Monitors read-only usergroup\nprintf \". type: NSR usergroup; name: Monitors\\nupdate users: + \\\"user=collector_ro,host=*\\\"\\n\" | nsradmin -s localhost -i -",
+    "verifyTabLabel": "Step 3: 1-Min Verification Test",
+    "verifyProbes": [
+      {
+        "label": "1. REST v3 Catalog Probe — expects HTTP 200 OK with /nwrestapi/v3/global links",
+        "command": "curl -sk -u collector_ro:\"<READONLY_PASS>\" https://<NW_SERVER>:9090/nwrestapi/v3"
+      },
+      {
+        "label": "2. Server Statistics Query — expects HTTP 200 OK JSON with version & runningSessions",
+        "command": "curl -sk -u collector_ro:\"<READONLY_PASS>\" -H \"Accept: application/json\" https://<NW_SERVER>:9090/nwrestapi/v3/global/serverstatistics"
+      }
+    ],
+    "plainTextGuide": "SUBJECT: Dell NetWorker — Read-Only Collection Prerequisites\n\n1. SUMMARY PREREQUISITES\n   - Target Endpoint: NetWorker Server FQDN / IP\n   - Network Port:    HTTPS TCP 9090 (REST API v3) or SSH TCP 22 (Linux/NVE CLI)\n   - Read-Only Group: Monitors (NSR usergroup — never Application Administrators)\n   - Authentication:  HTTP Basic Auth via AUTHC (Port 9090)\n\n2. OPTION 1 — NWUI / NMC WEB GUI (~2 MINS)\n   Step 1: Open https://<NW_SERVER>:9090/nwui as Administrator.\n   Step 2: Create AUTHC local user collector_ro.\n   Step 3: Open Server -> User Groups -> Monitors -> add user=collector_ro,host=*.\n\n3. OPTION 2 — SERVER CLI (~1 MIN)\n   authc_mgmt -u Administrator -p \"<AdminPassword>\" -e add-user -D user-name=collector_ro -D user-password=\"<ReadOnlyPassword>\"\n   printf \". type: NSR usergroup; name: Monitors\\nupdate users: + \\\"user=collector_ro,host=*\\\"\\n\" | nsradmin -s localhost -i -\n\n4. STEP 3 — VERIFICATION TEST (COLLECTOR HOST)\n   curl -sk -u collector_ro:\"<READONLY_PASS>\" https://<NW_SERVER>:9090/nwrestapi/v3/global/serverstatistics"
+  },
+  "authFlowBannerByMethod": {
+    "rest_v3": "Auth Flow: HTTP Basic Auth via AUTHC on HTTPS TCP 9090 (NSR usergroup: Monitors)  ->  GET /nwrestapi/v3/global/*",
+    "ssh_cli": "Auth Flow: SSH TCP 22 to NVE / Linux Server  ->  mminfo -xc, + nsradmin print + jobquery (Read-Only)",
+    "web_ui": "Auth Flow: HTTPS TCP 9090/9000 Browser Login (Monitors)  ->  NWUI / NMC manual table CSV exports"
+  },
+  "hardwareTiers": [
+    {
+      "id": "nw-nve",
+      "name": "NetWorker Virtual Edition (NVE)",
+      "tagline": "Pre-hardened SLES Linux OVA Appliance (VMware / Hyper-V)",
+      "mediaType": "Virtual Appliance (SLES 15 SP5 + Built-In PostgreSQL/NMC/NWUI)",
+      "targetWorkload": "Enterprise Data Center Primary Backup Server & vProxy Orchestration",
+      "models": [
+        "NVE-Small",
+        "NVE-Medium",
+        "NVE-Large",
+        "NVE-XLarge"
+      ],
+      "rawCapacityRange": "Up to 20,000+ Clients / Metadata DB",
+      "effectiveCapacityRange": "Backed by PowerProtect DD (PB Scale)",
+      "protocols": [
+        "REST API v3 (:9090)",
+        "DD Boost (TCP 2049/2051)",
+        "SSH (TCP 22)"
+      ],
+      "typicalLatency": "N/A (Control Plane & Metadata)",
+      "controllerArchitecture": "Pre-hardened Single OVA with AUTHC + nsrd + NWUI on Port 9090",
+      "supportStatus": "Current Recommended Platform (19.10–19.11+)"
+    },
+    {
+      "id": "nw-linux-dd",
+      "name": "Enterprise Linux Server + DD Boost",
+      "tagline": "RHEL / SLES Primary Server + Dedicated Storage Nodes",
+      "mediaType": "Bare-Metal / VM Linux + Multi-Node PowerProtect Data Domain Targets",
+      "targetWorkload": "High-throughput database backups (Oracle RMAN, SQL, SAP HANA) over DD Boost",
+      "models": [
+        "RHEL 8/9 + DD6900/DD9400/DD9900",
+        "SLES 15 + DD Boost"
+      ],
+      "rawCapacityRange": "Multi-PB DD Boost Storage Pool",
+      "effectiveCapacityRange": "10:1 – 50:1 DD Inline Deduplication",
+      "protocols": [
+        "REST API v3 (:9090)",
+        "DD Boost over IP / FC",
+        "SSH (TCP 22)"
+      ],
+      "typicalLatency": "N/A (Control Plane + Data Domain Targets)",
+      "controllerArchitecture": "Primary nsrd Server + Dedicated Storage Nodes",
+      "supportStatus": "Current Active (19.x)"
+    },
+    {
+      "id": "nw-win-hybrid",
+      "name": "Windows / Hybrid Enterprise Server",
+      "tagline": "Windows Primary Server + CloudBoost / Tape Library Tiering",
+      "mediaType": "Windows Server + DD Boost + CloudBoost Object / LTO Tape Libraries",
+      "targetWorkload": "Mixed Windows VSS/Hyper-V workloads with long-term Cloud or Tape clone tiering",
+      "models": [
+        "Windows Server 2019/2022 Primary",
+        "CloudBoost / Scalar Tape"
+      ],
+      "rawCapacityRange": "Hybrid Disk + Cloud/Tape",
+      "effectiveCapacityRange": "Multi-PB Archive",
+      "protocols": [
+        "REST API v3 (:9090)",
+        "DD Boost",
+        "S3 CloudBoost / SCSI Tape"
+      ],
+      "typicalLatency": "N/A (Control Plane)",
+      "controllerArchitecture": "Windows NetWorker Server + Mixed Storage Nodes",
+      "supportStatus": "Current Active (19.x)"
+    }
+  ],
+  "versions": [
+    {
+      "id": "nw-19.10-19.11",
+      "label": "NetWorker 19.10 – 19.11+",
+      "shortLabel": "19.10 – 19.11+",
+      "supportStatus": "Current Active",
+      "restApiVersion": "REST API v3 (Port 9090)",
+      "methodSupport": {
+        "rest_v3": {
+          "status": "preferred",
+          "badge": "Preferred (REST v3)"
+        },
+        "ssh_cli": {
+          "status": "supported",
+          "badge": "Supported Fallback"
+        },
+        "web_ui": {
+          "status": "fallback",
+          "badge": "Manual Verification"
+        }
+      },
+      "deltaAlert": {
+        "severity": "info",
+        "title": "NetWorker 19.10 – 19.11+ Verified Schema Active",
+        "summary": "All 13 REST API v3 GET endpoints (/nwrestapi/v3/global/*) are 100% mapped (0 Unmapped).",
+        "bullets": [
+          "Always scope /backups and /jobs queries with ?q=saveTime:[...] / ?q=endTime:[...] windows.",
+          "Assign collector_ro strictly to NSR usergroup = Monitors."
+        ]
+      }
+    },
+    {
+      "id": "nw-19.7-19.9",
+      "label": "NetWorker 19.7 – 19.9",
+      "shortLabel": "19.7 – 19.9",
+      "supportStatus": "Supported (19.x)",
+      "restApiVersion": "REST API v3 (Port 9090)",
+      "methodSupport": {
+        "rest_v3": {
+          "status": "preferred",
+          "badge": "Preferred (REST v3)"
+        },
+        "ssh_cli": {
+          "status": "supported",
+          "badge": "Supported Fallback"
+        },
+        "web_ui": {
+          "status": "fallback",
+          "badge": "Manual Verification"
+        }
+      },
+      "deltaAlert": {
+        "severity": "warning",
+        "title": "NetWorker 19.7 – 19.9 Release Notes",
+        "summary": "REST API v3 endpoints match 19.10+; NWUI lacks a few newer policy clone widgets present in 19.11.",
+        "bullets": [
+          "Recommend Python REST v3 collector over manual NWUI exports."
+        ]
+      }
+    },
+    {
+      "id": "nw-9.2-18.x",
+      "label": "NetWorker 9.2 / 18.x (Legacy)",
+      "shortLabel": "9.2 / 18.x",
+      "supportStatus": "Older Supported Bridge",
+      "restApiVersion": "Legacy Pre-v3 REST (Incomplete)",
+      "methodSupport": {
+        "rest_v3": {
+          "status": "unsupported",
+          "badge": "Incomplete on 9.2/18.x",
+          "reason": "Full /nwrestapi/v3/global endpoints require NetWorker 19.7+. Use SSH CLI (mminfo -xc, + nsradmin)."
+        },
+        "ssh_cli": {
+          "status": "preferred",
+          "badge": "Recommended on Legacy",
+          "reason": "mminfo -xc, and nsradmin work consistently across 9.2, 18.x, and 19.x"
+        },
+        "web_ui": {
+          "status": "fallback",
+          "badge": "Manual Verification"
+        }
+      },
+      "deltaAlert": {
+        "severity": "critical",
+        "title": "NetWorker 9.2 / 18.x Alert — Use Linux / NVE Native CLI",
+        "summary": "Legacy 9.2 / 18.x lacks full /nwrestapi/v3/global/* coverage. Switch to SSH CLI (mminfo -xc, + nsradmin).",
+        "recommendedMethod": "ssh_cli",
+        "bullets": [
+          "Run mminfo -av -xc, and nsradmin print queries over SSH TCP 22 cleanly across legacy releases."
+        ]
+      },
+      "endpointOverrides": {
+        "nw-rest-stats": {
+          "status": "unavailable",
+          "note": "Full /nwrestapi/v3/global coverage requires NetWorker 19.7+. Switch to Linux/NVE Native CLI (mminfo/nsradmin)."
+        },
+        "nw-rest-clients": {
+          "status": "unavailable",
+          "note": "Full /nwrestapi/v3/global coverage requires NetWorker 19.7+. Switch to Linux/NVE Native CLI (mminfo/nsradmin)."
+        },
+        "nw-rest-pgroups": {
+          "status": "unavailable",
+          "note": "Full /nwrestapi/v3/global coverage requires NetWorker 19.7+. Switch to Linux/NVE Native CLI (mminfo/nsradmin)."
+        },
+        "nw-rest-policies": {
+          "status": "unavailable",
+          "note": "Full /nwrestapi/v3/global coverage requires NetWorker 19.7+. Switch to Linux/NVE Native CLI (mminfo/nsradmin)."
+        },
+        "nw-rest-devices": {
+          "status": "unavailable",
+          "note": "Full /nwrestapi/v3/global coverage requires NetWorker 19.7+. Switch to Linux/NVE Native CLI (mminfo/nsradmin)."
+        },
+        "nw-rest-pools": {
+          "status": "unavailable",
+          "note": "Full /nwrestapi/v3/global coverage requires NetWorker 19.7+. Switch to Linux/NVE Native CLI (mminfo/nsradmin)."
+        },
+        "nw-rest-volumes": {
+          "status": "unavailable",
+          "note": "Full /nwrestapi/v3/global coverage requires NetWorker 19.7+. Switch to Linux/NVE Native CLI (mminfo/nsradmin)."
+        },
+        "nw-rest-snodes": {
+          "status": "unavailable",
+          "note": "Full /nwrestapi/v3/global coverage requires NetWorker 19.7+. Switch to Linux/NVE Native CLI (mminfo/nsradmin)."
+        },
+        "nw-rest-dd": {
+          "status": "unavailable",
+          "note": "Full /nwrestapi/v3/global coverage requires NetWorker 19.7+. Switch to Linux/NVE Native CLI (mminfo/nsradmin)."
+        },
+        "nw-rest-backups": {
+          "status": "unavailable",
+          "note": "Full /nwrestapi/v3/global coverage requires NetWorker 19.7+. Switch to Linux/NVE Native CLI (mminfo/nsradmin)."
+        },
+        "nw-rest-jobs": {
+          "status": "unavailable",
+          "note": "Full /nwrestapi/v3/global coverage requires NetWorker 19.7+. Switch to Linux/NVE Native CLI (mminfo/nsradmin)."
+        },
+        "nw-rest-alerts": {
+          "status": "unavailable",
+          "note": "Full /nwrestapi/v3/global coverage requires NetWorker 19.7+. Switch to Linux/NVE Native CLI (mminfo/nsradmin)."
+        },
+        "nw-rest-ugrp": {
+          "status": "unavailable",
+          "note": "Full /nwrestapi/v3/global coverage requires NetWorker 19.7+. Switch to Linux/NVE Native CLI (mminfo/nsradmin)."
+        }
+      },
+      "headerOverrides": {
+        "nw-hdr-dd-ser": {
+          "available": false,
+          "rawFieldPathOverride": null,
+          "note": "/datadomainsystems REST v3 endpoint requires NetWorker 19.x+."
+        },
+        "nw-hdr-dd-os": {
+          "available": false,
+          "rawFieldPathOverride": null,
+          "note": "/datadomainsystems REST v3 endpoint requires NetWorker 19.x+."
+        },
+        "nw-hdr-cli-bbb": {
+          "available": false,
+          "rawFieldPathOverride": null,
+          "note": "blockBasedBackup attribute missing in legacy nsradmin schema."
+        }
+      }
+    }
+  ],
+  "collectionMethods": [
+    {
+      "id": "rest_v3",
+      "label": "REST API v3 (nwrestapi)",
+      "shortLabel": "REST API v3",
+      "priorityRank": 1,
+      "transport": "HTTPS (TCP 9090)",
+      "outputFormat": "Structured JSON (AUTHC Basic Auth)",
+      "automationReadiness": "Highest — direct HTTP Basic Auth JSON via Tomcat :9090",
+      "attributeCoverage": "100% coverage across 13 verified global GET endpoints",
+      "limitations": "Requires NetWorker 19.x+; must filter /backups and /jobs by time",
+      "scriptConfig": {
+        "mode": "two-file-script",
+        "scriptPreset": "nw_rest_v3",
+        "preferredLanguageNote": "Python 3 is the standard cross-platform collector for NetWorker REST API v3 (Port 9090 AUTHC + ?q= filters); PowerShell 7+ supports Windows jump hosts.",
+        "supportedLanguages": [
+          "python",
+          "powershell"
+        ]
+      }
+    },
+    {
+      "id": "ssh_cli",
+      "label": "Linux / NVE Native CLI",
+      "shortLabel": "SSH CLI",
+      "priorityRank": 2,
+      "transport": "SSH (TCP 22)",
+      "outputFormat": "mminfo -xc, CSV + nsradmin text",
+      "automationReadiness": "High — works identically across NVE (SLES), RHEL, and Legacy 9.x/18.x",
+      "attributeCoverage": "~92% coverage",
+      "limitations": "Omits REST-only Data Domain REST summary attributes on older builds",
+      "scriptConfig": {
+        "mode": "two-file-script",
+        "scriptPreset": "nw_ssh_cli",
+        "preferredLanguageNote": "Bash is the sole native shell on NetWorker Virtual Edition (NVE / SLES) and Linux servers for mminfo -xc, and nsradmin read-only queries.",
+        "supportedLanguages": [
+          "bash"
+        ]
+      }
+    },
+    {
+      "id": "web_ui",
+      "label": "NWUI / NMC Console",
+      "shortLabel": "NWUI / NMC",
+      "priorityRank": 3,
+      "transport": "HTTPS (TCP 9090 / 9000)",
+      "outputFormat": "Manual visual + partial CSV",
+      "automationReadiness": "Manual Only",
+      "attributeCoverage": "~45% coverage",
+      "limitations": "Interactive GUI only; omits full save set byte catalogs and DD serials",
+      "scriptConfig": {
+        "mode": "manual-runbook",
+        "preferredLanguageNote": "NWUI (:9090/nwui) and NMC (:9000) are manual operator inspection consoles — no automated script applies.",
+        "runbookSteps": [
+          "Open https://<NW_SERVER>:9090/nwui in a browser and log in as collector_ro (Monitors usergroup).",
+          "On Dashboard & Server summary, record Server FQDN, NetWorker Version build string, OS platform, and running session counts.",
+          "Navigate to Protection -> Clients and click Export CSV (save as nwui_clients_export.csv).",
+          "Navigate to Protection -> Policies & Devices to verify active backup pools and Data Domain targets.",
+          "Navigate to Monitoring -> Jobs & Alerts, filter last 24 hours, and click Export CSV (save as nwui_monitoring_jobs.csv)."
+        ]
+      }
+    }
+  ],
+  "officialGuides": [
+    {
+      "title": "Dell Developer Portal — NetWorker REST API v3",
+      "url": "https://developer.dell.com/apis",
+      "docVersionScope": "REST API v3 (/nwrestapi/v3/global/*)",
+      "verificationBadge": "Official Guide Modeled",
+      "lastVerifiedDate": "2026-12-01",
+      "description": "Official Dell OpenAPI reference for NetWorker REST API v3 endpoints and ?q= query filtering."
+    },
+    {
+      "title": "Dell NetWorker Product Support & Admin Guides",
+      "url": "https://www.dell.com/support/home/en-us/product-support/product/networker/docs",
+      "docVersionScope": "NetWorker 19.7 – 19.11+ & NVE",
+      "verificationBadge": "Official Guide Modeled",
+      "lastVerifiedDate": "2026-12-01",
+      "description": "NetWorker Security Configuration Guide (AUTHC & Monitors usergroup), Administration Guide, and Command Reference."
+    },
+    {
+      "title": "NetWorker Command Reference (mminfo / nsradmin)",
+      "url": "https://www.dell.com/support/manuals/en-us/networker/",
+      "docVersionScope": "mminfo -xc, & nsradmin Reference",
+      "verificationBadge": "Official Guide Modeled",
+      "lastVerifiedDate": "2026-12-01",
+      "description": "Official syntax for read-only mminfo CSV reports and nsradmin NSR resource queries."
+    }
+  ],
+  "networkRequirements": [
+    {
+      "protocol": "HTTPS (TLS 1.2+)",
+      "port": "TCP 9090",
+      "direction": "Collector -> NetWorker Server (AUTHC + REST v3)",
+      "methods": [
+        "rest_v3",
+        "web_ui"
+      ],
+      "purpose": "NetWorker REST API v3 JSON queries (/nwrestapi/v3/global) and NWUI console",
+      "notes": "NMC legacy Java console also uses TCP 9000 if used manually."
+    },
+    {
+      "protocol": "SSH",
+      "port": "TCP 22",
+      "direction": "Collector -> NetWorker Server / NVE",
+      "methods": [
+        "ssh_cli"
+      ],
+      "purpose": "Native mminfo -xc,, nsradmin, and jobquery execution over SSH",
+      "notes": "Preferred bridge for legacy 9.2 / 18.x environments."
+    }
+  ],
+  "authMethods": [
+    {
+      "id": "nw-auth-basic",
+      "method": "rest_v3",
+      "title": "HTTP Basic Auth via AUTHC (Monitors)",
+      "roleRequired": "Monitors",
+      "neverRequestRoles": [
+        "Application Administrators",
+        "Security Administrators"
+      ],
+      "endpointOrCommand": "HTTPS :9090 with Authorization: Basic <base64(user:pass)>",
+      "sessionHeaderOrMechanism": "AUTHC validates Basic credentials and authorizes via NSR usergroup",
+      "readOnlyGuarantee": "Monitors group blocks all backup/restore/config mutations.",
+      "steps": [
+        "authc_mgmt ... add-user collector_ro",
+        "nsradmin: update NSR usergroup Monitors -> add user=collector_ro,host=*"
+      ]
+    },
+    {
+      "id": "nw-auth-ssh",
+      "method": "ssh_cli",
+      "title": "SSH + Monitors Read-Only User",
+      "roleRequired": "Monitors",
+      "neverRequestRoles": [
+        "Application Administrators",
+        "Security Administrators"
+      ],
+      "endpointOrCommand": "mminfo -av -xc, / nsradmin print",
+      "sessionHeaderOrMechanism": "SSH TCP 22 authenticated session",
+      "readOnlyGuarantee": "Collects only print/query outputs without mutating NSR resources.",
+      "steps": [
+        "Verify collector user can execute mminfo -m and nsradmin print"
+      ]
+    }
+  ],
+  "commands": [
+    {
+      "id": "nw-rest-ver",
+      "method": "rest_v3",
+      "kind": "discovery",
+      "minUseCase": "infra",
+      "httpMethod": "GET",
+      "commandOrPath": "/nwrestapi/v3",
+      "targetFileName": "nw_api_version.json",
+      "paginationNotes": "Requires HTTP Basic Auth (AUTHC) on Port 9090; returns global catalog links.",
+      "feedsTabs": [
+        "Server Summary"
+      ],
+      "description": "Probes NetWorker REST API v3 root using AUTHC read-only Monitors credentials."
+    },
+    {
+      "id": "nw-rest-stats",
+      "method": "rest_v3",
+      "kind": "data",
+      "minUseCase": "infra",
+      "httpMethod": "GET",
+      "commandOrPath": "/nwrestapi/v3/global/serverstatistics",
+      "apiPathSuffix": "serverstatistics",
+      "targetFileName": "nw_serverstatistics.json",
+      "feedsTabs": [
+        "Server Summary",
+        "Vulnerabilities"
+      ],
+      "description": "Server hostname, NetWorker release build, OS platform, active sessions, and protected bytes."
+    },
+    {
+      "id": "nw-rest-clients",
+      "method": "rest_v3",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/nwrestapi/v3/global/clients",
+      "apiPathSuffix": "clients",
+      "targetFileName": "nw_clients.json",
+      "feedsTabs": [
+        "Server Summary",
+        "Protected Clients"
+      ],
+      "description": "Protected backup clients, clientIds, save sets, parallelism, BBB flags, and storage node affinity."
+    },
+    {
+      "id": "nw-rest-pgroups",
+      "method": "rest_v3",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/nwrestapi/v3/global/protectiongroups",
+      "apiPathSuffix": "protectiongroups",
+      "targetFileName": "nw_protectiongroups.json",
+      "feedsTabs": [
+        "Protected Clients",
+        "Policies & Workflows"
+      ],
+      "description": "Protection Groups linking clients and VMware work items into policies."
+    },
+    {
+      "id": "nw-rest-policies",
+      "method": "rest_v3",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/nwrestapi/v3/global/protectionpolicies",
+      "apiPathSuffix": "protectionpolicies",
+      "targetFileName": "nw_protectionpolicies.json",
+      "feedsTabs": [
+        "Policies & Workflows"
+      ],
+      "description": "Protection Policies, Workflows, schedules, retention periods, and target media pools."
+    },
+    {
+      "id": "nw-rest-devices",
+      "method": "rest_v3",
+      "kind": "data",
+      "minUseCase": "infra",
+      "httpMethod": "GET",
+      "commandOrPath": "/nwrestapi/v3/global/devices",
+      "apiPathSuffix": "devices",
+      "targetFileName": "nw_devices.json",
+      "feedsTabs": [
+        "Server Summary",
+        "Storage Devices & DD"
+      ],
+      "description": "DD Boost, AFTD, CloudBoost, and tape devices with target pool and maxSession limits."
+    },
+    {
+      "id": "nw-rest-pools",
+      "method": "rest_v3",
+      "kind": "data",
+      "minUseCase": "infra",
+      "httpMethod": "GET",
+      "commandOrPath": "/nwrestapi/v3/global/pools",
+      "apiPathSuffix": "pools",
+      "targetFileName": "nw_pools.json",
+      "feedsTabs": [
+        "Media Pools & Volumes"
+      ],
+      "description": "Media pools (Backup vs Backup Clone), label templates, and index storage settings."
+    },
+    {
+      "id": "nw-rest-volumes",
+      "method": "rest_v3",
+      "kind": "data",
+      "minUseCase": "infra",
+      "httpMethod": "GET",
+      "commandOrPath": "/nwrestapi/v3/global/volumes",
+      "apiPathSuffix": "volumes",
+      "targetFileName": "nw_volumes.json",
+      "feedsTabs": [
+        "Media Pools & Volumes"
+      ],
+      "description": "Mounted media volumes with pool binding, state, and raw writtenBytes."
+    },
+    {
+      "id": "nw-rest-snodes",
+      "method": "rest_v3",
+      "kind": "data",
+      "minUseCase": "infra",
+      "httpMethod": "GET",
+      "commandOrPath": "/nwrestapi/v3/global/storagenodes",
+      "apiPathSuffix": "storagenodes",
+      "targetFileName": "nw_storagenodes.json",
+      "feedsTabs": [
+        "Server Summary",
+        "Storage Nodes"
+      ],
+      "description": "Primary and dedicated Storage Nodes with OS, NetWorker version, and maxSessions."
+    },
+    {
+      "id": "nw-rest-dd",
+      "method": "rest_v3",
+      "kind": "data",
+      "minUseCase": "infra",
+      "httpMethod": "GET",
+      "commandOrPath": "/nwrestapi/v3/global/datadomainsystems",
+      "apiPathSuffix": "datadomainsystems",
+      "targetFileName": "nw_datadomainsystems.json",
+      "feedsTabs": [
+        "Storage Devices & DD"
+      ],
+      "description": "Integrated PowerProtect Data Domain appliances, DDOS versions, serials, and capacity."
+    },
+    {
+      "id": "nw-rest-backups",
+      "method": "rest_v3",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/nwrestapi/v3/global/backups?q=saveTime:[NOW-7DAYS TO NOW]",
+      "apiPathSuffix": "backups?q=saveTime:[NOW-7DAYS%20TO%20NOW]",
+      "targetFileName": "nw_backups_7d.json",
+      "feedsTabs": [
+        "Save Set Catalog (7d)"
+      ],
+      "description": "Time-bounded 7-day Save Set (backup) catalog preventing Tomcat JVM timeouts."
+    },
+    {
+      "id": "nw-rest-jobs",
+      "method": "rest_v3",
+      "kind": "data",
+      "minUseCase": "migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/nwrestapi/v3/global/jobs?q=endTime:[NOW-24HOURS TO NOW]",
+      "apiPathSuffix": "jobs?q=endTime:[NOW-24HOURS%20TO%20NOW]",
+      "targetFileName": "nw_jobs_24h.json",
+      "feedsTabs": [
+        "Server Summary",
+        "Backup Jobs & Alerts"
+      ],
+      "description": "Time-bounded 24-hour workflow & savegroup execution status and completion results."
+    },
+    {
+      "id": "nw-rest-alerts",
+      "method": "rest_v3",
+      "kind": "data",
+      "minUseCase": "migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/nwrestapi/v3/global/alerts",
+      "apiPathSuffix": "alerts",
+      "targetFileName": "nw_alerts.json",
+      "feedsTabs": [
+        "Backup Jobs & Alerts"
+      ],
+      "description": "Active and historical NetWorker server health alerts and severity codes."
+    },
+    {
+      "id": "nw-rest-ugrp",
+      "method": "rest_v3",
+      "kind": "data",
+      "minUseCase": "infra",
+      "httpMethod": "GET",
+      "commandOrPath": "/nwrestapi/v3/global/usergroups",
+      "apiPathSuffix": "usergroups",
+      "targetFileName": "nw_usergroups.json",
+      "feedsTabs": [
+        "RBAC User Groups"
+      ],
+      "description": "NetWorker RBAC user groups confirming least-privilege Monitors assignment."
+    },
+    {
+      "id": "nw-cli-server",
+      "method": "ssh_cli",
+      "kind": "data",
+      "minUseCase": "infra",
+      "commandOrPath": "printf \". type: NSR\\nprint\\n\" | nsradmin -s localhost -i -",
+      "targetFileName": "nw_serverstatistics.csv",
+      "feedsTabs": [
+        "Server Summary",
+        "Vulnerabilities"
+      ],
+      "description": "Queries NSR server version and runtime configuration via nsradmin."
+    },
+    {
+      "id": "nw-cli-clients",
+      "method": "ssh_cli",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "commandOrPath": "printf \". type: NSR client\\nprint\\n\" | nsradmin -s localhost -i -",
+      "targetFileName": "nw_clients.csv",
+      "feedsTabs": [
+        "Server Summary",
+        "Protected Clients"
+      ],
+      "description": "Exports protected client attributes from NSR database."
+    },
+    {
+      "id": "nw-cli-policies",
+      "method": "ssh_cli",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "commandOrPath": "printf \". type: NSR protection policy\\nprint\\n\" | nsradmin -s localhost -i -",
+      "targetFileName": "nw_protectionpolicies.csv",
+      "feedsTabs": [
+        "Policies & Workflows"
+      ],
+      "description": "Exports Protection Policies, workflows, schedules, and retention periods."
+    },
+    {
+      "id": "nw-cli-devices",
+      "method": "ssh_cli",
+      "kind": "data",
+      "minUseCase": "infra",
+      "commandOrPath": "printf \". type: NSR device\\nprint\\n\" | nsradmin -s localhost -i -",
+      "targetFileName": "nw_devices.csv",
+      "feedsTabs": [
+        "Server Summary",
+        "Storage Devices & DD"
+      ],
+      "description": "Exports configured storage devices and target pools."
+    },
+    {
+      "id": "nw-cli-pools",
+      "method": "ssh_cli",
+      "kind": "data",
+      "minUseCase": "infra",
+      "commandOrPath": "printf \". type: NSR pool\\nprint\\n\" | nsradmin -s localhost -i -",
+      "targetFileName": "nw_pools.csv",
+      "feedsTabs": [
+        "Media Pools & Volumes"
+      ],
+      "description": "Exports backup and clone media pool definitions."
+    },
+    {
+      "id": "nw-cli-volumes",
+      "method": "ssh_cli",
+      "kind": "data",
+      "minUseCase": "infra",
+      "commandOrPath": "mminfo -m -xc,",
+      "targetFileName": "nw_volumes.csv",
+      "feedsTabs": [
+        "Media Pools & Volumes"
+      ],
+      "description": "Exports media volume list and written bytes in CSV format."
+    },
+    {
+      "id": "nw-cli-snodes",
+      "method": "ssh_cli",
+      "kind": "data",
+      "minUseCase": "infra",
+      "commandOrPath": "printf \". type: NSR Storage Node\\nprint\\n\" | nsradmin -s localhost -i -",
+      "targetFileName": "nw_storagenodes.csv",
+      "feedsTabs": [
+        "Server Summary",
+        "Storage Nodes"
+      ],
+      "description": "Exports primary and dedicated storage nodes."
+    },
+    {
+      "id": "nw-cli-dd",
+      "method": "ssh_cli",
+      "kind": "data",
+      "minUseCase": "infra",
+      "commandOrPath": "printf \". type: NSR Data Domain\\nprint\\n\" | nsradmin -s localhost -i -",
+      "targetFileName": "nw_datadomainsystems.csv",
+      "feedsTabs": [
+        "Storage Devices & DD"
+      ],
+      "description": "Exports Data Domain system inventory and capacity metrics."
+    },
+    {
+      "id": "nw-cli-backups",
+      "method": "ssh_cli",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "commandOrPath": "mminfo -av -t \"7 days ago\" -xc, -r \"ssid,client,name,level,savetime,ssretent,totalsize,pool\"",
+      "targetFileName": "nw_backups_7d.csv",
+      "feedsTabs": [
+        "Save Set Catalog (7d)"
+      ],
+      "description": "Exports 7-day Save Set catalog in CSV with raw totalsize Bytes."
+    },
+    {
+      "id": "nw-cli-jobs",
+      "method": "ssh_cli",
+      "kind": "data",
+      "minUseCase": "migration",
+      "commandOrPath": "printf \". type: workflow job\\nprint\\n\" | jobquery -s localhost -i -",
+      "targetFileName": "nw_jobs_24h.csv",
+      "feedsTabs": [
+        "Server Summary",
+        "Backup Jobs & Alerts"
+      ],
+      "description": "Queries NetWorker jobsdb for recent workflow job completion states."
+    },
+    {
+      "id": "nw-cli-ugrp",
+      "method": "ssh_cli",
+      "kind": "data",
+      "minUseCase": "infra",
+      "commandOrPath": "printf \". type: NSR usergroup\\nprint\\n\" | nsradmin -s localhost -i -",
+      "targetFileName": "nw_usergroups.csv",
+      "feedsTabs": [
+        "RBAC User Groups"
+      ],
+      "description": "Exports NSR usergroup membership and privileges."
+    },
+    {
+      "id": "nw-ui-dash",
+      "method": "web_ui",
+      "kind": "data",
+      "minUseCase": "infra",
+      "commandOrPath": "NWUI (:9090/nwui) -> Dashboard & Devices",
+      "targetFileName": "nwui_server_summary.txt",
+      "feedsTabs": [
+        "Server Summary",
+        "Storage Devices & DD",
+        "Media Pools & Volumes",
+        "Storage Nodes",
+        "RBAC User Groups",
+        "Vulnerabilities"
+      ],
+      "description": "Record server version, OS, storage nodes, DD systems, and Monitors users."
+    },
+    {
+      "id": "nw-ui-clients",
+      "method": "web_ui",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "commandOrPath": "NWUI -> Protection -> Clients & Policies -> Export CSV",
+      "targetFileName": "nwui_clients_export.csv",
+      "feedsTabs": [
+        "Protected Clients",
+        "Policies & Workflows",
+        "Save Set Catalog (7d)"
+      ],
+      "description": "Export client table CSV and inspect policy workflows."
+    },
+    {
+      "id": "nw-ui-jobs",
+      "method": "web_ui",
+      "kind": "data",
+      "minUseCase": "migration",
+      "commandOrPath": "NWUI -> Monitoring -> Jobs -> Export CSV",
+      "targetFileName": "nwui_monitoring_jobs.csv",
+      "feedsTabs": [
+        "Backup Jobs & Alerts"
+      ],
+      "description": "Export recent job statuses and active warnings."
+    }
+  ],
+  "syntheticFiles": [
+    {
+      "id": "nw-syn-rest-api-ver",
+      "fileName": "nw_api_version.json",
+      "method": "rest_v3",
+      "minUseCase": "infra",
+      "format": "json",
+      "sourceCommandOrPath": "GET /nwrestapi/v3",
+      "description": "AUTHC-authenticated NetWorker REST API v3 global resource directory confirming v3 availability on TCP 9090.",
+      "schemaHighlights": [
+        "Confirms REST API v3 (/nwrestapi/v3/global) endpoint catalog",
+        "Requires Basic Auth via AUTHC on Port 9090"
+      ],
+      "content": "{\n  \"links\": [\n    {\n      \"href\": \"https://nw-prod-01.corp.example.com:9090/nwrestapi/v3/global\",\n      \"rel\": \"global\"\n    },\n    {\n      \"href\": \"https://nw-prod-01.corp.example.com:9090/nwrestapi/v3/global/clients\",\n      \"rel\": \"clients\"\n    },\n    {\n      \"href\": \"https://nw-prod-01.corp.example.com:9090/nwrestapi/v3/global/protectionpolicies\",\n      \"rel\": \"protectionpolicies\"\n    },\n    {\n      \"href\": \"https://nw-prod-01.corp.example.com:9090/nwrestapi/v3/global/devices\",\n      \"rel\": \"devices\"\n    }\n  ],\n  \"apiVersion\": \"v3\"\n}"
+    },
+    {
+      "id": "nw-syn-rest-colldate",
+      "fileName": "collection-date.json",
+      "method": "rest_v3",
+      "minUseCase": "infra",
+      "format": "json",
+      "sourceCommandOrPath": "Collector Metadata (UTC Timestamp)",
+      "description": "UTC collection timestamp written locally by the collector runner for audit tracking.",
+      "schemaHighlights": [
+        "Provides Collection Date on Server Summary sheet"
+      ],
+      "content": "{\n  \"utc_datetime\": \"2026-12-01T00:00:00Z\",\n  \"networker_server\": \"nw-prod-01.corp.example.com\",\n  \"api_version_used\": \"nwrestapi/v3\",\n  \"collector_usergroup\": \"Monitors\"\n}"
+    },
+    {
+      "id": "nw-syn-rest-serverstats",
+      "fileName": "nw_serverstatistics.json",
+      "method": "rest_v3",
+      "minUseCase": "infra",
+      "format": "json",
+      "sourceCommandOrPath": "GET /nwrestapi/v3/global/serverstatistics",
+      "description": "Global NetWorker server runtime identity, saveset counts, active sessions, and throughput statistics.",
+      "schemaHighlights": [
+        "Single summary telemetry document from /global/serverstatistics"
+      ],
+      "content": "{\n  \"serverName\": \"nw-prod-01.corp.example.com\",\n  \"version\": \"19.11.0.2.Build.281\",\n  \"osName\": \"SUSE Linux Enterprise Server 15 SP5 (NVE)\",\n  \"runningSessions\": 14,\n  \"totalClientsCount\": 3,\n  \"totalSaveSetsCount\": 1842,\n  \"last24hFailedJobsCount\": 1,\n  \"totalProtectedSizeBytes\": 87960930222080,\n  \"uptimeSeconds\": 3891200\n}"
+    },
+    {
+      "id": "nw-syn-rest-clients",
+      "fileName": "nw_clients.json",
+      "method": "rest_v3",
+      "minUseCase": "pre_migration",
+      "format": "json",
+      "sourceCommandOrPath": "GET /nwrestapi/v3/global/clients",
+      "description": "Protected NetWorker client definitions, save sets, parallelism, scheduled backup flags, and protection group bindings.",
+      "schemaHighlights": [
+        "clients[].hostname & clients[].clientId uniquely identify each protected client"
+      ],
+      "content": "{\n  \"count\": 3,\n  \"clients\": [\n    {\n      \"clientId\": \"d5b545cb-00000004-5bc83451-5bc83450-00015000-360c1a56\",\n      \"hostname\": \"sql-prod-01.corp.example.com\",\n      \"scheduledBackup\": true,\n      \"parallelism\": 12,\n      \"blockBasedBackup\": true,\n      \"ndmp\": false,\n      \"protectionGroups\": [\n        \"PG-SQL-GOLD\"\n      ],\n      \"saveSets\": [\n        \"MSSQL:\",\n        \"C:\\\\\"\n      ],\n      \"storageNodes\": [\n        \"sn-dd-01.corp.example.com\"\n      ]\n    },\n    {\n      \"clientId\": \"a1c2d3e4-00000004-6cd94562-6cd94561-00025000-471d2b67\",\n      \"hostname\": \"oracle-prod-01.corp.example.com\",\n      \"scheduledBackup\": true,\n      \"parallelism\": 16,\n      \"blockBasedBackup\": false,\n      \"ndmp\": false,\n      \"protectionGroups\": [\n        \"PG-ORACLE-GOLD\"\n      ],\n      \"saveSets\": [\n        \"RMAN:/rman_scripts/full.rcv\",\n        \"/u01\"\n      ],\n      \"storageNodes\": [\n        \"sn-dd-01.corp.example.com\"\n      ]\n    },\n    {\n      \"clientId\": \"f9e8d7c6-00000004-7de05673-7de05672-00035000-582e3c78\",\n      \"hostname\": \"vcenter-prod-01.corp.example.com\",\n      \"scheduledBackup\": true,\n      \"parallelism\": 24,\n      \"blockBasedBackup\": false,\n      \"ndmp\": false,\n      \"protectionGroups\": [\n        \"PG-VMWARE-SILVER\"\n      ],\n      \"saveSets\": [\n        \"*FULL*\"\n      ],\n      \"storageNodes\": [\n        \"nsrserverhost\"\n      ]\n    }\n  ]\n}"
+    },
+    {
+      "id": "nw-syn-rest-pgroups",
+      "fileName": "nw_protectiongroups.json",
+      "method": "rest_v3",
+      "minUseCase": "pre_migration",
+      "format": "json",
+      "sourceCommandOrPath": "GET /nwrestapi/v3/global/protectiongroups",
+      "description": "Logical Protection Groups organizing clients and VMware assets for policy workflows.",
+      "schemaHighlights": [
+        "Joins to clients[].protectionGroups[] on name"
+      ],
+      "content": "{\n  \"count\": 3,\n  \"protectionGroups\": [\n    {\n      \"name\": \"PG-SQL-GOLD\",\n      \"enabled\": true,\n      \"workItemType\": \"Client\",\n      \"comment\": \"Tier-0 SQL AlwaysOn DBs\"\n    },\n    {\n      \"name\": \"PG-ORACLE-GOLD\",\n      \"enabled\": true,\n      \"workItemType\": \"Client\",\n      \"comment\": \"Production Oracle RMAN cluster\"\n    },\n    {\n      \"name\": \"PG-VMWARE-SILVER\",\n      \"enabled\": true,\n      \"workItemType\": \"VMware\",\n      \"comment\": \"Production ESXi VM images\"\n    }\n  ]\n}"
+    },
+    {
+      "id": "nw-syn-rest-policies",
+      "fileName": "nw_protectionpolicies.json",
+      "method": "rest_v3",
+      "minUseCase": "pre_migration",
+      "format": "json",
+      "sourceCommandOrPath": "GET /nwrestapi/v3/global/protectionpolicies",
+      "description": "Protection Policies containing Workflows and backup/clone Actions with retention periods.",
+      "schemaHighlights": [
+        "workflows[].actions[] define backup pool, schedule, and retention"
+      ],
+      "content": "{\n  \"count\": 2,\n  \"protectionPolicies\": [\n    {\n      \"name\": \"Gold_DB_Policy\",\n      \"comment\": \"Daily incremental + Weekly full + DD Clone\",\n      \"workflows\": [\n        {\n          \"name\": \"WF_SQL_Oracle\",\n          \"enabled\": true,\n          \"startTime\": \"20:00\",\n          \"startInterval\": \"24:00\",\n          \"protectionGroups\": [\n            \"PG-SQL-GOLD\",\n            \"PG-ORACLE-GOLD\"\n          ],\n          \"actions\": [\n            {\n              \"name\": \"backup\",\n              \"actionType\": \"backup\",\n              \"enabled\": true,\n              \"schedulePeriod\": \"Incr/Full\",\n              \"retentionPeriod\": \"30 Days\",\n              \"destinationPool\": \"DD_PROD_POOL\"\n            }\n          ]\n        }\n      ]\n    },\n    {\n      \"name\": \"Silver_VM_Policy\",\n      \"comment\": \"vProxy Data Domain image backups\",\n      \"workflows\": [\n        {\n          \"name\": \"WF_VMware_Images\",\n          \"enabled\": true,\n          \"startTime\": \"22:00\",\n          \"startInterval\": \"24:00\",\n          \"protectionGroups\": [\n            \"PG-VMWARE-SILVER\"\n          ],\n          \"actions\": [\n            {\n              \"name\": \"backup\",\n              \"actionType\": \"backup\",\n              \"enabled\": true,\n              \"schedulePeriod\": \"Full\",\n              \"retentionPeriod\": \"14 Days\",\n              \"destinationPool\": \"DD_PROD_POOL\"\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}"
+    },
+    {
+      "id": "nw-syn-rest-devices",
+      "fileName": "nw_devices.json",
+      "method": "rest_v3",
+      "minUseCase": "infra",
+      "format": "json",
+      "sourceCommandOrPath": "GET /nwrestapi/v3/global/devices",
+      "description": "DD Boost, AFTD, CloudBoost, and tape storage devices with target pool and session limits.",
+      "schemaHighlights": [
+        "mediaFamily distinguishes Data Domain vs AFTD/Tape"
+      ],
+      "content": "{\n  \"count\": 2,\n  \"devices\": [\n    {\n      \"deviceName\": \"dd_prod_boost_01\",\n      \"deviceAccessHost\": \"dd6900-01.corp.example.com\",\n      \"enabled\": true,\n      \"mediaFamily\": \"Data Domain\",\n      \"pool\": \"DD_PROD_POOL\",\n      \"storageNode\": \"sn-dd-01.corp.example.com\",\n      \"maxSession\": 60,\n      \"status\": \"Ready\"\n    },\n    {\n      \"deviceName\": \"dd_dr_clone_01\",\n      \"deviceAccessHost\": \"dd6900-dr-01.corp.example.com\",\n      \"enabled\": true,\n      \"mediaFamily\": \"Data Domain\",\n      \"pool\": \"DD_CLONE_POOL\",\n      \"storageNode\": \"nsrserverhost\",\n      \"maxSession\": 40,\n      \"status\": \"Ready\"\n    }\n  ]\n}"
+    },
+    {
+      "id": "nw-syn-rest-pools",
+      "fileName": "nw_pools.json",
+      "method": "rest_v3",
+      "minUseCase": "infra",
+      "format": "json",
+      "sourceCommandOrPath": "GET /nwrestapi/v3/global/pools",
+      "description": "Backup and clone media pools configured on the NetWorker server.",
+      "schemaHighlights": [
+        "Joins to volumes[].pool and devices[].pool"
+      ],
+      "content": "{\n  \"count\": 2,\n  \"pools\": [\n    {\n      \"name\": \"DD_PROD_POOL\",\n      \"enabled\": true,\n      \"poolType\": \"Backup\",\n      \"labelTemplate\": \"DDProd\",\n      \"storeIndexEntries\": true\n    },\n    {\n      \"name\": \"DD_CLONE_POOL\",\n      \"enabled\": true,\n      \"poolType\": \"Backup Clone\",\n      \"labelTemplate\": \"DDClone\",\n      \"storeIndexEntries\": true\n    }\n  ]\n}"
+    },
+    {
+      "id": "nw-syn-rest-volumes",
+      "fileName": "nw_volumes.json",
+      "method": "rest_v3",
+      "minUseCase": "infra",
+      "format": "json",
+      "sourceCommandOrPath": "GET /nwrestapi/v3/global/volumes",
+      "description": "Media volumes (DD Boost MTrees / AFTDs / tape) with raw written bytes and volume state.",
+      "schemaHighlights": [
+        "writtenBytes reports raw pre-parsed byte footprint"
+      ],
+      "content": "{\n  \"count\": 2,\n  \"volumes\": [\n    {\n      \"name\": \"DDProd.001\",\n      \"pool\": \"DD_PROD_POOL\",\n      \"device\": \"dd_prod_boost_01\",\n      \"location\": \"dd6900-01.corp.example.com\",\n      \"state\": \"appendable\",\n      \"writtenBytes\": 64851834634135\n    },\n    {\n      \"name\": \"DDClone.001\",\n      \"pool\": \"DD_CLONE_POOL\",\n      \"device\": \"dd_dr_clone_01\",\n      \"location\": \"dd6900-dr-01.corp.example.com\",\n      \"state\": \"appendable\",\n      \"writtenBytes\": 23109095587945\n    }\n  ]\n}"
+    },
+    {
+      "id": "nw-syn-rest-storagenodes",
+      "fileName": "nw_storagenodes.json",
+      "method": "rest_v3",
+      "minUseCase": "infra",
+      "format": "json",
+      "sourceCommandOrPath": "GET /nwrestapi/v3/global/storagenodes",
+      "description": "NetWorker primary and dedicated Storage Nodes managing DD Boost / AFTD devices.",
+      "schemaHighlights": [
+        "Links devices[].storageNode to Storage Node host state"
+      ],
+      "content": "{\n  \"count\": 2,\n  \"storageNodes\": [\n    {\n      \"hostname\": \"nsrserverhost\",\n      \"enabled\": true,\n      \"type\": \"Primary Server\",\n      \"osType\": \"Linux x64\",\n      \"version\": \"19.11.0.2\",\n      \"maxSessions\": 128\n    },\n    {\n      \"hostname\": \"sn-dd-01.corp.example.com\",\n      \"enabled\": true,\n      \"type\": \"Dedicated Storage Node\",\n      \"osType\": \"Linux x64\",\n      \"version\": \"19.11.0.2\",\n      \"maxSessions\": 96\n    }\n  ]\n}"
+    },
+    {
+      "id": "nw-syn-rest-datadomain",
+      "fileName": "nw_datadomainsystems.json",
+      "method": "rest_v3",
+      "minUseCase": "infra",
+      "format": "json",
+      "sourceCommandOrPath": "GET /nwrestapi/v3/global/datadomainsystems",
+      "description": "Registered PowerProtect Data Domain systems integrated via DD Boost.",
+      "schemaHighlights": [
+        "Exposes DDOS version, capacity bytes, and serial number (19.x+)"
+      ],
+      "content": "{\n  \"count\": 2,\n  \"dataDomainSystems\": [\n    {\n      \"name\": \"dd6900-01.corp.example.com\",\n      \"serialNumber\": \"APM00240901122\",\n      \"ddosVersion\": \"7.13.0.10\",\n      \"totalCapacityBytes\": 263882790666240,\n      \"availableBytes\": 141224112000000,\n      \"status\": \"Online\"\n    },\n    {\n      \"name\": \"dd6900-dr-01.corp.example.com\",\n      \"serialNumber\": \"APM00240901199\",\n      \"ddosVersion\": \"7.13.0.10\",\n      \"totalCapacityBytes\": 263882790666240,\n      \"availableBytes\": 198440220000000,\n      \"status\": \"Online\"\n    }\n  ]\n}"
+    },
+    {
+      "id": "nw-syn-rest-backups",
+      "fileName": "nw_backups_7d.json",
+      "method": "rest_v3",
+      "minUseCase": "pre_migration",
+      "format": "json",
+      "sourceCommandOrPath": "GET /nwrestapi/v3/global/backups?q=saveTime:[NOW-7DAYS TO NOW]",
+      "description": "Time-bounded 7-day Save Set (backup) catalog avoiding Tomcat JVM OOM/500 timeouts on large media DBs.",
+      "schemaHighlights": [
+        "ALWAYS pass time filter ?q=saveTime:[NOW-7DAYS TO NOW] (Trap #1)",
+        "size.value is raw Bytes"
+      ],
+      "content": "{\n  \"count\": 3,\n  \"backups\": [\n    {\n      \"id\": \"4192837401\",\n      \"shortId\": \"4192837401\",\n      \"clientHostname\": \"sql-prod-01.corp.example.com\",\n      \"name\": \"MSSQL:\",\n      \"level\": \"full\",\n      \"saveTime\": \"2026-11-30T21:15:00Z\",\n      \"retentionTime\": \"2026-12-30T21:15:00Z\",\n      \"size\": {\n        \"value\": 2748779069440,\n        \"unit\": \"Bytes\"\n      },\n      \"pool\": \"DD_PROD_POOL\"\n    },\n    {\n      \"id\": \"4192837402\",\n      \"shortId\": \"4192837402\",\n      \"clientHostname\": \"oracle-prod-01.corp.example.com\",\n      \"name\": \"RMAN:/rman_scripts/full.rcv\",\n      \"level\": \"incr\",\n      \"saveTime\": \"2026-11-30T22:05:00Z\",\n      \"retentionTime\": \"2026-12-30T22:05:00Z\",\n      \"size\": {\n        \"value\": 644245094400,\n        \"unit\": \"Bytes\"\n      },\n      \"pool\": \"DD_PROD_POOL\"\n    },\n    {\n      \"id\": \"4192837403\",\n      \"shortId\": \"4192837403\",\n      \"clientHostname\": \"vcenter-prod-01.corp.example.com\",\n      \"name\": \"*FULL*\",\n      \"level\": \"full\",\n      \"saveTime\": \"2026-11-30T23:10:00Z\",\n      \"retentionTime\": \"2026-12-14T23:10:00Z\",\n      \"size\": {\n        \"value\": 1099511627776,\n        \"unit\": \"Bytes\"\n      },\n      \"pool\": \"DD_PROD_POOL\"\n    }\n  ]\n}"
+    },
+    {
+      "id": "nw-syn-rest-jobs",
+      "fileName": "nw_jobs_24h.json",
+      "method": "rest_v3",
+      "minUseCase": "migration",
+      "format": "json",
+      "sourceCommandOrPath": "GET /nwrestapi/v3/global/jobs?q=endTime:[NOW-24HOURS TO NOW]",
+      "description": "Time-bounded 24-hour workflow & savegroup execution job history with completionStatus.",
+      "schemaHighlights": [
+        "ALWAYS filter ?q=endTime:[NOW-24HOURS TO NOW] (Trap #2)"
+      ],
+      "content": "{\n  \"count\": 2,\n  \"jobs\": [\n    {\n      \"id\": \"882011\",\n      \"name\": \"WF_SQL_Oracle\",\n      \"type\": \"workflow job\",\n      \"completionStatus\": \"Succeeded\",\n      \"state\": \"COMPLETED\",\n      \"startTime\": \"2026-11-30T20:00:00Z\",\n      \"endTime\": \"2026-11-30T21:42:00Z\",\n      \"policyName\": \"Gold_DB_Policy\",\n      \"clientName\": \"sql-prod-01.corp.example.com\"\n    },\n    {\n      \"id\": \"882012\",\n      \"name\": \"WF_VMware_Images\",\n      \"type\": \"workflow job\",\n      \"completionStatus\": \"Failed\",\n      \"state\": \"COMPLETED\",\n      \"startTime\": \"2026-11-30T22:00:00Z\",\n      \"endTime\": \"2026-11-30T22:18:00Z\",\n      \"policyName\": \"Silver_VM_Policy\",\n      \"clientName\": \"vcenter-prod-01.corp.example.com\"\n    }\n  ]\n}"
+    },
+    {
+      "id": "nw-syn-rest-alerts",
+      "fileName": "nw_alerts.json",
+      "method": "rest_v3",
+      "minUseCase": "migration",
+      "format": "json",
+      "sourceCommandOrPath": "GET /nwrestapi/v3/global/alerts",
+      "description": "Active and historical NetWorker server health alerts and device warnings.",
+      "schemaHighlights": [
+        "Feeds Backup Jobs & Alerts sheet"
+      ],
+      "content": "{\n  \"count\": 1,\n  \"alerts\": [\n    {\n      \"id\": \"alt-902\",\n      \"severity\": \"Warning\",\n      \"category\": \"Policy / Job\",\n      \"message\": \"Workflow Silver_VM_Policy / WF_VMware_Images completed with 1 failed VM snapshot lock\",\n      \"time\": \"2026-11-30T22:18:10Z\"\n    }\n  ]\n}"
+    },
+    {
+      "id": "nw-syn-rest-usergroups",
+      "fileName": "nw_usergroups.json",
+      "method": "rest_v3",
+      "minUseCase": "infra",
+      "format": "json",
+      "sourceCommandOrPath": "GET /nwrestapi/v3/global/usergroups",
+      "description": "NetWorker RBAC user groups confirming least-privilege Monitors group membership for collector_ro.",
+      "schemaHighlights": [
+        "Confirms collector_ro belongs strictly to Monitors"
+      ],
+      "content": "{\n  \"count\": 3,\n  \"userGroups\": [\n    {\n      \"name\": \"Monitors\",\n      \"privileges\": [\n        \"Monitor NetWorker\",\n        \"Monitor Rapid Data Access\"\n      ],\n      \"users\": [\n        \"user=collector_ro,host=*\"\n      ]\n    },\n    {\n      \"name\": \"Application Administrators\",\n      \"privileges\": [\n        \"Configure NetWorker\",\n        \"Operate NetWorker\",\n        \"Recover Data\"\n      ],\n      \"users\": [\n        \"group=nw-admins,domain=corp.example.com\"\n      ]\n    },\n    {\n      \"name\": \"Security Administrators\",\n      \"privileges\": [\n        \"Change Security Settings\",\n        \"Configure Audit Log\"\n      ],\n      \"users\": [\n        \"user=administrator,host=localhost\"\n      ]\n    }\n  ]\n}"
+    },
+    {
+      "id": "nw-syn-cli-server",
+      "fileName": "nw_serverstatistics.csv",
+      "method": "ssh_cli",
+      "minUseCase": "infra",
+      "format": "csv",
+      "sourceCommandOrPath": "nsradmin -s localhost -i - (print type: NSR)",
+      "description": "NSR server resource identity, version, and OS details.",
+      "schemaHighlights": [
+        "Available across NVE, RHEL, SLES, and Legacy 9.x/18.x"
+      ],
+      "content": "Server Name,Version,OS,Running Sessions,Protected Bytes\nnw-prod-01.corp.example.com,19.11.0.2.Build.281,SUSE Linux Enterprise Server 15 SP5 (NVE),14,87960930222080"
+    },
+    {
+      "id": "nw-syn-cli-clients",
+      "fileName": "nw_clients.csv",
+      "method": "ssh_cli",
+      "minUseCase": "pre_migration",
+      "format": "csv",
+      "sourceCommandOrPath": "nsradmin -s localhost -i - (print type: NSR client)",
+      "description": "Protected client inventory exported from NSR database via nsradmin.",
+      "schemaHighlights": [
+        "Semicolon-delimited multi-value save sets and protection groups"
+      ],
+      "content": "Hostname,Client ID,Scheduled Backup,Parallelism,Protection Groups,Save Sets\nsql-prod-01.corp.example.com,d5b545cb-00000004-5bc83451-5bc83450-00015000-360c1a56,True,12,PG-SQL-GOLD,MSSQL:;C:\\\noracle-prod-01.corp.example.com,a1c2d3e4-00000004-6cd94562-6cd94561-00025000-471d2b67,True,16,PG-ORACLE-GOLD,RMAN:/rman_scripts/full.rcv;/u01\nvcenter-prod-01.corp.example.com,f9e8d7c6-00000004-7de05673-7de05672-00035000-582e3c78,True,24,PG-VMWARE-SILVER,*FULL*"
+    },
+    {
+      "id": "nw-syn-cli-policies",
+      "fileName": "nw_protectionpolicies.csv",
+      "method": "ssh_cli",
+      "minUseCase": "pre_migration",
+      "format": "csv",
+      "sourceCommandOrPath": "nsradmin -s localhost -i - (print type: NSR protection policy)",
+      "description": "Policy, workflow, schedule, and retention rules extracted via nsradmin.",
+      "schemaHighlights": [
+        "Read-only print query"
+      ],
+      "content": "Policy Name,Workflow Name,Enabled,Start Time,Protection Group,Retention Period,Destination Pool\nGold_DB_Policy,WF_SQL_Oracle,True,20:00,PG-SQL-GOLD,30 Days,DD_PROD_POOL\nSilver_VM_Policy,WF_VMware_Images,True,22:00,PG-VMWARE-SILVER,14 Days,DD_PROD_POOL"
+    },
+    {
+      "id": "nw-syn-cli-devices",
+      "fileName": "nw_devices.csv",
+      "method": "ssh_cli",
+      "minUseCase": "infra",
+      "format": "csv",
+      "sourceCommandOrPath": "nsradmin -s localhost -i - (print type: NSR device)",
+      "description": "Backup target devices and DD Boost hosts exported via nsradmin.",
+      "schemaHighlights": [
+        "Matches REST /devices fields"
+      ],
+      "content": "Device Name,Access Host,Media Family,Pool,Storage Node,Max Sessions,Enabled\ndd_prod_boost_01,dd6900-01.corp.example.com,Data Domain,DD_PROD_POOL,sn-dd-01.corp.example.com,60,True\ndd_dr_clone_01,dd6900-dr-01.corp.example.com,Data Domain,DD_CLONE_POOL,nsrserverhost,40,True"
+    },
+    {
+      "id": "nw-syn-cli-pools",
+      "fileName": "nw_pools.csv",
+      "method": "ssh_cli",
+      "minUseCase": "infra",
+      "format": "csv",
+      "sourceCommandOrPath": "nsradmin -s localhost -i - (print type: NSR pool)",
+      "description": "Media pools exported from NSR database.",
+      "schemaHighlights": [
+        "Maps to Media Pools & Volumes sheet"
+      ],
+      "content": "Pool Name,Enabled,Pool Type,Label Template\nDD_PROD_POOL,True,Backup,DDProd\nDD_CLONE_POOL,True,Backup Clone,DDClone"
+    },
+    {
+      "id": "nw-syn-cli-volumes",
+      "fileName": "nw_volumes.csv",
+      "method": "ssh_cli",
+      "minUseCase": "infra",
+      "format": "csv",
+      "sourceCommandOrPath": "mminfo -m -xc,",
+      "description": "Machine-readable CSV volume report (-m -xc,) from NetWorker media database.",
+      "schemaHighlights": [
+        "mminfo -xc, produces comma-delimited CSV cleanly"
+      ],
+      "content": "volume,pool,location,state,written\nDDProd.001,DD_PROD_POOL,dd6900-01.corp.example.com,appendable,64851834634135\nDDClone.001,DD_CLONE_POOL,dd6900-dr-01.corp.example.com,appendable,23109095587945"
+    },
+    {
+      "id": "nw-syn-cli-snodes",
+      "fileName": "nw_storagenodes.csv",
+      "method": "ssh_cli",
+      "minUseCase": "infra",
+      "format": "csv",
+      "sourceCommandOrPath": "nsradmin -s localhost -i - (print type: NSR Storage Node)",
+      "description": "NetWorker storage node inventory exported via nsradmin.",
+      "schemaHighlights": [
+        "Read-only query"
+      ],
+      "content": "Hostname,Enabled,Type,OS Type,Version,Max Sessions\nnsrserverhost,True,Primary Server,Linux x64,19.11.0.2,128\nsn-dd-01.corp.example.com,True,Dedicated Storage Node,Linux x64,19.11.0.2,96"
+    },
+    {
+      "id": "nw-syn-cli-dd",
+      "fileName": "nw_datadomainsystems.csv",
+      "method": "ssh_cli",
+      "minUseCase": "infra",
+      "format": "csv",
+      "sourceCommandOrPath": "nsradmin -s localhost -i - (print type: NSR Data Domain)",
+      "description": "Data Domain appliance entries in NetWorker NSR database.",
+      "schemaHighlights": [
+        "Matches /datadomainsystems in 19.x"
+      ],
+      "content": "Name,Serial Number,DDOS Version,Total Bytes,Available Bytes,Status\ndd6900-01.corp.example.com,APM00240901122,7.13.0.10,263882790666240,141224112000000,Online\ndd6900-dr-01.corp.example.com,APM00240901199,7.13.0.10,263882790666240,198440220000000,Online"
+    },
+    {
+      "id": "nw-syn-cli-backups",
+      "fileName": "nw_backups_7d.csv",
+      "method": "ssh_cli",
+      "minUseCase": "pre_migration",
+      "format": "csv",
+      "sourceCommandOrPath": "mminfo -av -t \"7 days ago\" -xc, -r \"ssid,client,name,level,savetime,ssretent,totalsize,pool\"",
+      "description": "Native mminfo 7-day save set catalog in raw comma-delimited CSV.",
+      "schemaHighlights": [
+        "totalsize is in raw Bytes (-t limits window to 7 days)"
+      ],
+      "content": "ssid,client,name,level,savetime,ssretent,totalsize,pool\n4192837401,sql-prod-01.corp.example.com,MSSQL:,full,2026-11-30T21:15:00Z,2026-12-30T21:15:00Z,2748779069440,DD_PROD_POOL\n4192837402,oracle-prod-01.corp.example.com,RMAN:/rman_scripts/full.rcv,incr,2026-11-30T22:05:00Z,2026-12-30T22:05:00Z,644245094400,DD_PROD_POOL\n4192837403,vcenter-prod-01.corp.example.com,*FULL*,full,2026-11-30T23:10:00Z,2026-12-14T23:10:00Z,1099511627776,DD_PROD_POOL"
+    },
+    {
+      "id": "nw-syn-cli-jobs",
+      "fileName": "nw_jobs_24h.csv",
+      "method": "ssh_cli",
+      "minUseCase": "migration",
+      "format": "csv",
+      "sourceCommandOrPath": "jobquery -s localhost (24h window)",
+      "description": "Recent workflow execution status queried from NetWorker jobsdb.",
+      "schemaHighlights": [
+        "Exposes completion status across workflows"
+      ],
+      "content": "Job ID,Name,Type,Completion Status,State,Start Time,End Time,Client Name\n882011,WF_SQL_Oracle,workflow job,Succeeded,COMPLETED,2026-11-30T20:00:00Z,2026-11-30T21:42:00Z,sql-prod-01.corp.example.com\n882012,WF_VMware_Images,workflow job,Failed,COMPLETED,2026-11-30T22:00:00Z,2026-11-30T22:18:00Z,vcenter-prod-01.corp.example.com"
+    },
+    {
+      "id": "nw-syn-cli-usergroups",
+      "fileName": "nw_usergroups.csv",
+      "method": "ssh_cli",
+      "minUseCase": "infra",
+      "format": "csv",
+      "sourceCommandOrPath": "nsradmin -s localhost -i - (print type: NSR usergroup)",
+      "description": "RBAC user groups exported via nsradmin confirming Monitors role scoping.",
+      "schemaHighlights": [
+        "Shows exact user=...,host=... strings"
+      ],
+      "content": "Name,Privileges,Users\nMonitors,Monitor NetWorker;Monitor Rapid Data Access,\"user=collector_ro,host=*\"\nApplication Administrators,Configure NetWorker;Operate NetWorker;Recover Data,\"group=nw-admins,domain=corp.example.com\"\nSecurity Administrators,Change Security Settings;Configure Audit Log,\"user=administrator,host=localhost\""
+    },
+    {
+      "id": "nw-syn-ui-dashboard",
+      "fileName": "nwui_server_summary.txt",
+      "method": "web_ui",
+      "minUseCase": "infra",
+      "format": "txt",
+      "sourceCommandOrPath": "NWUI (:9090/nwui) -> Dashboard & Server",
+      "description": "Manual transcription from NetWorker Web UI Server Dashboard & AUTHC Users panel.",
+      "schemaHighlights": [
+        "Partial view — omits automated JSON metadata & save set byte precision"
+      ],
+      "content": "# Dell NetWorker NWUI Manual Capture\nServer FQDN: nw-prod-01.corp.example.com\nNetWorker Version: 19.11.0.2.Build.281\nOS: SUSE Linux Enterprise Server 15 SP5 (NVE)\nRunning Sessions: 14\nProtected Clients: 3"
+    },
+    {
+      "id": "nw-syn-ui-clients",
+      "fileName": "nwui_clients_export.csv",
+      "method": "web_ui",
+      "minUseCase": "pre_migration",
+      "format": "csv",
+      "sourceCommandOrPath": "NWUI -> Protection -> Clients -> Export CSV",
+      "description": "CSV export downloaded from NWUI Protection > Clients view.",
+      "schemaHighlights": [
+        "Partial schema vs /nwrestapi/v3/global/clients"
+      ],
+      "content": "Client Hostname,Protection Groups,Scheduled Backup,Save Sets\nsql-prod-01.corp.example.com,PG-SQL-GOLD,Yes,MSSQL:;C:\\\noracle-prod-01.corp.example.com,PG-ORACLE-GOLD,Yes,RMAN:/rman_scripts/full.rcv;/u01\nvcenter-prod-01.corp.example.com,PG-VMWARE-SILVER,Yes,*FULL*"
+    },
+    {
+      "id": "nw-syn-ui-jobs",
+      "fileName": "nwui_monitoring_jobs.csv",
+      "method": "web_ui",
+      "minUseCase": "migration",
+      "format": "csv",
+      "sourceCommandOrPath": "NWUI -> Monitoring -> Jobs & Alerts -> Export CSV",
+      "description": "CSV export from NWUI Monitoring > Jobs table.",
+      "schemaHighlights": [
+        "Covers last 24h job status"
+      ],
+      "content": "Job Name,Completion Status,Start Time,End Time\nWF_SQL_Oracle,Succeeded,2026-11-30T20:00:00Z,2026-11-30T21:42:00Z\nWF_VMware_Images,Failed,2026-11-30T22:00:00Z,2026-11-30T22:18:00Z"
+    }
+  ],
+  "reportTabs": [
+    {
+      "reportName": "Server Summary",
+      "minUseCase": "infra",
+      "isGeneralSheet": true,
+      "keyColumn": "Server FQDN",
+      "description": "Hub NetWorker server dashboard: release build, OS platform, protected footprint, active sessions, and clickable child counts.",
+      "previewRows": [
+        {
+          "Server FQDN": "nw-prod-01.corp.example.com",
+          "NetWorker Version": "19.11.0.2.Build.281",
+          "Server OS Platform": "SUSE Linux Enterprise Server 15 SP5 (NVE)",
+          "Collection Date": "2026-12-01T00:00:00Z",
+          "Running Sessions": 14,
+          "Total Clients": 3,
+          "Total Save Sets": 1842,
+          "Total Protected Bytes": 87960930222080,
+          "24h Failed Jobs": 1,
+          "Configured Devices": 2,
+          "Storage Nodes Count": 2,
+          "NetWorker EOS Date": "2027-09-30",
+          "Advisory CVE Count": 1
+        }
+      ]
+    },
+    {
+      "reportName": "Protected Clients",
+      "minUseCase": "pre_migration",
+      "isGeneralSheet": true,
+      "keyColumn": "Client Hostname",
+      "description": "Backup client inventory with save sets, parallelism, block-based backup flags, protection groups, and storage node affinity.",
+      "previewRows": [
+        {
+          "Server FQDN": "nw-prod-01.corp.example.com",
+          "Client Hostname": "sql-prod-01.corp.example.com",
+          "Client ID": "d5b545cb-00000004-5bc83451-5bc83450-00015000-360c1a56",
+          "Scheduled Backup": true,
+          "Parallelism": 12,
+          "Block Based Backup": true,
+          "Protection Group": "PG-SQL-GOLD",
+          "Save Sets": "MSSQL:; C:\\",
+          "Storage Node Affinity": "sn-dd-01.corp.example.com"
+        },
+        {
+          "Server FQDN": "nw-prod-01.corp.example.com",
+          "Client Hostname": "oracle-prod-01.corp.example.com",
+          "Client ID": "a1c2d3e4-00000004-6cd94562-6cd94561-00025000-471d2b67",
+          "Scheduled Backup": true,
+          "Parallelism": 16,
+          "Block Based Backup": false,
+          "Protection Group": "PG-ORACLE-GOLD",
+          "Save Sets": "RMAN:/rman_scripts/full.rcv; /u01",
+          "Storage Node Affinity": "sn-dd-01.corp.example.com"
+        },
+        {
+          "Server FQDN": "nw-prod-01.corp.example.com",
+          "Client Hostname": "vcenter-prod-01.corp.example.com",
+          "Client ID": "f9e8d7c6-00000004-7de05673-7de05672-00035000-582e3c78",
+          "Scheduled Backup": true,
+          "Parallelism": 24,
+          "Block Based Backup": false,
+          "Protection Group": "PG-VMWARE-SILVER",
+          "Save Sets": "*FULL*",
+          "Storage Node Affinity": "nsrserverhost"
+        }
+      ]
+    },
+    {
+      "reportName": "Policies & Workflows",
+      "minUseCase": "pre_migration",
+      "isGeneralSheet": true,
+      "keyColumn": "Workflow Name",
+      "description": "Data protection policies, workflows, start times, mapped protection groups, retention periods, and destination pools.",
+      "previewRows": [
+        {
+          "Policy Name": "Gold_DB_Policy",
+          "Workflow Name": "WF_SQL_Oracle",
+          "Workflow Enabled": true,
+          "Start Time": "20:00",
+          "Protection Group Name": "PG-SQL-GOLD",
+          "Group Enabled": true,
+          "Action Type": "backup",
+          "Retention Period": "30 Days",
+          "Destination Pool": "DD_PROD_POOL"
+        },
+        {
+          "Policy Name": "Silver_VM_Policy",
+          "Workflow Name": "WF_VMware_Images",
+          "Workflow Enabled": true,
+          "Start Time": "22:00",
+          "Protection Group Name": "PG-VMWARE-SILVER",
+          "Group Enabled": true,
+          "Action Type": "backup",
+          "Retention Period": "14 Days",
+          "Destination Pool": "DD_PROD_POOL"
+        }
+      ]
+    },
+    {
+      "reportName": "Storage Devices & DD",
+      "minUseCase": "infra",
+      "isGeneralSheet": true,
+      "keyColumn": "Device Name",
+      "description": "Configured backup devices (DD Boost / AFTD) joined with integrated PowerProtect Data Domain systems.",
+      "previewRows": [
+        {
+          "Device Name": "dd_prod_boost_01",
+          "Device Access Host": "dd6900-01.corp.example.com",
+          "Media Family": "Data Domain",
+          "Target Pool": "DD_PROD_POOL",
+          "Storage Node": "sn-dd-01.corp.example.com",
+          "Max Sessions": 60,
+          "Device Status": "Ready",
+          "DD Serial Number": "APM00240901122",
+          "DDOS Version": "7.13.0.10",
+          "DD Total Capacity": 263882790666240,
+          "DD Available Bytes": 141224112000000
+        },
+        {
+          "Device Name": "dd_dr_clone_01",
+          "Device Access Host": "dd6900-dr-01.corp.example.com",
+          "Media Family": "Data Domain",
+          "Target Pool": "DD_CLONE_POOL",
+          "Storage Node": "nsrserverhost",
+          "Max Sessions": 40,
+          "Device Status": "Ready",
+          "DD Serial Number": "APM00240901199",
+          "DDOS Version": "7.13.0.10",
+          "DD Total Capacity": 263882790666240,
+          "DD Available Bytes": 198440220000000
+        }
+      ]
+    },
+    {
+      "reportName": "Media Pools & Volumes",
+      "minUseCase": "infra",
+      "isGeneralSheet": true,
+      "keyColumn": "Volume Name",
+      "description": "Backup/clone media pools and mounted volumes with written byte consumption.",
+      "previewRows": [
+        {
+          "Pool Name": "DD_PROD_POOL",
+          "Pool Type": "Backup",
+          "Pool Enabled": true,
+          "Volume Name": "DDProd.001",
+          "Target Device": "dd_prod_boost_01",
+          "Volume Location": "dd6900-01.corp.example.com",
+          "Volume State": "appendable",
+          "Written Bytes": 64851834634135
+        },
+        {
+          "Pool Name": "DD_CLONE_POOL",
+          "Pool Type": "Backup Clone",
+          "Pool Enabled": true,
+          "Volume Name": "DDClone.001",
+          "Target Device": "dd_dr_clone_01",
+          "Volume Location": "dd6900-dr-01.corp.example.com",
+          "Volume State": "appendable",
+          "Written Bytes": 23109095587945
+        }
+      ]
+    },
+    {
+      "reportName": "Storage Nodes",
+      "minUseCase": "infra",
+      "isGeneralSheet": true,
+      "keyColumn": "Storage Node Host",
+      "description": "Primary and dedicated NetWorker Storage Nodes hosting DD Boost and AFTD I/O channels.",
+      "previewRows": [
+        {
+          "Storage Node Host": "nsrserverhost",
+          "Node Enabled": true,
+          "Node Type": "Primary Server",
+          "OS Platform": "Linux x64",
+          "NetWorker Version": "19.11.0.2",
+          "Max Sessions": 128
+        },
+        {
+          "Storage Node Host": "sn-dd-01.corp.example.com",
+          "Node Enabled": true,
+          "Node Type": "Dedicated Storage Node",
+          "OS Platform": "Linux x64",
+          "NetWorker Version": "19.11.0.2",
+          "Max Sessions": 96
+        }
+      ]
+    },
+    {
+      "reportName": "RBAC User Groups",
+      "minUseCase": "infra",
+      "isGeneralSheet": true,
+      "keyColumn": "User Group Name",
+      "description": "NSR user groups, granted privileges, and mapped AUTHC users confirming least-privilege Monitors assignment.",
+      "previewRows": [
+        {
+          "User Group Name": "Monitors",
+          "Privileges": "Monitor NetWorker; Monitor Rapid Data Access",
+          "Assigned Users": "user=collector_ro,host=*"
+        },
+        {
+          "User Group Name": "Application Administrators",
+          "Privileges": "Configure NetWorker; Operate NetWorker; Recover Data",
+          "Assigned Users": "group=nw-admins,domain=corp.example.com"
+        },
+        {
+          "User Group Name": "Security Administrators",
+          "Privileges": "Change Security Settings; Configure Audit Log",
+          "Assigned Users": "user=administrator,host=localhost"
+        }
+      ]
+    },
+    {
+      "reportName": "Vulnerabilities",
+      "minUseCase": "infra",
+      "isGeneralSheet": true,
+      "keyColumn": "NetWorker Version Join Key",
+      "description": "External Master Lifecycle DB join rows (NOT collected from NetWorker) keyed on NetWorker Release Version + OS Platform.",
+      "previewRows": [
+        {
+          "NetWorker Version Join Key": "19.11.0.2.Build.281",
+          "OS Platform Join Key": "SUSE Linux Enterprise Server 15 SP5 (NVE)",
+          "NetWorker EOS Date": "2027-09-30",
+          "Advisory CVE Count": 1,
+          "Max CVSS v3 Score": 6.5,
+          "Lifecycle Status": "Current Supported",
+          "Recommended Target Release": "19.11.0.3+"
+        }
+      ]
+    },
+    {
+      "reportName": "Save Set Catalog (7d)",
+      "minUseCase": "pre_migration",
+      "isGeneralSheet": false,
+      "keyColumn": "Save Set ID",
+      "description": "Time-bounded 7-day Save Set (backup) inventory with raw totalsize Bytes and expiration dates.",
+      "previewRows": [
+        {
+          "Save Set ID": "4192837401",
+          "Client Hostname": "sql-prod-01.corp.example.com",
+          "Save Set Name": "MSSQL:",
+          "Backup Level": "full",
+          "Save Time": "2026-11-30T21:15:00Z",
+          "Retention Expiration": "2026-12-30T21:15:00Z",
+          "Save Set Size": 2748779069440,
+          "Target Pool": "DD_PROD_POOL"
+        },
+        {
+          "Save Set ID": "4192837402",
+          "Client Hostname": "oracle-prod-01.corp.example.com",
+          "Save Set Name": "RMAN:/rman_scripts/full.rcv",
+          "Backup Level": "incr",
+          "Save Time": "2026-11-30T22:05:00Z",
+          "Retention Expiration": "2026-12-30T22:05:00Z",
+          "Save Set Size": 644245094400,
+          "Target Pool": "DD_PROD_POOL"
+        },
+        {
+          "Save Set ID": "4192837403",
+          "Client Hostname": "vcenter-prod-01.corp.example.com",
+          "Save Set Name": "*FULL*",
+          "Backup Level": "full",
+          "Save Time": "2026-11-30T23:10:00Z",
+          "Retention Expiration": "2026-12-14T23:10:00Z",
+          "Save Set Size": 1099511627776,
+          "Target Pool": "DD_PROD_POOL"
+        }
+      ]
+    },
+    {
+      "reportName": "Backup Jobs & Alerts",
+      "minUseCase": "migration",
+      "isGeneralSheet": false,
+      "keyColumn": "Job ID",
+      "description": "Recent 24-hour workflow job execution status paired with active NetWorker server alerts.",
+      "previewRows": [
+        {
+          "Job ID": "882011",
+          "Job Name": "WF_SQL_Oracle",
+          "Job Type": "workflow job",
+          "Completion Status": "Succeeded",
+          "Start Time": "2026-11-30T20:00:00Z",
+          "End Time": "2026-11-30T21:42:00Z",
+          "Client Name": "sql-prod-01.corp.example.com",
+          "Alert ID": null,
+          "Alert Severity": null,
+          "Alert Message": null
+        },
+        {
+          "Job ID": "882012",
+          "Job Name": "WF_VMware_Images",
+          "Job Type": "workflow job",
+          "Completion Status": "Failed",
+          "Start Time": "2026-11-30T22:00:00Z",
+          "End Time": "2026-11-30T22:18:00Z",
+          "Client Name": "vcenter-prod-01.corp.example.com",
+          "Alert ID": "alt-902",
+          "Alert Severity": "Warning",
+          "Alert Message": "Workflow Silver_VM_Policy / WF_VMware_Images completed with 1 failed VM snapshot lock"
+        }
+      ]
+    }
+  ],
+  "reportHeaders": [
+    {
+      "id": "nw-hdr-srv-fqdn",
+      "reportName": "Server Summary",
+      "mainColumnName": "Server Identity",
+      "columnName": "Server FQDN",
+      "rawFieldPath": "serverName",
+      "cliFieldPath": "Server Name",
+      "webUiFieldPath": "Server FQDN",
+      "fileName": "nw_serverstatistics.json",
+      "cliFileName": "nw_serverstatistics.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "String",
+      "logicsIfAny": "Primary NetWorker server FQDN",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-srv-ver",
+      "reportName": "Server Summary",
+      "mainColumnName": "Server Identity",
+      "columnName": "NetWorker Version",
+      "rawFieldPath": "version",
+      "cliFieldPath": "Version",
+      "webUiFieldPath": "NetWorker Version",
+      "fileName": "nw_serverstatistics.json",
+      "cliFileName": "nw_serverstatistics.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "String",
+      "logicsIfAny": "Joins External Master DB EOS/CVE posture",
+      "clickable": "Vulnerabilities",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-srv-os",
+      "reportName": "Server Summary",
+      "mainColumnName": "Server Identity",
+      "columnName": "Server OS Platform",
+      "rawFieldPath": "osName",
+      "cliFieldPath": "OS",
+      "webUiFieldPath": "OS",
+      "fileName": "nw_serverstatistics.json",
+      "cliFileName": "nw_serverstatistics.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "String",
+      "logicsIfAny": "Underlying OS / NVE SLES appliance platform",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-srv-date",
+      "reportName": "Server Summary",
+      "mainColumnName": "Audit Metadata",
+      "columnName": "Collection Date",
+      "rawFieldPath": "utc_datetime",
+      "cliFieldPath": "Collection Date",
+      "webUiFieldPath": null,
+      "fileName": "collection-date.json",
+      "cliFileName": "nw_serverstatistics.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "Date",
+      "logicsIfAny": "UTC timestamp written locally by collector runner",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "derived"
+    },
+    {
+      "id": "nw-hdr-srv-sess",
+      "reportName": "Server Summary",
+      "mainColumnName": "Runtime Telemetry",
+      "columnName": "Running Sessions",
+      "rawFieldPath": "runningSessions",
+      "cliFieldPath": "Running Sessions",
+      "webUiFieldPath": "Running Sessions",
+      "fileName": "nw_serverstatistics.json",
+      "cliFileName": "nw_serverstatistics.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "Count",
+      "logicsIfAny": "Active concurrent backup/clone sessions",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-srv-cli",
+      "reportName": "Server Summary",
+      "mainColumnName": "Hub Counts",
+      "columnName": "Total Clients",
+      "rawFieldPath": "totalClientsCount",
+      "cliFieldPath": "Hostname",
+      "webUiFieldPath": "Protected Clients",
+      "fileName": "nw_serverstatistics.json",
+      "cliFileName": "nw_clients.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "Count",
+      "logicsIfAny": "Registered protected client count",
+      "clickable": "Protected Clients",
+      "depth": "general",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-srv-ss",
+      "reportName": "Server Summary",
+      "mainColumnName": "Capacity & Catalog",
+      "columnName": "Total Save Sets",
+      "rawFieldPath": "totalSaveSetsCount",
+      "cliFieldPath": "ssid",
+      "webUiFieldPath": null,
+      "fileName": "nw_serverstatistics.json",
+      "cliFileName": "nw_backups_7d.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "Count",
+      "logicsIfAny": "Cataloged save set entries",
+      "clickable": "Save Set Catalog (7d)",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-srv-bytes",
+      "reportName": "Server Summary",
+      "mainColumnName": "Capacity & Catalog",
+      "columnName": "Total Protected Bytes",
+      "rawFieldPath": "totalProtectedSizeBytes",
+      "cliFieldPath": "Protected Bytes",
+      "webUiFieldPath": null,
+      "fileName": "nw_serverstatistics.json",
+      "cliFileName": "nw_serverstatistics.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "Bytes",
+      "logicsIfAny": "Aggregate protected dataset size in raw Bytes",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-srv-fail",
+      "reportName": "Server Summary",
+      "mainColumnName": "Health",
+      "columnName": "24h Failed Jobs",
+      "rawFieldPath": "last24hFailedJobsCount",
+      "cliFieldPath": "Completion Status",
+      "webUiFieldPath": null,
+      "fileName": "nw_serverstatistics.json",
+      "cliFileName": "nw_jobs_24h.csv",
+      "webUiFileName": "nwui_monitoring_jobs.csv",
+      "metricUnitType": "Count",
+      "logicsIfAny": "Count of failed workflow jobs over last 24h",
+      "clickable": "Backup Jobs & Alerts",
+      "depth": "full",
+      "minUseCase": "migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-srv-dev",
+      "reportName": "Server Summary",
+      "mainColumnName": "Hub Counts",
+      "columnName": "Configured Devices",
+      "rawFieldPath": "count",
+      "cliFieldPath": "Device Name",
+      "webUiFieldPath": null,
+      "fileName": "nw_devices.json",
+      "cliFileName": "nw_devices.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "Count",
+      "logicsIfAny": "Count of configured DD Boost / AFTD devices",
+      "clickable": "Storage Devices & DD",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-srv-sn",
+      "reportName": "Server Summary",
+      "mainColumnName": "Hub Counts",
+      "columnName": "Storage Nodes Count",
+      "rawFieldPath": "count",
+      "cliFieldPath": "Hostname",
+      "webUiFieldPath": null,
+      "fileName": "nw_storagenodes.json",
+      "cliFileName": "nw_storagenodes.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "Count",
+      "logicsIfAny": "Primary + Dedicated Storage Node count",
+      "clickable": "Storage Nodes",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-srv-eos",
+      "reportName": "Server Summary",
+      "mainColumnName": "Lifecycle Posture",
+      "columnName": "NetWorker EOS Date",
+      "rawFieldPath": "external_db.eos_date",
+      "cliFieldPath": "external_db.eos_date",
+      "webUiFieldPath": "external_db.eos_date",
+      "fileName": "External Master DB",
+      "cliFileName": "External Master DB",
+      "webUiFileName": "External Master DB",
+      "metricUnitType": "Date",
+      "logicsIfAny": "External Master Lifecycle DB join on NetWorker Version",
+      "clickable": "Vulnerabilities",
+      "depth": "full",
+      "minUseCase": "infra",
+      "sourceType": "external_db"
+    },
+    {
+      "id": "nw-hdr-srv-cve",
+      "reportName": "Server Summary",
+      "mainColumnName": "Lifecycle Posture",
+      "columnName": "Advisory CVE Count",
+      "rawFieldPath": "external_db.cve_count",
+      "cliFieldPath": "external_db.cve_count",
+      "webUiFieldPath": "external_db.cve_count",
+      "fileName": "External Master DB",
+      "cliFileName": "External Master DB",
+      "webUiFileName": "External Master DB",
+      "metricUnitType": "Count",
+      "logicsIfAny": "External Master DB CVE count matched on NetWorker Version",
+      "clickable": "Vulnerabilities",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "external_db"
+    },
+    {
+      "id": "nw-hdr-cli-srv",
+      "reportName": "Protected Clients",
+      "mainColumnName": "Server Reference",
+      "columnName": "Server FQDN",
+      "rawFieldPath": "serverName",
+      "cliFieldPath": "Server Name",
+      "webUiFieldPath": "Server FQDN",
+      "fileName": "nw_serverstatistics.json",
+      "cliFileName": "nw_serverstatistics.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "String",
+      "logicsIfAny": "Parent NetWorker server link",
+      "clickable": "Server Summary",
+      "depth": "general",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-cli-host",
+      "reportName": "Protected Clients",
+      "mainColumnName": "Client Identity",
+      "columnName": "Client Hostname",
+      "rawFieldPath": "clients[].hostname",
+      "cliFieldPath": "Hostname",
+      "webUiFieldPath": "Client Hostname",
+      "fileName": "nw_clients.json",
+      "cliFileName": "nw_clients.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "Registered backup client hostname",
+      "clickable": "Save Set Catalog (7d)",
+      "depth": "general",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-cli-id",
+      "reportName": "Protected Clients",
+      "mainColumnName": "Client Identity",
+      "columnName": "Client ID",
+      "rawFieldPath": "clients[].clientId",
+      "cliFieldPath": "Client ID",
+      "webUiFieldPath": null,
+      "fileName": "nw_clients.json",
+      "cliFileName": "nw_clients.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "Immutable NetWorker client UUID",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-cli-sched",
+      "reportName": "Protected Clients",
+      "mainColumnName": "Backup Policy",
+      "columnName": "Scheduled Backup",
+      "rawFieldPath": "clients[].scheduledBackup",
+      "cliFieldPath": "Scheduled Backup",
+      "webUiFieldPath": "Scheduled Backup",
+      "fileName": "nw_clients.json",
+      "cliFileName": "nw_clients.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "Boolean",
+      "logicsIfAny": "True when active in scheduled policy run",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-cli-par",
+      "reportName": "Protected Clients",
+      "mainColumnName": "Concurrency",
+      "columnName": "Parallelism",
+      "rawFieldPath": "clients[].parallelism",
+      "cliFieldPath": "Parallelism",
+      "webUiFieldPath": null,
+      "fileName": "nw_clients.json",
+      "cliFileName": "nw_clients.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "Count",
+      "logicsIfAny": "Maximum concurrent save streams per client",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-cli-bbb",
+      "reportName": "Protected Clients",
+      "mainColumnName": "Backup Policy",
+      "columnName": "Block Based Backup",
+      "rawFieldPath": "clients[].blockBasedBackup",
+      "cliFieldPath": null,
+      "webUiFieldPath": null,
+      "fileName": "nw_clients.json",
+      "cliFileName": "nw_clients.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "Boolean",
+      "logicsIfAny": "Windows VSS block-based backup mode flag",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-cli-pg",
+      "reportName": "Protected Clients",
+      "mainColumnName": "Backup Policy",
+      "columnName": "Protection Group",
+      "rawFieldPath": "clients[].protectionGroups[]",
+      "cliFieldPath": "Protection Groups",
+      "webUiFieldPath": "Protection Groups",
+      "fileName": "nw_clients.json",
+      "cliFileName": "nw_clients.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "Assigned NetWorker Protection Group",
+      "clickable": "Policies & Workflows",
+      "depth": "general",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-cli-ss",
+      "reportName": "Protected Clients",
+      "mainColumnName": "Scope",
+      "columnName": "Save Sets",
+      "rawFieldPath": "clients[].saveSets[]",
+      "cliFieldPath": "Save Sets",
+      "webUiFieldPath": "Save Sets",
+      "fileName": "nw_clients.json",
+      "cliFileName": "nw_clients.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "Backup paths, DB directives, or *FULL* VM flag",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-cli-sn",
+      "reportName": "Protected Clients",
+      "mainColumnName": "Topology",
+      "columnName": "Storage Node Affinity",
+      "rawFieldPath": "clients[].storageNodes[]",
+      "cliFieldPath": null,
+      "webUiFieldPath": null,
+      "fileName": "nw_clients.json",
+      "cliFileName": "nw_clients.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "Preferred Storage Node path ordering",
+      "clickable": "Storage Nodes",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-pol-name",
+      "reportName": "Policies & Workflows",
+      "mainColumnName": "Policy",
+      "columnName": "Policy Name",
+      "rawFieldPath": "protectionPolicies[].name",
+      "cliFieldPath": "Policy Name",
+      "webUiFieldPath": null,
+      "fileName": "nw_protectionpolicies.json",
+      "cliFileName": "nw_protectionpolicies.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "Top-level NetWorker Protection Policy name",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-pol-wf",
+      "reportName": "Policies & Workflows",
+      "mainColumnName": "Workflow",
+      "columnName": "Workflow Name",
+      "rawFieldPath": "protectionPolicies[].workflows[].name",
+      "cliFieldPath": "Workflow Name",
+      "webUiFieldPath": null,
+      "fileName": "nw_protectionpolicies.json",
+      "cliFileName": "nw_protectionpolicies.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "Scheduled workflow container inside policy",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-pol-en",
+      "reportName": "Policies & Workflows",
+      "mainColumnName": "Workflow",
+      "columnName": "Workflow Enabled",
+      "rawFieldPath": "protectionPolicies[].workflows[].enabled",
+      "cliFieldPath": "Enabled",
+      "webUiFieldPath": null,
+      "fileName": "nw_protectionpolicies.json",
+      "cliFileName": "nw_protectionpolicies.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "Boolean",
+      "logicsIfAny": "True when workflow schedule is active",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-pol-st",
+      "reportName": "Policies & Workflows",
+      "mainColumnName": "Workflow",
+      "columnName": "Start Time",
+      "rawFieldPath": "protectionPolicies[].workflows[].startTime",
+      "cliFieldPath": "Start Time",
+      "webUiFieldPath": null,
+      "fileName": "nw_protectionpolicies.json",
+      "cliFileName": "nw_protectionpolicies.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "Scheduled 24h workflow launch time",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-pol-pg",
+      "reportName": "Policies & Workflows",
+      "mainColumnName": "Protection Group",
+      "columnName": "Protection Group Name",
+      "rawFieldPath": "protectionGroups[].name",
+      "cliFieldPath": "Protection Group",
+      "webUiFieldPath": "Protection Groups",
+      "fileName": "nw_protectiongroups.json",
+      "cliFileName": "nw_protectionpolicies.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "Joins workflow to Protected Clients",
+      "clickable": "Protected Clients",
+      "depth": "general",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-pol-pgen",
+      "reportName": "Policies & Workflows",
+      "mainColumnName": "Protection Group",
+      "columnName": "Group Enabled",
+      "rawFieldPath": "protectionGroups[].enabled",
+      "cliFieldPath": null,
+      "webUiFieldPath": null,
+      "fileName": "nw_protectiongroups.json",
+      "cliFileName": "nw_protectionpolicies.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "Boolean",
+      "logicsIfAny": "Protection group active status",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-pol-act",
+      "reportName": "Policies & Workflows",
+      "mainColumnName": "Action",
+      "columnName": "Action Type",
+      "rawFieldPath": "protectionPolicies[].workflows[].actions[].actionType",
+      "cliFieldPath": null,
+      "webUiFieldPath": null,
+      "fileName": "nw_protectionpolicies.json",
+      "cliFileName": "nw_protectionpolicies.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "Enum",
+      "logicsIfAny": "backup vs clone workflow action",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-pol-ret",
+      "reportName": "Policies & Workflows",
+      "mainColumnName": "Action",
+      "columnName": "Retention Period",
+      "rawFieldPath": "protectionPolicies[].workflows[].actions[].retentionPeriod",
+      "cliFieldPath": "Retention Period",
+      "webUiFieldPath": null,
+      "fileName": "nw_protectionpolicies.json",
+      "cliFileName": "nw_protectionpolicies.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "Policy retention period for savesets",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-pol-pool",
+      "reportName": "Policies & Workflows",
+      "mainColumnName": "Action",
+      "columnName": "Destination Pool",
+      "rawFieldPath": "protectionPolicies[].workflows[].actions[].destinationPool",
+      "cliFieldPath": "Destination Pool",
+      "webUiFieldPath": null,
+      "fileName": "nw_protectionpolicies.json",
+      "cliFileName": "nw_protectionpolicies.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "Target media pool for backup/clone",
+      "clickable": "Media Pools & Volumes",
+      "depth": "general",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-dev-name",
+      "reportName": "Storage Devices & DD",
+      "mainColumnName": "Device",
+      "columnName": "Device Name",
+      "rawFieldPath": "devices[].deviceName",
+      "cliFieldPath": "Device Name",
+      "webUiFieldPath": null,
+      "fileName": "nw_devices.json",
+      "cliFileName": "nw_devices.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "String",
+      "logicsIfAny": "NetWorker backup/clone device name",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-dev-host",
+      "reportName": "Storage Devices & DD",
+      "mainColumnName": "Device",
+      "columnName": "Device Access Host",
+      "rawFieldPath": "devices[].deviceAccessHost",
+      "cliFieldPath": "Access Host",
+      "webUiFieldPath": null,
+      "fileName": "nw_devices.json",
+      "cliFileName": "nw_devices.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "String",
+      "logicsIfAny": "Target Data Domain or AFTD FQDN",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-dev-fam",
+      "reportName": "Storage Devices & DD",
+      "mainColumnName": "Device",
+      "columnName": "Media Family",
+      "rawFieldPath": "devices[].mediaFamily",
+      "cliFieldPath": "Media Family",
+      "webUiFieldPath": null,
+      "fileName": "nw_devices.json",
+      "cliFileName": "nw_devices.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "Enum",
+      "logicsIfAny": "Data Domain / disk / tape media family",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-dev-pool",
+      "reportName": "Storage Devices & DD",
+      "mainColumnName": "Device",
+      "columnName": "Target Pool",
+      "rawFieldPath": "devices[].pool",
+      "cliFieldPath": "Pool",
+      "webUiFieldPath": null,
+      "fileName": "nw_devices.json",
+      "cliFileName": "nw_devices.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "String",
+      "logicsIfAny": "Assigned media pool",
+      "clickable": "Media Pools & Volumes",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-dev-sn",
+      "reportName": "Storage Devices & DD",
+      "mainColumnName": "Device",
+      "columnName": "Storage Node",
+      "rawFieldPath": "devices[].storageNode",
+      "cliFieldPath": "Storage Node",
+      "webUiFieldPath": null,
+      "fileName": "nw_devices.json",
+      "cliFileName": "nw_devices.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "String",
+      "logicsIfAny": "Hosting Storage Node",
+      "clickable": "Storage Nodes",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-dev-sess",
+      "reportName": "Storage Devices & DD",
+      "mainColumnName": "Concurrency",
+      "columnName": "Max Sessions",
+      "rawFieldPath": "devices[].maxSession",
+      "cliFieldPath": "Max Sessions",
+      "webUiFieldPath": null,
+      "fileName": "nw_devices.json",
+      "cliFileName": "nw_devices.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "Count",
+      "logicsIfAny": "Max concurrent write streams on device",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-dev-stat",
+      "reportName": "Storage Devices & DD",
+      "mainColumnName": "Device",
+      "columnName": "Device Status",
+      "rawFieldPath": "devices[].status",
+      "cliFieldPath": null,
+      "webUiFieldPath": null,
+      "fileName": "nw_devices.json",
+      "cliFileName": "nw_devices.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "Enum",
+      "logicsIfAny": "Mount readiness state",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-dd-ser",
+      "reportName": "Storage Devices & DD",
+      "mainColumnName": "Data Domain",
+      "columnName": "DD Serial Number",
+      "rawFieldPath": "dataDomainSystems[].serialNumber",
+      "cliFieldPath": "Serial Number",
+      "webUiFieldPath": null,
+      "fileName": "nw_datadomainsystems.json",
+      "cliFileName": "nw_datadomainsystems.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "String",
+      "logicsIfAny": "PowerProtect DD chassis serial joined via deviceAccessHost",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-dd-os",
+      "reportName": "Storage Devices & DD",
+      "mainColumnName": "Data Domain",
+      "columnName": "DDOS Version",
+      "rawFieldPath": "dataDomainSystems[].ddosVersion",
+      "cliFieldPath": "DDOS Version",
+      "webUiFieldPath": null,
+      "fileName": "nw_datadomainsystems.json",
+      "cliFileName": "nw_datadomainsystems.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "String",
+      "logicsIfAny": "Data Domain OS release",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-dd-tot",
+      "reportName": "Storage Devices & DD",
+      "mainColumnName": "Data Domain",
+      "columnName": "DD Total Capacity",
+      "rawFieldPath": "dataDomainSystems[].totalCapacityBytes",
+      "cliFieldPath": "Total Bytes",
+      "webUiFieldPath": null,
+      "fileName": "nw_datadomainsystems.json",
+      "cliFileName": "nw_datadomainsystems.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "Bytes",
+      "logicsIfAny": "Data Domain Active Tier total capacity in Bytes",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-dd-avail",
+      "reportName": "Storage Devices & DD",
+      "mainColumnName": "Data Domain",
+      "columnName": "DD Available Bytes",
+      "rawFieldPath": "dataDomainSystems[].availableBytes",
+      "cliFieldPath": "Available Bytes",
+      "webUiFieldPath": null,
+      "fileName": "nw_datadomainsystems.json",
+      "cliFileName": "nw_datadomainsystems.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "Bytes",
+      "logicsIfAny": "Data Domain Active Tier available Bytes",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-pool-name",
+      "reportName": "Media Pools & Volumes",
+      "mainColumnName": "Pool",
+      "columnName": "Pool Name",
+      "rawFieldPath": "pools[].name",
+      "cliFieldPath": "Pool Name",
+      "webUiFieldPath": null,
+      "fileName": "nw_pools.json",
+      "cliFileName": "nw_pools.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "String",
+      "logicsIfAny": "NetWorker media pool name",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-pool-type",
+      "reportName": "Media Pools & Volumes",
+      "mainColumnName": "Pool",
+      "columnName": "Pool Type",
+      "rawFieldPath": "pools[].poolType",
+      "cliFieldPath": "Pool Type",
+      "webUiFieldPath": null,
+      "fileName": "nw_pools.json",
+      "cliFileName": "nw_pools.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "Enum",
+      "logicsIfAny": "Backup vs Backup Clone",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-pool-en",
+      "reportName": "Media Pools & Volumes",
+      "mainColumnName": "Pool",
+      "columnName": "Pool Enabled",
+      "rawFieldPath": "pools[].enabled",
+      "cliFieldPath": "Enabled",
+      "webUiFieldPath": null,
+      "fileName": "nw_pools.json",
+      "cliFileName": "nw_pools.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "Boolean",
+      "logicsIfAny": "Active pool state",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-vol-name",
+      "reportName": "Media Pools & Volumes",
+      "mainColumnName": "Volume",
+      "columnName": "Volume Name",
+      "rawFieldPath": "volumes[].name",
+      "cliFieldPath": "volume",
+      "webUiFieldPath": null,
+      "fileName": "nw_volumes.json",
+      "cliFileName": "nw_volumes.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "String",
+      "logicsIfAny": "Volume label in NetWorker media DB",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-vol-dev",
+      "reportName": "Media Pools & Volumes",
+      "mainColumnName": "Volume",
+      "columnName": "Target Device",
+      "rawFieldPath": "volumes[].device",
+      "cliFieldPath": null,
+      "webUiFieldPath": null,
+      "fileName": "nw_volumes.json",
+      "cliFileName": "nw_volumes.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "String",
+      "logicsIfAny": "Mounted device name",
+      "clickable": "Storage Devices & DD",
+      "depth": "full",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-vol-loc",
+      "reportName": "Media Pools & Volumes",
+      "mainColumnName": "Volume",
+      "columnName": "Volume Location",
+      "rawFieldPath": "volumes[].location",
+      "cliFieldPath": "location",
+      "webUiFieldPath": null,
+      "fileName": "nw_volumes.json",
+      "cliFileName": "nw_volumes.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "String",
+      "logicsIfAny": "Physical/DD appliance host location",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-vol-state",
+      "reportName": "Media Pools & Volumes",
+      "mainColumnName": "Volume",
+      "columnName": "Volume State",
+      "rawFieldPath": "volumes[].state",
+      "cliFieldPath": "state",
+      "webUiFieldPath": null,
+      "fileName": "nw_volumes.json",
+      "cliFileName": "nw_volumes.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "Enum",
+      "logicsIfAny": "appendable / full / read-only",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-vol-bytes",
+      "reportName": "Media Pools & Volumes",
+      "mainColumnName": "Capacity",
+      "columnName": "Written Bytes",
+      "rawFieldPath": "volumes[].writtenBytes",
+      "cliFieldPath": "written",
+      "webUiFieldPath": null,
+      "fileName": "nw_volumes.json",
+      "cliFileName": "nw_volumes.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "Bytes",
+      "logicsIfAny": "Raw bytes written to volume",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-sn-host",
+      "reportName": "Storage Nodes",
+      "mainColumnName": "Node Identity",
+      "columnName": "Storage Node Host",
+      "rawFieldPath": "storageNodes[].hostname",
+      "cliFieldPath": "Hostname",
+      "webUiFieldPath": null,
+      "fileName": "nw_storagenodes.json",
+      "cliFileName": "nw_storagenodes.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "String",
+      "logicsIfAny": "Primary or Dedicated Storage Node FQDN",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-sn-en",
+      "reportName": "Storage Nodes",
+      "mainColumnName": "Node Identity",
+      "columnName": "Node Enabled",
+      "rawFieldPath": "storageNodes[].enabled",
+      "cliFieldPath": "Enabled",
+      "webUiFieldPath": null,
+      "fileName": "nw_storagenodes.json",
+      "cliFileName": "nw_storagenodes.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "Boolean",
+      "logicsIfAny": "Storage node enabled state",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-sn-type",
+      "reportName": "Storage Nodes",
+      "mainColumnName": "Node Identity",
+      "columnName": "Node Type",
+      "rawFieldPath": "storageNodes[].type",
+      "cliFieldPath": "Type",
+      "webUiFieldPath": null,
+      "fileName": "nw_storagenodes.json",
+      "cliFileName": "nw_storagenodes.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "Enum",
+      "logicsIfAny": "Primary Server vs Dedicated Storage Node",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-sn-os",
+      "reportName": "Storage Nodes",
+      "mainColumnName": "Platform",
+      "columnName": "OS Platform",
+      "rawFieldPath": "storageNodes[].osType",
+      "cliFieldPath": "OS Type",
+      "webUiFieldPath": null,
+      "fileName": "nw_storagenodes.json",
+      "cliFileName": "nw_storagenodes.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "String",
+      "logicsIfAny": "Operating system architecture",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-sn-ver",
+      "reportName": "Storage Nodes",
+      "mainColumnName": "Platform",
+      "columnName": "NetWorker Version",
+      "rawFieldPath": "storageNodes[].version",
+      "cliFieldPath": "Version",
+      "webUiFieldPath": null,
+      "fileName": "nw_storagenodes.json",
+      "cliFileName": "nw_storagenodes.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "String",
+      "logicsIfAny": "Storage node software version",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-sn-sess",
+      "reportName": "Storage Nodes",
+      "mainColumnName": "Capacity",
+      "columnName": "Max Sessions",
+      "rawFieldPath": "storageNodes[].maxSessions",
+      "cliFieldPath": "Max Sessions",
+      "webUiFieldPath": null,
+      "fileName": "nw_storagenodes.json",
+      "cliFileName": "nw_storagenodes.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "Count",
+      "logicsIfAny": "Total concurrent sessions permitted",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-ug-name",
+      "reportName": "RBAC User Groups",
+      "mainColumnName": "RBAC",
+      "columnName": "User Group Name",
+      "rawFieldPath": "userGroups[].name",
+      "cliFieldPath": "Name",
+      "webUiFieldPath": null,
+      "fileName": "nw_usergroups.json",
+      "cliFileName": "nw_usergroups.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "String",
+      "logicsIfAny": "NSR user group (Monitors for read-only collector)",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-ug-priv",
+      "reportName": "RBAC User Groups",
+      "mainColumnName": "RBAC",
+      "columnName": "Privileges",
+      "rawFieldPath": "userGroups[].privileges[]",
+      "cliFieldPath": "Privileges",
+      "webUiFieldPath": null,
+      "fileName": "nw_usergroups.json",
+      "cliFileName": "nw_usergroups.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "String",
+      "logicsIfAny": "Granted RBAC privilege list",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-ug-usr",
+      "reportName": "RBAC User Groups",
+      "mainColumnName": "Members",
+      "columnName": "Assigned Users",
+      "rawFieldPath": "userGroups[].users[]",
+      "cliFieldPath": "Users",
+      "webUiFieldPath": null,
+      "fileName": "nw_usergroups.json",
+      "cliFileName": "nw_usergroups.csv",
+      "webUiFileName": "nwui_server_summary.txt",
+      "metricUnitType": "String",
+      "logicsIfAny": "AUTHC/AD principals bound in user=...,host=... format",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-v-ver",
+      "reportName": "Vulnerabilities",
+      "mainColumnName": "Join Keys",
+      "columnName": "NetWorker Version Join Key",
+      "rawFieldPath": "external_db.networker_version",
+      "cliFieldPath": "external_db.networker_version",
+      "webUiFieldPath": "external_db.networker_version",
+      "fileName": "External Master DB",
+      "cliFileName": "External Master DB",
+      "webUiFileName": "External Master DB",
+      "metricUnitType": "String",
+      "logicsIfAny": "Joined externally from nw_serverstatistics.json version",
+      "clickable": "Server Summary",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "external_db"
+    },
+    {
+      "id": "nw-hdr-v-os",
+      "reportName": "Vulnerabilities",
+      "mainColumnName": "Join Keys",
+      "columnName": "OS Platform Join Key",
+      "rawFieldPath": "external_db.os_platform",
+      "cliFieldPath": "external_db.os_platform",
+      "webUiFieldPath": "external_db.os_platform",
+      "fileName": "External Master DB",
+      "cliFileName": "External Master DB",
+      "webUiFileName": "External Master DB",
+      "metricUnitType": "String",
+      "logicsIfAny": "Joined externally from osName",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "external_db"
+    },
+    {
+      "id": "nw-hdr-v-eos",
+      "reportName": "Vulnerabilities",
+      "mainColumnName": "Lifecycle",
+      "columnName": "NetWorker EOS Date",
+      "rawFieldPath": "external_db.eos_date",
+      "cliFieldPath": "external_db.eos_date",
+      "webUiFieldPath": "external_db.eos_date",
+      "fileName": "External Master DB",
+      "cliFileName": "External Master DB",
+      "webUiFileName": "External Master DB",
+      "metricUnitType": "Date",
+      "logicsIfAny": "Dell Security / Lifecycle Master DB End-of-Service",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "external_db"
+    },
+    {
+      "id": "nw-hdr-v-cve",
+      "reportName": "Vulnerabilities",
+      "mainColumnName": "CVE Posture",
+      "columnName": "Advisory CVE Count",
+      "rawFieldPath": "external_db.cve_count",
+      "cliFieldPath": "external_db.cve_count",
+      "webUiFieldPath": "external_db.cve_count",
+      "fileName": "External Master DB",
+      "cliFileName": "External Master DB",
+      "webUiFileName": "External Master DB",
+      "metricUnitType": "Count",
+      "logicsIfAny": "Active DSA security advisories for release",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "external_db"
+    },
+    {
+      "id": "nw-hdr-v-cvss",
+      "reportName": "Vulnerabilities",
+      "mainColumnName": "CVE Posture",
+      "columnName": "Max CVSS v3 Score",
+      "rawFieldPath": "external_db.max_cvss_score",
+      "cliFieldPath": "external_db.max_cvss_score",
+      "webUiFieldPath": "external_db.max_cvss_score",
+      "fileName": "External Master DB",
+      "cliFileName": "External Master DB",
+      "webUiFileName": "External Master DB",
+      "metricUnitType": "Score",
+      "logicsIfAny": "Highest CVSS score across active advisories",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "infra",
+      "sourceType": "external_db"
+    },
+    {
+      "id": "nw-hdr-v-stat",
+      "reportName": "Vulnerabilities",
+      "mainColumnName": "Lifecycle",
+      "columnName": "Lifecycle Status",
+      "rawFieldPath": "external_db.lifecycle_status",
+      "cliFieldPath": "external_db.lifecycle_status",
+      "webUiFieldPath": "external_db.lifecycle_status",
+      "fileName": "External Master DB",
+      "cliFileName": "External Master DB",
+      "webUiFileName": "External Master DB",
+      "metricUnitType": "Enum",
+      "logicsIfAny": "Current Supported / Past EOS",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "infra",
+      "sourceType": "external_db"
+    },
+    {
+      "id": "nw-hdr-v-rec",
+      "reportName": "Vulnerabilities",
+      "mainColumnName": "Remediation",
+      "columnName": "Recommended Target Release",
+      "rawFieldPath": "external_db.recommended_version",
+      "cliFieldPath": "external_db.recommended_version",
+      "webUiFieldPath": "external_db.recommended_version",
+      "fileName": "External Master DB",
+      "cliFileName": "External Master DB",
+      "webUiFileName": "External Master DB",
+      "metricUnitType": "String",
+      "logicsIfAny": "Target NetWorker cumulative hotfix release",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "infra",
+      "sourceType": "external_db"
+    },
+    {
+      "id": "nw-hdr-ss-id",
+      "reportName": "Save Set Catalog (7d)",
+      "mainColumnName": "Save Set",
+      "columnName": "Save Set ID",
+      "rawFieldPath": "backups[].shortId",
+      "cliFieldPath": "ssid",
+      "webUiFieldPath": null,
+      "fileName": "nw_backups_7d.json",
+      "cliFileName": "nw_backups_7d.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "Short Save Set ID (ssid) for cloning/recovery tracking",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-ss-cli",
+      "reportName": "Save Set Catalog (7d)",
+      "mainColumnName": "Save Set",
+      "columnName": "Client Hostname",
+      "rawFieldPath": "backups[].clientHostname",
+      "cliFieldPath": "client",
+      "webUiFieldPath": "Client Hostname",
+      "fileName": "nw_backups_7d.json",
+      "cliFileName": "nw_backups_7d.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "Joins to Protected Clients sheet",
+      "clickable": "Protected Clients",
+      "depth": "general",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-ss-name",
+      "reportName": "Save Set Catalog (7d)",
+      "mainColumnName": "Save Set",
+      "columnName": "Save Set Name",
+      "rawFieldPath": "backups[].name",
+      "cliFieldPath": "name",
+      "webUiFieldPath": "Save Sets",
+      "fileName": "nw_backups_7d.json",
+      "cliFileName": "nw_backups_7d.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "Backed-up saveset target path",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-ss-lvl",
+      "reportName": "Save Set Catalog (7d)",
+      "mainColumnName": "Save Set",
+      "columnName": "Backup Level",
+      "rawFieldPath": "backups[].level",
+      "cliFieldPath": "level",
+      "webUiFieldPath": null,
+      "fileName": "nw_backups_7d.json",
+      "cliFileName": "nw_backups_7d.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "Enum",
+      "logicsIfAny": "full / incr / synthetic full",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-ss-st",
+      "reportName": "Save Set Catalog (7d)",
+      "mainColumnName": "Timestamps",
+      "columnName": "Save Time",
+      "rawFieldPath": "backups[].saveTime",
+      "cliFieldPath": "savetime",
+      "webUiFieldPath": null,
+      "fileName": "nw_backups_7d.json",
+      "cliFileName": "nw_backups_7d.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "Date",
+      "logicsIfAny": "ISO-8601 UTC backup timestamp",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-ss-ret",
+      "reportName": "Save Set Catalog (7d)",
+      "mainColumnName": "Timestamps",
+      "columnName": "Retention Expiration",
+      "rawFieldPath": "backups[].retentionTime",
+      "cliFieldPath": "ssretent",
+      "webUiFieldPath": null,
+      "fileName": "nw_backups_7d.json",
+      "cliFileName": "nw_backups_7d.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "Date",
+      "logicsIfAny": "Save set retention expiration timestamp",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-ss-sz",
+      "reportName": "Save Set Catalog (7d)",
+      "mainColumnName": "Capacity",
+      "columnName": "Save Set Size",
+      "rawFieldPath": "backups[].size.value",
+      "cliFieldPath": "totalsize",
+      "webUiFieldPath": null,
+      "fileName": "nw_backups_7d.json",
+      "cliFileName": "nw_backups_7d.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "Bytes",
+      "logicsIfAny": "Raw save set size in Bytes",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-ss-pool",
+      "reportName": "Save Set Catalog (7d)",
+      "mainColumnName": "Target",
+      "columnName": "Target Pool",
+      "rawFieldPath": "backups[].pool",
+      "cliFieldPath": "pool",
+      "webUiFieldPath": null,
+      "fileName": "nw_backups_7d.json",
+      "cliFileName": "nw_backups_7d.csv",
+      "webUiFileName": "nwui_clients_export.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "Destination media pool",
+      "clickable": "Media Pools & Volumes",
+      "depth": "general",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-job-id",
+      "reportName": "Backup Jobs & Alerts",
+      "mainColumnName": "Job Execution",
+      "columnName": "Job ID",
+      "rawFieldPath": "jobs[].id",
+      "cliFieldPath": "Job ID",
+      "webUiFieldPath": null,
+      "fileName": "nw_jobs_24h.json",
+      "cliFileName": "nw_jobs_24h.csv",
+      "webUiFileName": "nwui_monitoring_jobs.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "NetWorker jobsdb task ID",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-job-name",
+      "reportName": "Backup Jobs & Alerts",
+      "mainColumnName": "Job Execution",
+      "columnName": "Job Name",
+      "rawFieldPath": "jobs[].name",
+      "cliFieldPath": "Name",
+      "webUiFieldPath": "Job Name",
+      "fileName": "nw_jobs_24h.json",
+      "cliFileName": "nw_jobs_24h.csv",
+      "webUiFileName": "nwui_monitoring_jobs.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "Workflow or action name",
+      "clickable": "Policies & Workflows",
+      "depth": "general",
+      "minUseCase": "migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-job-type",
+      "reportName": "Backup Jobs & Alerts",
+      "mainColumnName": "Job Execution",
+      "columnName": "Job Type",
+      "rawFieldPath": "jobs[].type",
+      "cliFieldPath": "Type",
+      "webUiFieldPath": null,
+      "fileName": "nw_jobs_24h.json",
+      "cliFileName": "nw_jobs_24h.csv",
+      "webUiFileName": "nwui_monitoring_jobs.csv",
+      "metricUnitType": "Enum",
+      "logicsIfAny": "workflow job / savegroup job / session job",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-job-stat",
+      "reportName": "Backup Jobs & Alerts",
+      "mainColumnName": "Job Execution",
+      "columnName": "Completion Status",
+      "rawFieldPath": "jobs[].completionStatus",
+      "cliFieldPath": "Completion Status",
+      "webUiFieldPath": "Completion Status",
+      "fileName": "nw_jobs_24h.json",
+      "cliFileName": "nw_jobs_24h.csv",
+      "webUiFileName": "nwui_monitoring_jobs.csv",
+      "metricUnitType": "Enum",
+      "logicsIfAny": "Succeeded / Failed / Succeeded with warnings",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-job-st",
+      "reportName": "Backup Jobs & Alerts",
+      "mainColumnName": "Timing",
+      "columnName": "Start Time",
+      "rawFieldPath": "jobs[].startTime",
+      "cliFieldPath": "Start Time",
+      "webUiFieldPath": "Start Time",
+      "fileName": "nw_jobs_24h.json",
+      "cliFileName": "nw_jobs_24h.csv",
+      "webUiFileName": "nwui_monitoring_jobs.csv",
+      "metricUnitType": "Date",
+      "logicsIfAny": "Job execution start UTC timestamp",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-job-end",
+      "reportName": "Backup Jobs & Alerts",
+      "mainColumnName": "Timing",
+      "columnName": "End Time",
+      "rawFieldPath": "jobs[].endTime",
+      "cliFieldPath": "End Time",
+      "webUiFieldPath": "End Time",
+      "fileName": "nw_jobs_24h.json",
+      "cliFileName": "nw_jobs_24h.csv",
+      "webUiFileName": "nwui_monitoring_jobs.csv",
+      "metricUnitType": "Date",
+      "logicsIfAny": "Job execution completion UTC timestamp",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-job-cli",
+      "reportName": "Backup Jobs & Alerts",
+      "mainColumnName": "Job Execution",
+      "columnName": "Client Name",
+      "rawFieldPath": "jobs[].clientName",
+      "cliFieldPath": "Client Name",
+      "webUiFieldPath": null,
+      "fileName": "nw_jobs_24h.json",
+      "cliFileName": "nw_jobs_24h.csv",
+      "webUiFileName": "nwui_monitoring_jobs.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "Affected backup client hostname",
+      "clickable": "Protected Clients",
+      "depth": "general",
+      "minUseCase": "migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-alt-id",
+      "reportName": "Backup Jobs & Alerts",
+      "mainColumnName": "Alerts",
+      "columnName": "Alert ID",
+      "rawFieldPath": "alerts[].id",
+      "cliFieldPath": null,
+      "webUiFieldPath": null,
+      "fileName": "nw_alerts.json",
+      "cliFileName": "nw_jobs_24h.csv",
+      "webUiFileName": "nwui_monitoring_jobs.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "NetWorker server alert ID",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-alt-sev",
+      "reportName": "Backup Jobs & Alerts",
+      "mainColumnName": "Alerts",
+      "columnName": "Alert Severity",
+      "rawFieldPath": "alerts[].severity",
+      "cliFieldPath": null,
+      "webUiFieldPath": null,
+      "fileName": "nw_alerts.json",
+      "cliFileName": "nw_jobs_24h.csv",
+      "webUiFileName": "nwui_monitoring_jobs.csv",
+      "metricUnitType": "Enum",
+      "logicsIfAny": "Info / Warning / Critical alert severity",
+      "clickable": "",
+      "depth": "general",
+      "minUseCase": "migration",
+      "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-alt-msg",
+      "reportName": "Backup Jobs & Alerts",
+      "mainColumnName": "Alerts",
+      "columnName": "Alert Message",
+      "rawFieldPath": "alerts[].message",
+      "cliFieldPath": null,
+      "webUiFieldPath": null,
+      "fileName": "nw_alerts.json",
+      "cliFileName": "nw_jobs_24h.csv",
+      "webUiFileName": "nwui_monitoring_jobs.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "Alert notification details",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "migration",
+      "sourceType": "on_device"
+    }
+  ],
+  "traps": [
+    {
+      "id": "nw-trap-1",
+      "number": 1,
+      "title": "NEVER query /backups without a ?q=saveTime time bound",
+      "severity": "critical",
+      "detail": "Calling unbounded GET /nwrestapi/v3/global/backups on large enterprises can dump millions of historical save sets and cause Tomcat JVM OOM / HTTP 500 timeouts. Always add ?q=saveTime:[NOW-7DAYS TO NOW].",
+      "affectedFiles": [
+        "nw_backups_7d.json",
+        "nw_backups_7d.csv"
+      ],
+      "affectedTabs": [
+        "Save Set Catalog (7d)"
+      ]
+    },
+    {
+      "id": "nw-trap-2",
+      "number": 2,
+      "title": "Always time-bound /jobs with ?q=endTime:[NOW-24HOURS TO NOW]",
+      "severity": "critical",
+      "detail": "NetWorker jobsdb can retain days/weeks of task history. Filter /jobs strictly to 24h windows unless performing deep forensic troubleshooting.",
+      "affectedFiles": [
+        "nw_jobs_24h.json",
+        "nw_jobs_24h.csv"
+      ],
+      "affectedTabs": [
+        "Server Summary",
+        "Backup Jobs & Alerts"
+      ]
+    },
+    {
+      "id": "nw-trap-3",
+      "number": 3,
+      "title": "Assign collector_ro strictly to NSR usergroup = Monitors",
+      "severity": "critical",
+      "detail": "Never request Application Administrators or Security Administrators. Monitors is the built-in NetWorker read-only role allowing all monitoring GETs and nsradmin/mminfo queries.",
+      "affectedFiles": [
+        "nw_usergroups.json",
+        "nw_usergroups.csv"
+      ],
+      "affectedTabs": [
+        "RBAC User Groups"
+      ]
+    },
+    {
+      "id": "nw-trap-4",
+      "number": 4,
+      "title": "AUTHC authenticates against Port 9090 (not legacy 9000)",
+      "severity": "warning",
+      "detail": "NetWorker REST API v3 and NWUI run over HTTPS TCP 9090 (Tomcat), whereas Port 9000 is the older Java NMC console.",
+      "affectedFiles": [
+        "nw_api_version.json"
+      ],
+      "affectedTabs": [
+        "Server Summary"
+      ]
+    },
+    {
+      "id": "nw-trap-5",
+      "number": 5,
+      "title": "Use mminfo -xc, for CSV and inspect raw totalsize in Bytes",
+      "severity": "warning",
+      "detail": "Default mminfo human output truncates KB/MB/GB suffixes. Always include -xc, and -r \"...totalsize...\" for exact byte totals.",
+      "affectedFiles": [
+        "nw_backups_7d.csv",
+        "nw_volumes.csv"
+      ],
+      "affectedTabs": [
+        "Save Set Catalog (7d)",
+        "Media Pools & Volumes"
+      ]
+    },
+    {
+      "id": "nw-trap-6",
+      "number": 6,
+      "title": "NetWorker EOS dates & DSA CVEs live in External Master DB",
+      "severity": "info",
+      "detail": "Join netWorker Version + OS Platform downstream against the External Master Lifecycle DB rather than scraping appliance files.",
+      "affectedFiles": [
+        "nw_serverstatistics.json"
+      ],
+      "affectedTabs": [
+        "Server Summary",
+        "Vulnerabilities"
+      ]
+    }
+  ],
+  "objectModelNodes": [
+    {
+      "id": "nw-node-server",
+      "reportName": "Server Summary",
+      "label": "Server Summary",
+      "sourceFile": "nw_serverstatistics.json",
+      "isHub": true,
+      "primaryKey": "Server FQDN",
+      "minUseCase": "infra",
+      "defaultX": 160,
+      "defaultY": 320
+    },
+    {
+      "id": "nw-node-ug",
+      "reportName": "RBAC User Groups",
+      "label": "RBAC User Groups",
+      "sourceFile": "nw_usergroups.json",
+      "primaryKey": "User Group Name",
+      "minUseCase": "infra",
+      "defaultX": 160,
+      "defaultY": 120
+    },
+    {
+      "id": "nw-node-vuln",
+      "reportName": "Vulnerabilities",
+      "label": "Vulnerabilities (Master DB)",
+      "sourceFile": "External Master DB",
+      "isExternal": true,
+      "primaryKey": "NetWorker Version + OS",
+      "minUseCase": "infra",
+      "defaultX": 160,
+      "defaultY": 540
+    },
+    {
+      "id": "nw-node-clients",
+      "reportName": "Protected Clients",
+      "label": "Protected Clients",
+      "sourceFile": "nw_clients.json",
+      "primaryKey": "Client Hostname / ID",
+      "minUseCase": "pre_migration",
+      "defaultX": 460,
+      "defaultY": 200
+    },
+    {
+      "id": "nw-node-policies",
+      "reportName": "Policies & Workflows",
+      "label": "Policies & Workflows",
+      "sourceFile": "nw_protectionpolicies.json + groups",
+      "isBridge": true,
+      "primaryKey": "Policy / Workflow / PG",
+      "minUseCase": "pre_migration",
+      "defaultX": 760,
+      "defaultY": 140
+    },
+    {
+      "id": "nw-node-savesets",
+      "reportName": "Save Set Catalog (7d)",
+      "label": "Save Set Catalog (7d)",
+      "sourceFile": "nw_backups_7d.json",
+      "primaryKey": "Save Set ID (ssid)",
+      "minUseCase": "pre_migration",
+      "defaultX": 760,
+      "defaultY": 320
+    },
+    {
+      "id": "nw-node-jobs",
+      "reportName": "Backup Jobs & Alerts",
+      "label": "Backup Jobs & Alerts",
+      "sourceFile": "nw_jobs_24h.json + alerts",
+      "primaryKey": "Job ID / Alert ID",
+      "minUseCase": "migration",
+      "defaultX": 460,
+      "defaultY": 540
+    },
+    {
+      "id": "nw-node-snodes",
+      "reportName": "Storage Nodes",
+      "label": "Storage Nodes",
+      "sourceFile": "nw_storagenodes.json",
+      "primaryKey": "Storage Node Host",
+      "minUseCase": "infra",
+      "defaultX": 460,
+      "defaultY": 380
+    },
+    {
+      "id": "nw-node-devices",
+      "reportName": "Storage Devices & DD",
+      "label": "Storage Devices & DD",
+      "sourceFile": "nw_devices.json + datadomainsystems",
+      "primaryKey": "Device Name / DD Serial",
+      "minUseCase": "infra",
+      "defaultX": 760,
+      "defaultY": 480
+    },
+    {
+      "id": "nw-node-pools",
+      "reportName": "Media Pools & Volumes",
+      "label": "Media Pools & Volumes",
+      "sourceFile": "nw_pools.json + nw_volumes.json",
+      "primaryKey": "Pool / Volume Name",
+      "minUseCase": "infra",
+      "defaultX": 1040,
+      "defaultY": 320
+    }
+  ],
+  "objectModelEdges": [
+    {
+      "id": "nw-e-ug",
+      "source": "nw-node-server",
+      "target": "nw-node-ug",
+      "joinKey": "Server FQDN",
+      "cardinality": "1:N",
+      "minUseCase": "infra"
+    },
+    {
+      "id": "nw-e-vuln",
+      "source": "nw-node-server",
+      "target": "nw-node-vuln",
+      "joinKey": "NetWorker Version",
+      "cardinality": "1:1",
+      "minUseCase": "infra"
+    },
+    {
+      "id": "nw-e-cli",
+      "source": "nw-node-server",
+      "target": "nw-node-clients",
+      "joinKey": "Server FQDN",
+      "cardinality": "1:N",
+      "minUseCase": "pre_migration"
+    },
+    {
+      "id": "nw-e-pg",
+      "source": "nw-node-clients",
+      "target": "nw-node-policies",
+      "joinKey": "Protection Group",
+      "cardinality": "M:N",
+      "minUseCase": "pre_migration"
+    },
+    {
+      "id": "nw-e-ss",
+      "source": "nw-node-clients",
+      "target": "nw-node-savesets",
+      "joinKey": "Client Hostname",
+      "cardinality": "1:N",
+      "minUseCase": "pre_migration"
+    },
+    {
+      "id": "nw-e-ss-pool",
+      "source": "nw-node-savesets",
+      "target": "nw-node-pools",
+      "joinKey": "Target Pool",
+      "cardinality": "N:1",
+      "minUseCase": "pre_migration"
+    },
+    {
+      "id": "nw-e-pol-pool",
+      "source": "nw-node-policies",
+      "target": "nw-node-pools",
+      "joinKey": "Destination Pool",
+      "cardinality": "N:1",
+      "minUseCase": "pre_migration"
+    },
+    {
+      "id": "nw-e-sn",
+      "source": "nw-node-server",
+      "target": "nw-node-snodes",
+      "joinKey": "Server FQDN",
+      "cardinality": "1:N",
+      "minUseCase": "infra"
+    },
+    {
+      "id": "nw-e-sn-dev",
+      "source": "nw-node-snodes",
+      "target": "nw-node-devices",
+      "joinKey": "Storage Node",
+      "cardinality": "1:N",
+      "minUseCase": "infra"
+    },
+    {
+      "id": "nw-e-dev-pool",
+      "source": "nw-node-devices",
+      "target": "nw-node-pools",
+      "joinKey": "Target Pool",
+      "cardinality": "N:1",
+      "minUseCase": "infra"
+    },
+    {
+      "id": "nw-e-job",
+      "source": "nw-node-server",
+      "target": "nw-node-jobs",
+      "joinKey": "Policy / Client",
+      "cardinality": "1:N",
+      "minUseCase": "migration"
+    }
+  ],
+  "infraSwimlanes": [
+    {
+      "title": "1. Control & AUTHC Plane (Port 9090 Read-Only Collection Flow)",
+      "accent": "indigo",
+      "blocks": [
+        {
+          "id": "nw-coll",
+          "title": "Collector Machine",
+          "subtitle": "Python / PowerShell / Bash",
+          "tag": "Monitors Only",
+          "detail": "Executes read-only GET queries via REST API v3 (Port 9090) or mminfo/nsradmin via SSH TCP 22.",
+          "accent": "indigo"
+        },
+        {
+          "id": "nw-authc",
+          "title": "AUTHC & Tomcat REST v3",
+          "subtitle": "HTTPS TCP 9090 (nsrserverhost)",
+          "tag": "Basic Auth",
+          "detail": "Validates collector_ro credentials against AUTHC and enforces NSR usergroup = Monitors permissions.",
+          "accent": "emerald"
+        },
+        {
+          "id": "nw-rbac",
+          "title": "NSR Usergroup Monitors",
+          "subtitle": "Read-Only Monitoring Role",
+          "tag": "Zero Mutation",
+          "detail": "Permits all inventory/catalog GET calls while blocking backup/recover/policy modifications.",
+          "accent": "indigo"
+        }
+      ]
+    },
+    {
+      "title": "2. NetWorker Server Core Daemons & Metadata Databases",
+      "accent": "slate",
+      "blocks": [
+        {
+          "id": "nw-nsrd",
+          "title": "nsrd & Policy Engine",
+          "subtitle": "Policies · Workflows · Groups",
+          "tag": "nw_protectionpolicies.json",
+          "detail": "Coordinates backup schedules, retention periods, and Protection Group memberships.",
+          "accent": "slate"
+        },
+        {
+          "id": "nw-mm",
+          "title": "nsrmmdbd (Media DB)",
+          "subtitle": "Volumes · Pools · Save Sets (7d)",
+          "tag": "nw_backups_7d.json",
+          "detail": "Tracks Save Set IDs (ssid), byte totals, expiration dates, and mounted DD Boost / tape volumes (always time-bounded via ?q=saveTime).",
+          "accent": "indigo"
+        },
+        {
+          "id": "nw-jobsdb",
+          "title": "nsrjobd (JobsDB) & Alerts",
+          "subtitle": "24h Workflow Execution State",
+          "tag": "nw_jobs_24h.json",
+          "detail": "Stores recent workflow completionStatus and active NetWorker health alerts (time-bounded via ?q=endTime).",
+          "accent": "slate"
+        }
+      ]
+    },
+    {
+      "title": "3. Data Protection & DD Boost Storage Plane",
+      "accent": "cyan",
+      "blocks": [
+        {
+          "id": "nw-cli-node",
+          "title": "Protected Clients & vProxy",
+          "subtitle": "SQL / Oracle RMAN / VMware",
+          "tag": "nw_clients.json",
+          "detail": "Client agents and VMware vProxy appliances streaming backup save sets to Storage Nodes.",
+          "accent": "cyan"
+        },
+        {
+          "id": "nw-sn-node",
+          "title": "NetWorker Storage Nodes",
+          "subtitle": "Primary + Dedicated Nodes",
+          "tag": "nw_storagenodes.json",
+          "detail": "Routes DD Boost / AFTD / CloudBoost media streams and tracks maxSession concurrency.",
+          "accent": "slate"
+        },
+        {
+          "id": "nw-dd-target",
+          "title": "PowerProtect Data Domain",
+          "subtitle": "DD Boost MTrees & Devices",
+          "tag": "nw_datadomainsystems.json",
+          "detail": "Target Data Domain systems providing inline deduplicated DD Boost devices and replication clone targets.",
+          "accent": "cyan"
+        }
+      ]
+    }
+  ]
+}

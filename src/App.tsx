@@ -1,0 +1,443 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, ArrowRight, Database, Moon, Sun } from 'lucide-react';
+import { BLUEPRINTS, USE_CASES, getBlueprintById } from './data/registry';
+import type { ReportMode, SelectionState } from './types/blueprint';
+import { resolveBlueprintView } from './utils/blueprintResolver';
+import { WizardView } from './components/WizardView';
+import { RequirementsPage } from './components/RequirementsPage';
+import { ReportPage } from './components/ReportPage';
+import { CommandsPage } from './components/CommandsPage';
+import { RawOutputPage } from './components/RawOutputPage';
+import { ArchitecturePage } from './components/ArchitecturePage';
+import { ScriptsPage } from './components/ScriptsPage';
+
+export type PageId = 'requirements' | 'report' | 'commands' | 'raw' | 'architecture' | 'scripts';
+
+const PAGES: { id: PageId; label: string }[] = [
+  { id: 'requirements', label: 'Requirements' },
+  { id: 'report', label: 'Report' },
+  { id: 'commands', label: 'Commands / APIs' },
+  { id: 'raw', label: 'Raw Output' },
+  { id: 'architecture', label: 'Architecture' },
+  { id: 'scripts', label: 'Scripts / Runbook' },
+];
+
+export function App() {
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('infrablueprint_theme') === 'dark';
+    } catch {
+      return false;
+    }
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (darkMode) root.classList.add('dark');
+    else root.classList.remove('dark');
+    try {
+      localStorage.setItem('infrablueprint_theme', darkMode ? 'dark' : 'light');
+    } catch {
+      // ignore
+    }
+  }, [darkMode]);
+
+  const initialBlueprint = BLUEPRINTS[0];
+  const defaultTierId =
+    initialBlueprint.hardwareTiers.find((t) => t.id === 'fa-x')?.id ??
+    initialBlueprint.hardwareTiers[0].id;
+
+  const [stage, setStage] = useState<'wizard' | 'blueprint'>('wizard');
+  const [wizardStep, setWizardStep] = useState<number>(1);
+  const [activePage, setActivePage] = useState<PageId>('requirements');
+
+  const [selection, setSelection] = useState<SelectionState>({
+    domainId: 'storage_san',
+    useCase: 'pre_migration',
+    deviceId: initialBlueprint.id,
+    tierId: defaultTierId,
+    versionId: initialBlueprint.versions[0].id,
+    method: 'rest_v2',
+    reportMode: 'detailed',
+  });
+
+  const [customEnabledSheets, setCustomEnabledSheets] = useState<Set<string>>(
+    () => new Set(initialBlueprint.reportTabs.map((t) => t.reportName)),
+  );
+  const [customSelectedHeaderIds, setCustomSelectedHeaderIds] = useState<Set<string>>(
+    () => new Set(initialBlueprint.reportHeaders.map((h) => h.id)),
+  );
+  const [activeReportSheet, setActiveReportSheet] = useState<string>('Systeminfo');
+
+  const blueprint = useMemo(
+    () => getBlueprintById(selection.deviceId),
+    [selection.deviceId],
+  );
+
+  // Sync Custom sheet/column sets and initial active sheet when switching between device blueprints
+  useEffect(() => {
+    setCustomEnabledSheets(new Set(blueprint.reportTabs.map((t) => t.reportName)));
+    setCustomSelectedHeaderIds(new Set(blueprint.reportHeaders.map((h) => h.id)));
+    setActiveReportSheet(blueprint.reportTabs[0]?.reportName ?? '');
+  }, [blueprint]);
+
+  const view = useMemo(
+    () =>
+      resolveBlueprintView(blueprint, selection, {
+        enabledSheets: customEnabledSheets,
+        selectedHeaderIds: customSelectedHeaderIds,
+      }),
+    [blueprint, selection, customEnabledSheets, customSelectedHeaderIds],
+  );
+
+  useEffect(() => {
+    if (
+      view.reportTabs.length > 0 &&
+      !view.activeTabNames.has(activeReportSheet)
+    ) {
+      setActiveReportSheet(view.reportTabs[0].spec.reportName);
+    }
+  }, [view.activeTabNames, view.reportTabs, activeReportSheet]);
+
+  const clearUrlHash = () => {
+    try {
+      if (
+        typeof window !== 'undefined' &&
+        window.location &&
+        window.location.hash &&
+        typeof window.history?.replaceState === 'function'
+      ) {
+        window.history.replaceState(
+          null,
+          '',
+          window.location.pathname + window.location.search,
+        );
+      }
+    } catch {
+      // ignore restricted history contexts (e.g. opaque/sandboxed origins)
+    }
+  };
+
+  useEffect(() => {
+    clearUrlHash();
+  }, [stage, activePage, wizardStep]);
+
+  const scrollTop = () => {
+    clearUrlHash();
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo(0, 0);
+    }
+  };
+
+  const navigateToPage = (page: PageId) => {
+    setActivePage(page);
+    scrollTop();
+  };
+
+  const handleSelectionChange = (patch: Partial<SelectionState>) => {
+    setSelection((prev) => ({ ...prev, ...patch }));
+  };
+
+  const handleFinishWizard = () => {
+    setStage('blueprint');
+    setActivePage('requirements');
+    scrollTop();
+  };
+
+  const handleSkipToDefault = () => {
+    setSelection({
+      domainId: 'storage_san',
+      useCase: 'pre_migration',
+      deviceId: initialBlueprint.id,
+      tierId: defaultTierId,
+      versionId: initialBlueprint.versions[0].id,
+      method: 'rest_v2',
+      reportMode: 'detailed',
+    });
+    setStage('blueprint');
+    setActivePage('requirements');
+    scrollTop();
+  };
+
+  const handleToggleCustomSheet = (sheetName: string) => {
+    setCustomEnabledSheets((prev) => {
+      const next = new Set(prev);
+      if (next.has(sheetName)) next.delete(sheetName);
+      else next.add(sheetName);
+      return next;
+    });
+  };
+
+  const handleToggleCustomHeader = (headerId: string) => {
+    setCustomSelectedHeaderIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(headerId)) next.delete(headerId);
+      else next.add(headerId);
+      return next;
+    });
+  };
+
+  const handleSetCustomSheetColumns = (rowIds: string[], checked: boolean) => {
+    setCustomSelectedHeaderIds((prev) => {
+      const next = new Set(prev);
+      for (const id of rowIds) {
+        if (checked) next.add(id);
+        else next.delete(id);
+      }
+      return next;
+    });
+  };
+
+  const handleChangeReportMode = (mode: ReportMode) => {
+    handleSelectionChange({ reportMode: mode });
+  };
+
+  const handleJumpToReportSheet = (sheetName: string) => {
+    if (!view.activeTabNames.has(sheetName)) {
+      if (selection.reportMode === 'general') {
+        handleSelectionChange({ reportMode: 'detailed' });
+      } else if (selection.reportMode === 'custom') {
+        setCustomEnabledSheets((prev) => new Set([...prev, sheetName]));
+      }
+    }
+    setActiveReportSheet(sheetName);
+    navigateToPage('report');
+  };
+
+  const useCaseLabel =
+    USE_CASES.find((u) => u.id === selection.useCase)?.shortLabel ?? 'Pre-Migration';
+  const brandShort = blueprint.brand
+    .replace(' Technologies', '')
+    .replace(' Storage', '');
+  const tierShort = view.tier.name.startsWith('FlashArray')
+    ? view.tier.name.replace('FlashArray', '').trim()
+    : view.tier.name.includes('NVE')
+      ? 'NVE'
+      : view.tier.name.includes('Linux')
+        ? 'Linux + DD'
+        : 'Windows/Hybrid';
+  const selectionSummary = `${brandShort} ${blueprint.deviceFamily} (${tierShort})  •  ${view.version.shortLabel}  •  ${view.methodMeta.shortLabel}  •  ${useCaseLabel}`;
+
+  const currentPageIndex = PAGES.findIndex((p) => p.id === activePage);
+  const prevPage = currentPageIndex > 0 ? PAGES[currentPageIndex - 1] : null;
+  const nextPage =
+    currentPageIndex < PAGES.length - 1 ? PAGES[currentPageIndex + 1] : null;
+
+  const modeBadgeLabel =
+    selection.reportMode === 'general'
+      ? 'General'
+      : selection.reportMode === 'detailed'
+        ? 'Detailed'
+        : 'Custom';
+
+  const scriptsBadgeLabel =
+    view.methodMeta.scriptConfig.mode === 'manual-runbook' ? 'Runbook' : '2 Files';
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      {/* Minimal 2-Row Shopping-Style Sticky Top Bar */}
+      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-950/95">
+        {/* Row 1 — Minimal Utility Bar (52px) */}
+        <div
+          className={`mx-auto flex h-[52px] max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 ${
+            stage === 'blueprint' ? 'border-b border-slate-100 dark:border-slate-800/80' : ''
+          }`}
+        >
+          {/* Left: Clean Logo & Title Only */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs">
+              <Database className="h-3.5 w-3.5" />
+            </div>
+            <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              InfraBlueprint
+            </h1>
+          </div>
+
+          {/* Center: Single Subtle Selection Pill + Change Button (Blueprint Stage Only) */}
+          {stage === 'blueprint' && (
+            <div className="hidden md:flex items-center gap-2 min-w-0">
+              <span className="truncate rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1 text-xs font-medium text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                {selectionSummary}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setWizardStep(1);
+                  setStage('wizard');
+                }}
+                className="shrink-0 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Change
+              </button>
+            </div>
+          )}
+
+          {/* Right: Clean Light/Dark Icon Button Only */}
+          <div className="flex items-center gap-2 shrink-0">
+            {stage === 'blueprint' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setWizardStep(1);
+                  setStage('wizard');
+                }}
+                className="md:hidden rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+              >
+                Change
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setDarkMode((d) => !d)}
+              aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              {darkMode ? (
+                <Sun className="h-4 w-4 text-amber-400" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        {/* Row 2 — Shopping-Style Page Navigation Bar (44px) */}
+        {stage === 'blueprint' && (
+          <nav
+            aria-label="Blueprint Page Navigation"
+            className="mx-auto flex h-[44px] max-w-[1440px] items-stretch gap-1 overflow-x-auto px-4 sm:px-6"
+          >
+            {PAGES.map((page) => {
+              const isActive = activePage === page.id;
+              let badge: string | null = null;
+              if (page.id === 'report') badge = modeBadgeLabel;
+              if (page.id === 'commands') badge = String(view.dataCommands.length);
+              if (page.id === 'raw') badge = String(view.syntheticFiles.length);
+              if (page.id === 'scripts') badge = scriptsBadgeLabel;
+
+              return (
+                <button
+                  key={page.id}
+                  type="button"
+                  onClick={() => navigateToPage(page.id)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                    isActive
+                      ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400'
+                      : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <span>{page.label}</span>
+                  {badge && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-mono ${
+                        isActive
+                          ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
+                          : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                      }`}
+                    >
+                      {badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        )}
+      </header>
+
+      {/* Stage 1: Guided 5-Step Wizard OR Stage 2: Strictly ONE Active Page */}
+      {stage === 'wizard' ? (
+        <WizardView
+          step={wizardStep}
+          selection={selection}
+          blueprint={blueprint}
+          allBlueprints={BLUEPRINTS}
+          onStepChange={setWizardStep}
+          onChangeSelection={handleSelectionChange}
+          onFinish={handleFinishWizard}
+          onSkipToDefault={handleSkipToDefault}
+        />
+      ) : (
+        <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
+          {activePage === 'requirements' && (
+            <RequirementsPage
+              view={view}
+              selection={selection}
+              onSwitchMethod={(method) => handleSelectionChange({ method })}
+            />
+          )}
+
+          {activePage === 'report' && (
+            <ReportPage
+              view={view}
+              selection={selection}
+              activeSheet={activeReportSheet}
+              customEnabledSheets={customEnabledSheets}
+              customSelectedHeaderIds={customSelectedHeaderIds}
+              onSelectSheet={setActiveReportSheet}
+              onChangeReportMode={handleChangeReportMode}
+              onToggleCustomSheet={handleToggleCustomSheet}
+              onToggleCustomHeader={handleToggleCustomHeader}
+              onSetCustomSheetColumns={handleSetCustomSheetColumns}
+            />
+          )}
+
+          {activePage === 'commands' && (
+            <CommandsPage
+              view={view}
+              selection={selection}
+              onSwitchMethod={(method) => handleSelectionChange({ method })}
+            />
+          )}
+
+          {activePage === 'raw' && (
+            <RawOutputPage view={view} selection={selection} />
+          )}
+
+          {activePage === 'architecture' && (
+            <ArchitecturePage
+              view={view}
+              selection={selection}
+              onJumpToReportSheet={handleJumpToReportSheet}
+            />
+          )}
+
+          {activePage === 'scripts' && (
+            <ScriptsPage view={view} selection={selection} />
+          )}
+
+          {/* Subtle Bottom Previous / Next Page Links */}
+          <div className="mt-6 flex items-center justify-between border-t border-slate-200 pt-4 text-xs dark:border-slate-800">
+            <div>
+              {prevPage && (
+                <button
+                  type="button"
+                  onClick={() => navigateToPage(prevPage.id)}
+                  className="inline-flex items-center gap-1.5 font-semibold text-slate-600 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 cursor-pointer"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Previous: {prevPage.label}</span>
+                </button>
+              )}
+            </div>
+            <div>
+              {nextPage && (
+                <button
+                  type="button"
+                  onClick={() => navigateToPage(nextPage.id)}
+                  className="inline-flex items-center gap-1.5 font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 cursor-pointer"
+                >
+                  <span>Next: {nextPage.label}</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        </main>
+      )}
+    </div>
+  );
+}
+
+export default App;

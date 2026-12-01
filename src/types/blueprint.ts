@@ -1,0 +1,373 @@
+export type DomainId =
+  | 'storage_san'
+  | 'compute_os'
+  | 'virtualization'
+  | 'network_san'
+  | 'backup'
+  | 'cloud_identity';
+
+export interface DomainMeta {
+  id: DomainId;
+  label: string;
+  shortLabel: string;
+  active: boolean;
+  description: string;
+  plannedDevices: string[];
+}
+
+export type UseCaseId = 'infra' | 'pre_migration' | 'migration';
+
+export interface UseCaseMeta {
+  id: UseCaseId;
+  label: string;
+  shortLabel: string;
+  summary: string;
+  scopeDescription: string;
+}
+
+export type CollectionMethodId = 'rest_v2' | 'rest_v3' | 'ssh_cli' | 'web_ui';
+
+export type ReportMode = 'general' | 'detailed' | 'custom';
+
+export type HeaderDepth = 'general' | 'full';
+
+export type ScriptLanguage = 'python' | 'bash' | 'powershell';
+
+export type ScriptPresetId = 'pure_rest_v2' | 'pure_ssh_cli' | 'nw_rest_v3' | 'nw_ssh_cli';
+
+export interface MethodScriptConfig {
+  mode: 'two-file-script' | 'manual-runbook';
+  preferredLanguageNote: string;
+  supportedLanguages?: ScriptLanguage[];
+  runbookSteps?: string[];
+  scriptPreset?: ScriptPresetId;
+}
+
+export interface PrerequisiteSummary {
+  targetLabel: string;
+  targetValue: string;
+  targetSub: string;
+  roleValue: string;
+  neverRolesLabel: string;
+  roleSub: string;
+  authSummaryByMethod: Partial<Record<CollectionMethodId, { title: string; sub: string }>>;
+  portSummaryByMethod: Partial<Record<CollectionMethodId, { title: string; sub: string }>>;
+}
+
+export interface ClientOnboardingGuide {
+  guiTabLabel: string;
+  guiSteps: string[];
+  cliTabLabel: string;
+  cliSteps: string[];
+  cliCodeBlock: string;
+  verifyTabLabel: string;
+  verifyProbes: { label: string; command: string }[];
+  plainTextGuide: string;
+}
+
+export interface InfraBlockSpec {
+  id: string;
+  title: string;
+  subtitle: string;
+  tag?: string;
+  detail: string;
+  accent: 'indigo' | 'emerald' | 'cyan' | 'slate';
+}
+
+export interface InfraSwimlaneSpec {
+  title: string;
+  accent: 'indigo' | 'slate' | 'cyan';
+  blocks: InfraBlockSpec[];
+}
+
+export type MetricUnitType =
+  | 'Bytes'
+  | 'bps'
+  | 'Bytes/s'
+  | 'IOPS'
+  | 'Ratio'
+  | 'Epoch ms'
+  | 'Microseconds'
+  | 'Count'
+  | 'String'
+  | 'Boolean'
+  | 'Enum'
+  | 'Date'
+  | 'Score';
+
+export interface HardwareTier {
+  id: string;
+  name: string;
+  tagline: string;
+  mediaType: string;
+  targetWorkload: string;
+  models: string[];
+  rawCapacityRange: string;
+  effectiveCapacityRange: string;
+  protocols: string[];
+  typicalLatency: string;
+  controllerArchitecture: string;
+  supportStatus: string;
+}
+
+export interface MethodSupportInfo {
+  status: 'preferred' | 'supported' | 'fallback' | 'unsupported';
+  badge: string;
+  reason?: string;
+}
+
+export interface VersionDeltaAlert {
+  severity: 'info' | 'warning' | 'critical';
+  title: string;
+  summary: string;
+  bullets: string[];
+  recommendedMethod?: CollectionMethodId;
+}
+
+export interface EndpointOverride {
+  status: 'available' | 'deprecated' | 'unavailable' | 'changed';
+  pathOverride?: string;
+  note?: string;
+}
+
+export interface HeaderOverride {
+  available: boolean;
+  rawFieldPathOverride?: string | null;
+  fileNameOverride?: string;
+  note?: string;
+}
+
+export interface VersionProfile {
+  id: string;
+  label: string;
+  shortLabel: string;
+  supportStatus: string;
+  restApiVersion: string;
+  methodSupport: Partial<Record<CollectionMethodId, MethodSupportInfo>>;
+  deltaAlert?: VersionDeltaAlert;
+  endpointOverrides?: Record<string, EndpointOverride>;
+  headerOverrides?: Record<string, HeaderOverride>;
+}
+
+export interface CollectionMethodMeta {
+  id: CollectionMethodId;
+  label: string;
+  shortLabel: string;
+  priorityRank: number;
+  transport: string;
+  outputFormat: string;
+  automationReadiness: string;
+  attributeCoverage: string;
+  limitations: string;
+  scriptConfig: MethodScriptConfig;
+}
+
+export interface OfficialGuide {
+  title: string;
+  url: string;
+  docVersionScope: string;
+  verificationBadge: string;
+  lastVerifiedDate: string;
+  description: string;
+}
+
+export interface NetworkRequirement {
+  protocol: string;
+  port: string;
+  direction: string;
+  methods: CollectionMethodId[];
+  purpose: string;
+  notes: string;
+}
+
+export interface AuthMethodDetail {
+  id: string;
+  method: CollectionMethodId;
+  title: string;
+  roleRequired: string;
+  neverRequestRoles: string[];
+  endpointOrCommand: string;
+  sessionHeaderOrMechanism: string;
+  readOnlyGuarantee: string;
+  steps: string[];
+}
+
+export interface CollectionCommand {
+  id: string;
+  method: CollectionMethodId;
+  kind: 'discovery' | 'auth' | 'data';
+  minUseCase: UseCaseId;
+  httpMethod?: 'GET' | 'POST';
+  commandOrPath: string;
+  apiPathSuffix?: string;
+  targetFileName: string;
+  cliOutputFileName?: string;
+  paginationNotes?: string;
+  feedsTabs: string[];
+  description: string;
+}
+
+export interface SyntheticFile {
+  id: string;
+  fileName: string;
+  method: CollectionMethodId;
+  minUseCase: UseCaseId;
+  format: 'json' | 'csv' | 'txt';
+  sourceCommandOrPath: string;
+  description: string;
+  schemaHighlights: string[];
+  content: string;
+}
+
+export interface ReportHeaderRow {
+  id: string;
+  reportName: string;
+  mainColumnName: string;
+  columnName: string;
+  rawFieldPath: string;
+  cliFieldPath?: string | null;
+  webUiFieldPath?: string | null;
+  fileName: string;
+  cliFileName?: string;
+  webUiFileName?: string;
+  metricUnitType: MetricUnitType;
+  logicsIfAny: string;
+  clickable: string;
+  depth: HeaderDepth;
+  minUseCase: UseCaseId;
+  sourceType: 'on_device' | 'derived' | 'external_db';
+  externalJoinKey?: string;
+}
+
+export interface ReportTabSpec {
+  reportName: string;
+  description: string;
+  minUseCase: UseCaseId;
+  isGeneralSheet: boolean;
+  keyColumn: string;
+  previewRows: Record<string, string | number | boolean | null>[];
+}
+
+export interface CollectionTrap {
+  id: string;
+  number: number;
+  title: string;
+  severity: 'critical' | 'warning' | 'info';
+  detail: string;
+  affectedFiles: string[];
+  affectedTabs: string[];
+}
+
+export interface ObjectModelNode {
+  id: string;
+  reportName: string;
+  label: string;
+  sourceFile: string;
+  isHub?: boolean;
+  isExternal?: boolean;
+  isBridge?: boolean;
+  primaryKey: string;
+  minUseCase: UseCaseId;
+  defaultX: number;
+  defaultY: number;
+}
+
+export interface ObjectModelEdge {
+  id: string;
+  source: string;
+  target: string;
+  joinKey: string;
+  cardinality: '1:1' | '1:N' | 'M:N';
+  minUseCase: UseCaseId;
+}
+
+export interface DeviceBlueprint {
+  id: string;
+  domainId: DomainId;
+  brand: string;
+  deviceFamily: string;
+  architectureSummary: string;
+  lastVerifiedDate: string;
+  verificationBadge: string;
+  honestLimitations: string[];
+  clientChecklistHeader: string;
+  clientSetupStepsMarkdown: string;
+  prerequisiteSummary?: PrerequisiteSummary;
+  onboardingGuide?: ClientOnboardingGuide;
+  authFlowBannerByMethod?: Partial<Record<CollectionMethodId, string>>;
+  infraSwimlanes?: InfraSwimlaneSpec[];
+  hardwareTiers: HardwareTier[];
+  versions: VersionProfile[];
+  collectionMethods: CollectionMethodMeta[];
+  officialGuides: OfficialGuide[];
+  networkRequirements: NetworkRequirement[];
+  authMethods: AuthMethodDetail[];
+  commands: CollectionCommand[];
+  syntheticFiles: SyntheticFile[];
+  reportTabs: ReportTabSpec[];
+  reportHeaders: ReportHeaderRow[];
+  traps: CollectionTrap[];
+  objectModelNodes: ObjectModelNode[];
+  objectModelEdges: ObjectModelEdge[];
+}
+
+export interface RoadmapDeviceStub {
+  id: string;
+  domainId: DomainId;
+  brand: string;
+  deviceFamily: string;
+  status: 'coming_soon';
+  expectedBlueprintFile: string;
+}
+
+export interface SelectionState {
+  domainId: DomainId;
+  useCase: UseCaseId;
+  deviceId: string;
+  tierId: string;
+  versionId: string;
+  method: CollectionMethodId;
+  reportMode: ReportMode;
+}
+
+export interface ResolvedCommand extends CollectionCommand {
+  effectiveStatus: 'available' | 'deprecated' | 'unavailable' | 'changed';
+  effectiveCommandOrPath: string;
+  versionNote?: string;
+}
+
+export interface ResolvedHeaderRow extends ReportHeaderRow {
+  effectiveRawFieldPath: string;
+  effectiveFileName: string;
+  effectiveClickable: string;
+  isUnmapped: boolean;
+  isExternalDb: boolean;
+  unmappedReason?: string;
+}
+
+export interface ResolvedReportTab {
+  spec: ReportTabSpec;
+  allRowsForTab: ResolvedHeaderRow[];
+  rows: ResolvedHeaderRow[];
+  unmappedCount: number;
+}
+
+export interface ResolvedBlueprintView {
+  blueprint: DeviceBlueprint;
+  tier: HardwareTier;
+  version: VersionProfile;
+  methodMeta: CollectionMethodMeta;
+  methodSupport: MethodSupportInfo;
+  discoveryAuthCommands: ResolvedCommand[];
+  dataCommands: ResolvedCommand[];
+  commands: ResolvedCommand[];
+  syntheticFiles: SyntheticFile[];
+  allReportTabs: ResolvedReportTab[];
+  reportTabs: ResolvedReportTab[];
+  allResolvedHeaders: ResolvedHeaderRow[];
+  activeTabNames: Set<string>;
+  objectModelNodes: ObjectModelNode[];
+  objectModelEdges: ObjectModelEdge[];
+  traps: CollectionTrap[];
+  clientChecklistMarkdown: string;
+}
