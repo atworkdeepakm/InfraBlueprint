@@ -6,6 +6,7 @@ import type {
   SelectionState,
 } from '../types/blueprint';
 import { CopyButton } from './CopyButton';
+import { METHOD_INFO } from '../utils/methodMeta';
 
 interface CommandsPageProps {
   view: ResolvedBlueprintView;
@@ -54,7 +55,8 @@ export function CommandsPage({
   onSwitchMethod,
 }: CommandsPageProps) {
   const [query, setQuery] = useState('');
-  const isRest = selection.method === 'rest_v2' || selection.method === 'rest_v3';
+  const methodInfo = METHOD_INFO[selection.method];
+  const isRest = methodInfo.isRestEndpoint;
 
   const filteredDataCommands = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -76,7 +78,12 @@ export function CommandsPage({
         .map((c) => `${c.httpMethod ?? 'GET'} ${c.effectiveCommandOrPath}  # -> ${c.targetFileName}`)
         .join('\n');
     }
-    if (selection.method === 'ssh_cli') {
+    if (selection.method === 'ps_cim' || selection.method === 'vcf_powercli') {
+      return items
+        .map((c) => `${c.effectiveCommandOrPath}  # -> ${c.targetFileName}`)
+        .join('\n');
+    }
+    if (selection.method === 'ssh_cli' || selection.method === 'win_cli') {
       return items.map((c) => `${c.effectiveCommandOrPath} > ${c.targetFileName}`).join('\n');
     }
     return items.map((c) => `${c.effectiveCommandOrPath}  [${c.targetFileName}]`).join('\n');
@@ -206,7 +213,7 @@ export function CommandsPage({
                       >
                         {unavailable
                           ? 'UNAVAIL'
-                          : cmd.httpMethod ?? (selection.method === 'ssh_cli' ? 'CLI' : 'GUI')}
+                          : cmd.httpMethod ?? methodInfo.commandBadge}
                       </span>
                     </td>
                     <td className="px-4 py-2.5 align-top">

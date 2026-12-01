@@ -34,10 +34,10 @@ export default defineConfig({
           }
           if (
             normalized.includes('/src/data/blueprints/') &&
-            normalized.endsWith('.json')
+            /\.(json|ts)$/i.test(normalized)
           ) {
             const fileName = normalized.split('/').pop() ?? 'device';
-            return `blueprint-${fileName.replace(/\.json$/i, '')}`;
+            return `blueprint-${fileName.replace(/\.(json|ts)$/i, '')}`;
           }
         },
       },

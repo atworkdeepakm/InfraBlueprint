@@ -1,5 +1,8 @@
 import pureFlashArrayJson from './blueprints/pureFlashArray.json';
 import dellNetWorkerJson from './blueprints/dellNetWorker.json';
+import brocadeSanSwitchBlueprint from './blueprints/brocadeSanSwitch';
+import windowsServerBlueprint from './blueprints/windowsServer';
+import vmwareVsphereBlueprint from './blueprints/vmwareVsphere';
 import type {
   DeviceBlueprint,
   DomainId,
@@ -22,25 +25,26 @@ export const DOMAINS: DomainMeta[] = [
     id: 'compute_os',
     label: 'Compute / OS',
     shortLabel: 'Compute / OS',
-    active: false,
-    description: 'Bare-metal servers, blade chassis, RHEL/Linux, and Windows Server hosts.',
-    plannedDevices: ['Cisco UCS', 'HPE Synergy / iLO', 'Dell PowerEdge iDRAC', 'RHEL / Windows'],
+    active: true,
+    description: 'Single-host & Failover Cluster OS, compute, block disk/MPIO, network socket dependencies, and Registry inventory.',
+    plannedDevices: ['Microsoft Windows Server (Device #4)', 'RHEL / Linux Hosts', 'Cisco UCS', 'HPE iLO / Dell iDRAC'],
   },
   {
     id: 'virtualization',
     label: 'Virtualization',
     shortLabel: 'Virtualization',
-    active: false,
-    description: 'Hypervisors, clusters, datastores, vSwitches, and VM placement.',
-    plannedDevices: ['VMware vSphere / vCenter', 'Nutanix AHV', 'Red Hat OpenShift Virt'],
+    active: true,
+    description:
+      'Single vCenter Server or standalone ESXi cluster inventory, datastores, FC HBAs, VMDKs, snapshots & licenses.',
+    plannedDevices: ['VMware vSphere / ESXi (Device #5)', 'Nutanix AHV', 'Microsoft Hyper-V', 'Red Hat OpenShift Virt'],
   },
   {
     id: 'network_san',
     label: 'Network & SAN Switches',
     shortLabel: 'Network & SAN',
-    active: false,
-    description: 'Fibre Channel directors, zoning fabrics, and Ethernet leaf/spine switches.',
-    plannedDevices: ['Brocade FOS', 'Cisco MDS NX-OS', 'Cisco Nexus / Arista EOS'],
+    active: true,
+    description: 'Direct single-switch Fibre Channel SAN collection: Fabric OS REST, zoning, FLOGI/FDMI, optics, and ISL trunks.',
+    plannedDevices: ['Brocade SAN Switches (Device #3)', 'Cisco MDS NX-OS', 'Cisco Nexus / Arista EOS'],
   },
   {
     id: 'backup',
@@ -97,13 +101,56 @@ export function isUseCaseIncluded(minUseCase: UseCaseId, activeUseCase: UseCaseI
   return USE_CASE_ORDER[minUseCase] <= USE_CASE_ORDER[activeUseCase];
 }
 
-// Drop-in blueprint catalog: add Device #2..#35 JSON imports here with zero UI changes.
+// Drop-in blueprint catalog: add Device #2..#35 imports here with zero UI changes.
 export const BLUEPRINTS: DeviceBlueprint[] = [
   pureFlashArrayJson as DeviceBlueprint,
   dellNetWorkerJson as DeviceBlueprint,
+  brocadeSanSwitchBlueprint,
+  windowsServerBlueprint,
+  vmwareVsphereBlueprint,
 ];
 
 export const ROADMAP_DEVICES: RoadmapDeviceStub[] = [
+  {
+    id: 'rhel-linux',
+    domainId: 'compute_os',
+    brand: 'Red Hat / Linux',
+    deviceFamily: 'RHEL / Rocky / Ubuntu Linux',
+    status: 'coming_soon',
+    expectedBlueprintFile: 'src/data/blueprints/linuxServer.ts',
+  },
+  {
+    id: 'cisco-ucs',
+    domainId: 'compute_os',
+    brand: 'Cisco',
+    deviceFamily: 'UCS Manager / Intersight',
+    status: 'coming_soon',
+    expectedBlueprintFile: 'src/data/blueprints/ciscoUcs.ts',
+  },
+  {
+    id: 'dell-idrac-hpe-ilo',
+    domainId: 'compute_os',
+    brand: 'Dell / HPE',
+    deviceFamily: 'PowerEdge iDRAC / ProLiant iLO',
+    status: 'coming_soon',
+    expectedBlueprintFile: 'src/data/blueprints/bmcServers.ts',
+  },
+  {
+    id: 'cisco-mds-nxos',
+    domainId: 'network_san',
+    brand: 'Cisco',
+    deviceFamily: 'MDS 9000 (NX-OS)',
+    status: 'coming_soon',
+    expectedBlueprintFile: 'src/data/blueprints/ciscoMdsNxos.ts',
+  },
+  {
+    id: 'cisco-nexus-arista',
+    domainId: 'network_san',
+    brand: 'Cisco / Arista',
+    deviceFamily: 'Nexus / Arista EOS',
+    status: 'coming_soon',
+    expectedBlueprintFile: 'src/data/blueprints/ethernetSwitches.ts',
+  },
   {
     id: 'dell-powerstore',
     domainId: 'storage_san',
@@ -151,6 +198,30 @@ export const ROADMAP_DEVICES: RoadmapDeviceStub[] = [
     deviceFamily: 'DataProtect',
     status: 'coming_soon',
     expectedBlueprintFile: 'src/data/blueprints/cohesityDataProtect.json',
+  },
+  {
+    id: 'nutanix-ahv',
+    domainId: 'virtualization',
+    brand: 'Nutanix',
+    deviceFamily: 'AHV / Prism Central & Element',
+    status: 'coming_soon',
+    expectedBlueprintFile: 'src/data/blueprints/nutanixAhv.ts',
+  },
+  {
+    id: 'ms-hyperv',
+    domainId: 'virtualization',
+    brand: 'Microsoft',
+    deviceFamily: 'Hyper-V / SCVMM',
+    status: 'coming_soon',
+    expectedBlueprintFile: 'src/data/blueprints/hyperV.ts',
+  },
+  {
+    id: 'openshift-virt',
+    domainId: 'virtualization',
+    brand: 'Red Hat',
+    deviceFamily: 'OpenShift Virtualization (KubeVirt)',
+    status: 'coming_soon',
+    expectedBlueprintFile: 'src/data/blueprints/openshiftVirt.ts',
   },
 ];
 

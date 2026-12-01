@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
@@ -27,8 +27,16 @@ export function RequirementsPage({
   selection,
   onSwitchMethod,
 }: RequirementsPageProps) {
-  const [onboardingTab, setOnboardingTab] = useState<OnboardingTabId>('gui');
   const { blueprint, version, methodSupport } = view;
+  const guide = blueprint.onboardingGuide;
+  const [onboardingTab, setOnboardingTab] = useState<OnboardingTabId>(() =>
+    guide?.cliFirst ? 'cli' : 'gui',
+  );
+
+  useEffect(() => {
+    setOnboardingTab(guide?.cliFirst ? 'cli' : 'gui');
+  }, [blueprint.id, guide?.cliFirst]);
+
   const delta = version.deltaAlert;
 
   const prereq = blueprint.prerequisiteSummary;
@@ -43,7 +51,6 @@ export function RequirementsPage({
       sub: 'Scoped to least-privilege read-only access.',
     };
 
-  const guide = blueprint.onboardingGuide;
   const isUnsupported = methodSupport.status === 'unsupported';
 
   return (
@@ -55,13 +62,12 @@ export function RequirementsPage({
             Collection Prerequisites
           </h2>
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-              isUnsupported
-                ? 'bg-red-100 text-red-800 dark:bg-red-950/70 dark:text-red-300'
-                : delta?.severity === 'warning'
-                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
-                  : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
-            }`}
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${isUnsupported
+              ? 'bg-red-100 text-red-800 dark:bg-red-950/70 dark:text-red-300'
+              : delta?.severity === 'warning'
+                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+              }`}
           >
             {isUnsupported ? (
               <AlertTriangle className="h-3 w-3" />
@@ -118,7 +124,7 @@ export function RequirementsPage({
 
           <div className="px-4 py-3.5">
             <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              Read-Only Role
+              {prereq?.roleLabel ?? 'Read-Only Role'}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
               <code className="rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-xs font-bold text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
@@ -147,6 +153,32 @@ export function RequirementsPage({
         </div>
       </section>
 
+      {/* Version / Lifecycle Delta Note (when active version defines a specific warning or note) */}
+      {delta && (
+        <div
+          role="note"
+          className={`flex items-start gap-2.5 rounded-lg border px-4 py-2.5 text-xs ${delta.severity === 'critical'
+            ? 'border-red-200 bg-red-50/70 text-red-900 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-200'
+            : delta.severity === 'warning'
+              ? 'border-amber-200 bg-amber-50/80 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200'
+              : 'border-indigo-200/80 bg-indigo-50/60 text-indigo-900 dark:border-indigo-900/60 dark:bg-indigo-950/30 dark:text-indigo-200'
+            }`}
+        >
+          <AlertTriangle
+            className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${delta.severity === 'critical'
+              ? 'text-red-600 dark:text-red-400'
+              : delta.severity === 'warning'
+                ? 'text-amber-600 dark:text-amber-400'
+                : 'text-indigo-600 dark:text-indigo-400'
+              }`}
+          />
+          <div>
+            <span className="font-semibold">{delta.title}: </span>
+            <span>{delta.summary}</span>
+          </div>
+        </div>
+      )}
+
       {/* Clean Tabbed Official Step-by-Step Client Setup Guide */}
       {guide && (
         <section className="rounded-lg border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
@@ -172,46 +204,49 @@ export function RequirementsPage({
             role="tablist"
             aria-label="Client Setup Options"
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={onboardingTab === 'gui'}
-              onClick={() => setOnboardingTab('gui')}
-              className={`inline-flex items-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
-                onboardingTab === 'gui'
-                  ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400'
-                  : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
-            >
-              <Globe className="h-3.5 w-3.5" />
-              <span>{guide.guiTabLabel}</span>
-            </button>
-
-            <button
-              type="button"
-              role="tab"
-              aria-selected={onboardingTab === 'cli'}
-              onClick={() => setOnboardingTab('cli')}
-              className={`inline-flex items-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
-                onboardingTab === 'cli'
-                  ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400'
-                  : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
-            >
-              <Terminal className="h-3.5 w-3.5" />
-              <span>{guide.cliTabLabel}</span>
-            </button>
+            {(guide.cliFirst ? ['cli', 'gui'] as const : ['gui', 'cli'] as const).map((tabKey) =>
+              tabKey === 'cli' ? (
+                <button
+                  key="cli"
+                  type="button"
+                  role="tab"
+                  aria-selected={onboardingTab === 'cli'}
+                  onClick={() => setOnboardingTab('cli')}
+                  className={`inline-flex items-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${onboardingTab === 'cli'
+                    ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400'
+                    : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                    }`}
+                >
+                  <Terminal className="h-3.5 w-3.5" />
+                  <span>{guide.cliTabLabel}</span>
+                </button>
+              ) : (
+                <button
+                  key="gui"
+                  type="button"
+                  role="tab"
+                  aria-selected={onboardingTab === 'gui'}
+                  onClick={() => setOnboardingTab('gui')}
+                  className={`inline-flex items-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${onboardingTab === 'gui'
+                    ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400'
+                    : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                    }`}
+                >
+                  <Globe className="h-3.5 w-3.5" />
+                  <span>{guide.guiTabLabel}</span>
+                </button>
+              ),
+            )}
 
             <button
               type="button"
               role="tab"
               aria-selected={onboardingTab === 'verify'}
               onClick={() => setOnboardingTab('verify')}
-              className={`inline-flex items-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
-                onboardingTab === 'verify'
-                  ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400'
-                  : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
+              className={`inline-flex items-center gap-1.5 border-b-2 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${onboardingTab === 'verify'
+                ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400'
+                : 'border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'
+                }`}
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
               <span>{guide.verifyTabLabel}</span>
@@ -220,16 +255,42 @@ export function RequirementsPage({
 
           <div className="p-5">
             {onboardingTab === 'gui' && (
-              <ol className="space-y-3 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
-                {guide.guiSteps.map((stepText, idx) => (
-                  <li key={idx} className="flex items-start gap-3">
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-50 font-mono text-[11px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                      {idx + 1}
-                    </span>
-                    <span>{stepText}</span>
-                  </li>
-                ))}
-              </ol>
+              guide.guiCodeBlock ? (
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
+                  <ol className="lg:col-span-6 space-y-3 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
+                    {guide.guiSteps.map((stepText, idx) => (
+                      <li key={idx} className="flex items-start gap-3">
+                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-50 font-mono text-[11px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                          {idx + 1}
+                        </span>
+                        <span>{stepText}</span>
+                      </li>
+                    ))}
+                  </ol>
+                  <div className="lg:col-span-6 rounded-lg bg-slate-50 p-3.5 dark:bg-slate-950">
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="font-mono text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        Remote Commands
+                      </span>
+                      <CopyButton text={guide.guiCodeBlock} label="Copy" size="xs" />
+                    </div>
+                    <pre className="overflow-x-auto font-mono text-xs leading-relaxed text-slate-800 dark:text-slate-200">
+                      {guide.guiCodeBlock}
+                    </pre>
+                  </div>
+                </div>
+              ) : (
+                <ol className="space-y-3 text-xs leading-relaxed text-slate-700 dark:text-slate-200">
+                  {guide.guiSteps.map((stepText, idx) => (
+                    <li key={idx} className="flex items-start gap-3">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-indigo-50 font-mono text-[11px] font-bold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                        {idx + 1}
+                      </span>
+                      <span>{stepText}</span>
+                    </li>
+                  ))}
+                </ol>
+              )
             )}
 
             {onboardingTab === 'cli' && (

@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "node ./node_modules/vite/bin/vite.js --port 5173",
     "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit",
+    "validate-blueprints": "node ./scripts/validate-blueprints.mjs",
     "build": "node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/vite/bin/vite.js build",
     "preview": "node ./node_modules/vite/bin/vite.js preview"
   },

@@ -105,7 +105,8 @@
       ],
       "typicalLatency": "N/A (Control Plane & Metadata)",
       "controllerArchitecture": "Pre-hardened Single OVA with AUTHC + nsrd + NWUI on Port 9090",
-      "supportStatus": "Current Recommended Platform (19.10–19.11+)"
+      "supportStatus": "Current Recommended Platform (19.10–19.11+)",
+      "shortName": "NVE"
     },
     {
       "id": "nw-linux-dd",
@@ -126,7 +127,8 @@
       ],
       "typicalLatency": "N/A (Control Plane + Data Domain Targets)",
       "controllerArchitecture": "Primary nsrd Server + Dedicated Storage Nodes",
-      "supportStatus": "Current Active (19.x)"
+      "supportStatus": "Current Active (19.x)",
+      "shortName": "Linux + DD"
     },
     {
       "id": "nw-win-hybrid",
@@ -147,7 +149,8 @@
       ],
       "typicalLatency": "N/A (Control Plane)",
       "controllerArchitecture": "Windows NetWorker Server + Mixed Storage Nodes",
-      "supportStatus": "Current Active (19.x)"
+      "supportStatus": "Current Active (19.x)",
+      "shortName": "Windows/Hybrid"
     }
   ],
   "versions": [
@@ -333,7 +336,8 @@
           "python",
           "powershell"
         ]
-      }
+      },
+      "bestWhenHint": "Best when HTTPS 9090 (AUTHC) is open on NetWorker 19.7+."
     },
     {
       "id": "ssh_cli",
@@ -352,7 +356,8 @@
         "supportedLanguages": [
           "bash"
         ]
-      }
+      },
+      "bestWhenHint": "Best when Port 9090 REST is blocked or server runs legacy 9.2 / 18.x."
     },
     {
       "id": "web_ui",
@@ -374,7 +379,8 @@
           "Navigate to Protection -> Policies & Devices to verify active backup pools and Data Domain targets.",
           "Navigate to Monitoring -> Jobs & Alerts, filter last 24 hours, and click Export CSV (save as nwui_monitoring_jobs.csv)."
         ]
-      }
+      },
+      "bestWhenHint": "Manual visual verification only (NWUI :9090 / NMC :9000)."
     }
   ],
   "officialGuides": [

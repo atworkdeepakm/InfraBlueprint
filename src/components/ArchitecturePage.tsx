@@ -573,6 +573,705 @@ export function ArchitecturePage({
     </svg>
   );
 
+  const renderBrocadeSanSvg = () => {
+    const methodBadge =
+      selection.method === 'ssh_cli'
+        ? 'SSH 22 · user role'
+        : selection.method === 'web_ui'
+          ? 'HTTPS 443 · Web Tools'
+          : 'HTTPS 443 · user role';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        preserveAspectRatio="xMidYMid meet"
+        className="w-full h-auto max-h-[68vh] block select-none"
+        role="img"
+        aria-label="Broadcom / Brocade Direct Single-Switch 2D SAN Architecture Diagram"
+      >
+        <defs>
+          <marker
+            id="br-arrow"
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="6"
+            markerHeight="6"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1 L 10 5 L 0 9 z" className="fill-indigo-500 dark:fill-indigo-400" />
+          </marker>
+          <marker
+            id="br-san-arrow"
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="6"
+            markerHeight="6"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1 L 10 5 L 0 9 z" className="fill-cyan-600 dark:fill-cyan-400" />
+          </marker>
+        </defs>
+
+        {/* SWIMLANE 1: CONTROL PLANE */}
+        <rect
+          x="24"
+          y="16"
+          width="1192"
+          height="148"
+          rx="10"
+          className="fill-white/80 stroke-slate-200 dark:fill-slate-900/55 dark:stroke-slate-800"
+          strokeWidth="1.2"
+        />
+        <text x="42" y="40" className="fill-indigo-600 dark:fill-indigo-400 text-[12px] font-bold uppercase tracking-wider">
+          1. Control &amp; Session Plane (Direct Single-Switch Collection — No SANnav)
+        </text>
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('collector')} onClick={() => setHoveredBlockId('collector')}>
+          <rect x="44" y="58" width="286" height="84" rx="8" strokeWidth="1.8" className={blockStyle('collector', 'indigo')} />
+          <text x="187" y="90" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13.5px] font-bold">Collector Script</text>
+          <text x="187" y="112" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 font-mono text-[11px]">Python REST (.py) | Bash SSH (.sh)</text>
+          <text x="187" y="130" textAnchor="middle" className="fill-indigo-600 dark:fill-indigo-400 font-mono text-[10px]">brocade_endpoints.txt · POST /rest/logout</text>
+        </g>
+
+        <line x1="330" y1="100" x2="472" y2="100" strokeWidth="2.2" markerEnd="url(#br-arrow)" className="stroke-indigo-500 dark:stroke-indigo-400" />
+        <rect x="336" y="76" width="130" height="20" rx="4" className="fill-indigo-50 stroke-indigo-200 dark:fill-indigo-950 dark:stroke-indigo-800" />
+        <text x="401" y="89.5" textAnchor="middle" className="fill-indigo-700 dark:fill-indigo-300 font-mono text-[10px] font-semibold">
+          {methodBadge}
+        </text>
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('mgmt_vip')} onClick={() => setHoveredBlockId('mgmt_vip')}>
+          <rect x="478" y="58" width="286" height="84" rx="8" strokeWidth="1.8" className={blockStyle('mgmt_vip', 'emerald')} />
+          <text x="621" y="90" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13.5px] font-bold">Switch Mgmt IP / Active CP VIP</text>
+          <text x="621" y="112" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 font-mono text-[11px]">192.0.2.80 (SAN-SW-A-01)</text>
+          <text x="621" y="130" textAnchor="middle" className="fill-emerald-700 dark:fill-emerald-300 font-mono text-[10px]">Custom_Basic Token · TLS 1.2/1.3</text>
+        </g>
+
+        <line x1="764" y1="100" x2="900" y2="100" strokeWidth="2.2" markerEnd="url(#br-arrow)" className="stroke-indigo-500 dark:stroke-indigo-400" />
+        <rect x="774" y="76" width="118" height="20" rx="4" className="fill-slate-100 stroke-slate-200 dark:fill-slate-800 dark:stroke-slate-700" />
+        <text x="833" y="89.5" textAnchor="middle" className="fill-slate-600 dark:fill-slate-300 font-mono text-[10px]">Auth + GET / Show</text>
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('fos_vf')} onClick={() => setHoveredBlockId('fos_vf')}>
+          <rect x="906" y="58" width="290" height="84" rx="8" strokeWidth="1.8" className={blockStyle('fos_vf', 'indigo')} />
+          <text x="1051" y="90" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13.5px] font-bold">Fabric OS ({view.version.shortLabel}) + VF</text>
+          <text x="1051" y="112" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 font-mono text-[11px]">chassis.json · logical_switches.json</text>
+          <text x="1051" y="130" textAnchor="middle" className="fill-indigo-600 dark:fill-indigo-400 font-mono text-[10px]">?vf-id=&lt;FID&gt; Auto-Loop</text>
+        </g>
+
+        <line x1="621" y1="142" x2="621" y2="178" strokeWidth="2" strokeDasharray="5 4" markerEnd="url(#br-arrow)" className="stroke-indigo-400" />
+
+        {/* SWIMLANE 2: HARDWARE CHASSIS */}
+        <rect
+          x="24"
+          y="184"
+          width="1192"
+          height="168"
+          rx="10"
+          className="fill-white/80 stroke-slate-300 dark:fill-slate-900/70 dark:stroke-slate-700"
+          strokeWidth="1.4"
+        />
+        <text x="42" y="208" className="fill-slate-700 dark:fill-slate-300 text-[12px] font-bold uppercase tracking-wider">
+          2. Switch Hardware Chassis ({view.tier.name} · FRUs &amp; Licensing)
+        </text>
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('cp_asic')} onClick={() => setHoveredBlockId('cp_asic')}>
+          <rect x="44" y="226" width="330" height="104" rx="8" strokeWidth="1.7" className={blockStyle('cp_asic', 'slate')} />
+          <text x="209" y="260" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13.5px] font-bold">Active / Standby CP &amp; ASICs</text>
+          <text x="209" y="283" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 font-mono text-[11px]">ha_status.json · maps_resources.json</text>
+          <text x="209" y="305" textAnchor="middle" className="fill-slate-600 dark:fill-slate-300 font-mono text-[10px]">CP0/CP1 Sync · 404-Safe on Fixed-Port</text>
+        </g>
+
+        <line x1="374" y1="278" x2="450" y2="278" strokeWidth="1.8" markerEnd="url(#br-arrow)" className="stroke-slate-400 dark:stroke-slate-500" />
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('frus')} onClick={() => setHoveredBlockId('frus')}>
+          <rect x="456" y="226" width="330" height="104" rx="8" strokeWidth="1.7" className={blockStyle('frus', 'emerald')} />
+          <text x="621" y="260" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13.5px] font-bold">FRUs: Blades / PSUs / Fans / Sensors</text>
+          <text x="621" y="283" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 font-mono text-[11px]">fru_blades · psu · fans · sensors.json</text>
+          <text x="621" y="305" textAnchor="middle" className="fill-emerald-700 dark:fill-emerald-300 font-mono text-[10px]">Chassis-Scope (No ?vf-id=)</text>
+        </g>
+
+        <line x1="786" y1="278" x2="862" y2="278" strokeWidth="1.8" markerEnd="url(#br-arrow)" className="stroke-slate-400 dark:stroke-slate-500" />
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('pod_lic')} onClick={() => setHoveredBlockId('pod_lic')}>
+          <rect x="868" y="226" width="328" height="104" rx="8" strokeWidth="1.7" className={blockStyle('pod_lic', 'slate')} />
+          <text x="1032" y="260" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13.5px] font-bold">POD &amp; Feature Licenses</text>
+          <text x="1032" y="283" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 font-mono text-[11px]">licenses.json · pod_licenses.json</text>
+          <text x="1032" y="305" textAnchor="middle" className="fill-indigo-600 dark:fill-indigo-400 font-mono text-[10px]">48 Licensed / 16 Available POD</text>
+        </g>
+
+        <line x1="621" y1="352" x2="621" y2="380" strokeWidth="2" markerEnd="url(#br-san-arrow)" className="stroke-cyan-600 dark:stroke-cyan-400" />
+
+        {/* SWIMLANE 3: DATA / SAN FABRIC PLANE */}
+        <rect
+          x="24"
+          y="374"
+          width="1192"
+          height="226"
+          rx="10"
+          className="fill-white/80 stroke-slate-200 dark:fill-slate-900/55 dark:stroke-slate-800"
+          strokeWidth="1.2"
+        />
+        <text x="42" y="398" className="fill-cyan-700 dark:fill-cyan-400 text-[12px] font-bold uppercase tracking-wider">
+          3. Data &amp; SAN Fabric Plane (Initiators -&gt; FC Ports + Optics -&gt; Zoning &amp; Name Server -&gt; ISLs / Storage Targets)
+        </text>
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('server_hba')} onClick={() => setHoveredBlockId('server_hba')}>
+          <rect x="44" y="438" width="246" height="122" rx="8" strokeWidth="1.7" className={blockStyle('server_hba', 'slate')} />
+          <text x="167" y="476" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13px] font-bold">Server HBAs (Initiators)</text>
+          <text x="167" y="499" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 font-mono text-[10.5px]">21:00:00:24:ff:31:d0:01</text>
+          <text x="167" y="520" textAnchor="middle" className="fill-slate-600 dark:fill-slate-300 font-mono text-[10px]">name_server + fdmi_hba/port</text>
+        </g>
+
+        <line x1="290" y1="499" x2="394" y2="499" strokeWidth="2.2" markerEnd="url(#br-san-arrow)" className="stroke-cyan-600 dark:stroke-cyan-400" />
+        <rect x="296" y="474" width="94" height="19" rx="4" className="fill-cyan-50 stroke-cyan-200 dark:fill-cyan-950 dark:stroke-cyan-800" />
+        <text x="343" y="487" textAnchor="middle" className="fill-cyan-800 dark:fill-cyan-200 font-mono text-[9.5px] font-semibold">F-Port FLOGI+FDMI</text>
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('fc_sfp')} onClick={() => setHoveredBlockId('fc_sfp')}>
+          <rect x="400" y="438" width="276" height="122" rx="8" strokeWidth="1.8" className={blockStyle('fc_sfp', 'indigo')} />
+          <text x="538" y="476" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13.5px] font-bold">FC Ports + SFP Transceivers</text>
+          <text x="538" y="499" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 font-mono text-[10.5px]">fc_ports + fc_port_stats + media_sfp</text>
+          <text x="538" y="520" textAnchor="middle" className="fill-indigo-600 dark:fill-indigo-400 font-mono text-[10px]">64G bps · CRC/Sync · Tx/Rx uW DOM</text>
+        </g>
+
+        <line x1="676" y1="499" x2="854" y2="460" strokeWidth="2" markerEnd="url(#br-san-arrow)" markerStart="url(#br-san-arrow)" className="stroke-cyan-600 dark:stroke-cyan-400" />
+        <line x1="676" y1="504" x2="854" y2="544" strokeWidth="2" markerEnd="url(#br-san-arrow)" markerStart="url(#br-san-arrow)" className="stroke-indigo-500 dark:stroke-indigo-400" />
+        <rect x="692" y="489" width="144" height="22" rx="4" className="fill-white stroke-slate-300 dark:fill-slate-900 dark:stroke-slate-700" />
+        <text x="764" y="503.5" textAnchor="middle" className="fill-slate-700 dark:fill-slate-200 font-mono text-[9.5px] font-semibold">Zoning + Name Server</text>
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('isl_trunk')} onClick={() => setHoveredBlockId('isl_trunk')}>
+          <rect x="860" y="414" width="336" height="76" rx="8" strokeWidth="1.7" className={blockStyle('isl_trunk', 'cyan')} />
+          <text x="1028" y="445" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13px] font-bold">ISL / Trunks (E-Port) &lt;-&gt; Peer Switches</text>
+          <text x="1028" y="467" textAnchor="middle" className="fill-cyan-700 dark:fill-cyan-300 font-mono text-[10.5px]">fabric_switches.json · trunks.json (SAN-SW-A-02)</text>
+        </g>
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('storage_target')} onClick={() => setHoveredBlockId('storage_target')}>
+          <rect x="860" y="506" width="336" height="76" rx="8" strokeWidth="1.7" className={blockStyle('storage_target', 'emerald')} />
+          <text x="1028" y="537" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13px] font-bold">Storage Array Target Ports</text>
+          <text x="1028" y="559" textAnchor="middle" className="fill-emerald-700 dark:fill-emerald-300 font-mono text-[10.5px]">52:4a:93:71:04:20:00:01 (Pure //X70 CT0.FC0)</text>
+        </g>
+      </svg>
+    );
+  };
+
+  const renderWindowsServerSvg = () => (
+    <svg
+      viewBox="0 0 1240 620"
+      preserveAspectRatio="xMidYMid meet"
+      className="w-full h-auto max-h-[68vh] block select-none"
+      role="img"
+      aria-label="Microsoft Windows Server 2D Collection Architecture Diagram"
+    >
+      <defs>
+        <marker
+          id="win-arrow"
+          viewBox="0 0 10 10"
+          refX="9"
+          refY="5"
+          markerWidth="6"
+          markerHeight="6"
+          orient="auto-start-reverse"
+        >
+          <path d="M 0 1 L 10 5 L 0 9 z" className="fill-indigo-500 dark:fill-indigo-400" />
+        </marker>
+        <marker
+          id="win-io-arrow"
+          viewBox="0 0 10 10"
+          refX="9"
+          refY="5"
+          markerWidth="6"
+          markerHeight="6"
+          orient="auto-start-reverse"
+        >
+          <path d="M 0 1 L 10 5 L 0 9 z" className="fill-cyan-600 dark:fill-cyan-400" />
+        </marker>
+      </defs>
+
+      {/* SWIMLANE 1: CONTROL & REMOTING PLANE */}
+      <rect
+        x="24"
+        y="16"
+        width="1192"
+        height="148"
+        rx="10"
+        className="fill-white/80 stroke-slate-200 dark:fill-slate-900/55 dark:stroke-slate-800"
+        strokeWidth="1.2"
+      />
+      <text x="42" y="40" className="fill-indigo-600 dark:fill-indigo-400 text-[12px] font-bold uppercase tracking-wider">
+        1. Control &amp; Remoting Plane (Local Admin or WinRM HTTPS 5986)
+      </text>
+
+      <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('collector')} onClick={() => setHoveredBlockId('collector')}>
+        <rect x="44" y="58" width="300" height="84" rx="8" strokeWidth="1.8" className={blockStyle('collector', 'indigo')} />
+        <text x="194" y="90" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13.5px] font-bold">Collector PowerShell Script</text>
+        <text x="194" y="112" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 font-mono text-[11px]">win_commands.txt + collect_windows.ps1</text>
+        <text x="194" y="130" textAnchor="middle" className="fill-indigo-600 dark:fill-indigo-400 font-mono text-[10px]">PowerShell 5.1 / 7+ · -TestOnly</text>
+      </g>
+
+      <line x1="344" y1="100" x2="472" y2="100" strokeWidth="2.2" markerEnd="url(#win-arrow)" className="stroke-indigo-500 dark:stroke-indigo-400" />
+      <rect x="348" y="76" width="120" height="20" rx="4" className="fill-indigo-50 stroke-indigo-200 dark:fill-indigo-950 dark:stroke-indigo-800" />
+      <text x="408" y="89.5" textAnchor="middle" className="fill-indigo-700 dark:fill-indigo-300 font-mono text-[9.5px] font-semibold">
+        Local Admin | WinRM 5986
+      </text>
+
+      <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('cim_engine')} onClick={() => setHoveredBlockId('cim_engine')}>
+        <rect x="478" y="58" width="322" height="84" rx="8" strokeWidth="1.8" className={blockStyle('cim_engine', 'emerald')} />
+        <text x="639" y="90" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13.5px] font-bold">Windows PowerShell / CIM Engine</text>
+        <text x="639" y="112" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 font-mono text-[11px]">root\CIMV2 &amp; root\WMI ({view.version.shortLabel})</text>
+        <text x="639" y="130" textAnchor="middle" className="fill-emerald-700 dark:fill-emerald-300 font-mono text-[10px]">Get-CimInstance (No wmic.exe)</text>
+      </g>
+
+      <line x1="800" y1="100" x2="886" y2="100" strokeWidth="2.2" markerEnd="url(#win-arrow)" className="stroke-indigo-500 dark:stroke-indigo-400" />
+
+      <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('registry')} onClick={() => setHoveredBlockId('registry')}>
+        <rect x="892" y="58" width="304" height="84" rx="8" strokeWidth="1.8" className={blockStyle('registry', 'indigo')} />
+        <text x="1044" y="90" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13.5px] font-bold">HKLM Registry Uninstall Hives</text>
+        <text x="1044" y="112" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 font-mono text-[11px]">64-bit &amp; Wow6432Node Uninstall\*</text>
+        <text x="1044" y="130" textAnchor="middle" className="fill-indigo-600 dark:fill-indigo-400 font-mono text-[10px]">NEVER Win32_Product</text>
+      </g>
+
+      <line x1="639" y1="142" x2="639" y2="178" strokeWidth="2" strokeDasharray="5 4" markerEnd="url(#win-arrow)" className="stroke-indigo-400" />
+
+      {/* SWIMLANE 2: OS & COMPUTE STACK */}
+      <rect
+        x="24"
+        y="184"
+        width="1192"
+        height="170"
+        rx="10"
+        className="fill-white/80 stroke-slate-300 dark:fill-slate-900/70 dark:stroke-slate-700"
+        strokeWidth="1.4"
+      />
+      <text x="42" y="208" className="fill-slate-700 dark:fill-slate-300 text-[12px] font-bold uppercase tracking-wider">
+        2. OS &amp; Compute Stack ({view.tier.name} · WIN-APP-01.corp.local)
+      </text>
+
+      <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('hardware')} onClick={() => setHoveredBlockId('hardware')}>
+        <rect x="44" y="228" width="330" height="104" rx="8" strokeWidth="1.7" className={blockStyle('hardware', 'slate')} />
+        <text x="209" y="262" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13.5px] font-bold">Hardware / Hypervisor Layer</text>
+        <text x="209" y="285" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 font-mono text-[11px]">processors.json · physical_memory.json</text>
+        <text x="209" y="307" textAnchor="middle" className="fill-slate-600 dark:fill-slate-300 font-mono text-[10px]">CPU Sockets, Cores, DIMMs &amp; BIOS Serial</text>
+      </g>
+
+      <line x1="374" y1="280" x2="450" y2="280" strokeWidth="1.8" markerEnd="url(#win-arrow)" className="stroke-slate-400 dark:stroke-slate-500" />
+
+      <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('os_kernel')} onClick={() => setHoveredBlockId('os_kernel')}>
+        <rect x="456" y="228" width="344" height="104" rx="8" strokeWidth="1.7" className={blockStyle('os_kernel', 'emerald')} />
+        <text x="628" y="262" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13.5px] font-bold">Windows Server OS Kernel</text>
+        <text x="628" y="285" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 font-mono text-[11px]">os_info · services · processes · local_users</text>
+        <text x="628" y="307" textAnchor="middle" className="fill-emerald-700 dark:fill-emerald-300 font-mono text-[10px]">Services StartName, PIDs, Local Admins</text>
+      </g>
+
+      <line x1="800" y1="280" x2="870" y2="280" strokeWidth="1.8" markerEnd="url(#win-arrow)" className="stroke-slate-400 dark:stroke-slate-500" />
+
+      <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('licensing_wsfc')} onClick={() => setHoveredBlockId('licensing_wsfc')}>
+        <rect x="876" y="228" width="320" height="104" rx="8" strokeWidth="1.7" className={blockStyle('licensing_wsfc', 'slate')} />
+        <text x="1036" y="262" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13.5px] font-bold">Licensing, HotFixes &amp; WSFC</text>
+        <text x="1036" y="285" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 font-mono text-[11px]">os_licensing.json · hotfixes_and_cluster</text>
+        <text x="1036" y="307" textAnchor="middle" className="fill-indigo-600 dark:fill-indigo-400 font-mono text-[10px]">8/16 Core Rule · CLU-SQL-01 CSVs</text>
+      </g>
+
+      <line x1="628" y1="354" x2="628" y2="380" strokeWidth="2" markerEnd="url(#win-io-arrow)" className="stroke-cyan-600 dark:stroke-cyan-400" />
+
+      {/* SWIMLANE 3: STORAGE & NETWORK I/O PLANE */}
+      <rect
+        x="24"
+        y="376"
+        width="1192"
+        height="224"
+        rx="10"
+        className="fill-white/80 stroke-slate-200 dark:fill-slate-900/55 dark:stroke-slate-800"
+        strokeWidth="1.2"
+      />
+      <text x="42" y="400" className="fill-cyan-700 dark:fill-cyan-400 text-[12px] font-bold uppercase tracking-wider">
+        3. Storage &amp; Network I/O Plane (Block Disks vs Volumes · SAN HBAs/MPIO · NICs &amp; TCP/UDP Process Sockets)
+      </text>
+
+      <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('hba_mpio')} onClick={() => setHoveredBlockId('hba_mpio')}>
+        <rect x="44" y="432" width="320" height="126" rx="8" strokeWidth="1.7" className={blockStyle('hba_mpio', 'indigo')} />
+        <text x="204" y="470" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13px] font-bold">FC HBAs -&gt; MPIO -&gt; SAN LUNs</text>
+        <text x="204" y="494" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 font-mono text-[10.5px]">hba_ports.json + mpio_disks.json</text>
+        <text x="204" y="516" textAnchor="middle" className="fill-indigo-600 dark:fill-indigo-400 font-mono text-[10px]">PortWWN 21:00:00:24:FF:31:D0:01 (4 Paths)</text>
+      </g>
+
+      <line x1="364" y1="495" x2="438" y2="495" strokeWidth="2" markerEnd="url(#win-io-arrow)" className="stroke-cyan-600 dark:stroke-cyan-400" />
+      <text x="401" y="483" textAnchor="middle" className="fill-cyan-700 dark:fill-cyan-300 font-mono text-[9.5px] font-semibold">SerialNumber</text>
+
+      <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('disk_vol')} onClick={() => setHoveredBlockId('disk_vol')}>
+        <rect x="444" y="432" width="352" height="126" rx="8" strokeWidth="1.8" className={blockStyle('disk_vol', 'cyan')} />
+        <text x="620" y="470" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13.5px] font-bold">Physical Disks -&gt; Partitions -&gt; Volumes</text>
+        <text x="620" y="494" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 font-mono text-[10.5px]">physical_disks + partitions + volumes.json</text>
+        <text x="620" y="516" textAnchor="middle" className="fill-cyan-700 dark:fill-cyan-300 font-mono text-[10px]">Get-Disk (Block) != Get-Volume (C:/D:)</text>
+      </g>
+
+      <line x1="796" y1="495" x2="862" y2="495" strokeWidth="1.6" strokeDasharray="4 4" className="stroke-slate-400 dark:stroke-slate-600" />
+
+      <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('net_deps')} onClick={() => setHoveredBlockId('net_deps')}>
+        <rect x="868" y="432" width="328" height="126" rx="8" strokeWidth="1.7" className={blockStyle('net_deps', 'cyan')} />
+        <text x="1032" y="470" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13px] font-bold">NICs (IP/MAC) -&gt; TCP/UDP Sockets</text>
+        <text x="1032" y="494" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 font-mono text-[10.5px]">net_ip_config + tcp_connections + udp</text>
+        <text x="1032" y="516" textAnchor="middle" className="fill-cyan-700 dark:fill-cyan-300 font-mono text-[10px]">192.0.2.30 · Bound OwningProcess PID</text>
+      </g>
+    </svg>
+  );
+
+  const renderVmwareVsphereSvg = () => {
+    const isRest = selection.method === 'vcenter_rest';
+    const isRvTools = selection.method === 'rvtools';
+    const collectorLabel = isRvTools
+      ? 'RVTools 4.8.2 (.xlsx Export)'
+      : isRest
+        ? 'collect_vsphere_rest.py (Python 3)'
+        : 'collect_vsphere_powercli.ps1 (PowerCLI)';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="VMware vSphere / ESXi Pre-Parsing Data Collection Architecture"
+      >
+        <defs>
+          <marker
+            id="vs-arrow"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="6"
+            markerHeight="6"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+          </marker>
+          <marker
+            id="vs-arrow-cyan"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="6"
+            markerHeight="6"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#0891b2" />
+          </marker>
+        </defs>
+
+        {/* Top Header Banner */}
+        <rect x="20" y="14" width="1200" height="36" rx="8" fill="#1e1b4b" />
+        <text x="36" y="37" fill="#ffffff" fontSize="13" fontWeight="700">
+          VMware vSphere / ESXi — Single vCenter / Standalone ESXi Collection Flow
+        </text>
+        <rect
+          x="875"
+          y="20"
+          width="330"
+          height="24"
+          rx="12"
+          fill={isRest ? '#fef2f2' : '#ecfdf5'}
+        />
+        <text
+          x="1040"
+          y="36"
+          textAnchor="middle"
+          fill={isRest ? '#991b1b' : '#065f46'}
+          fontSize="11"
+          fontWeight="700"
+        >
+          {isRvTools
+            ? 'Method: RVTools 4.8.2 (20 Tabs · 0 Unmapped)'
+            : isRest
+              ? 'Method: vCenter REST /api/* (Partial · HBA/LUN Gaps)'
+              : 'Method: VCF.PowerCLI (17 Cmdlets · 0 Unmapped)'}
+        </text>
+
+        {/* LAYER 1: CONTROL & GOVERNANCE PLANE */}
+        <text x="24" y="68" fill="#4f46e5" fontSize="11" fontWeight="700">
+          1. CONTROL & LIFECYCLE PLANE (HTTPS TCP 443 · READ-ONLY ROLE)
+        </text>
+
+        {/* Collector Jump Host */}
+        <rect x="24" y="76" width="265" height="128" rx="10" fill="#eef2ff" stroke="#6366f1" strokeWidth="1.5" />
+        <text x="38" y="98" fill="#1e1b4b" fontSize="12" fontWeight="700">
+          Collector Jump Host
+        </text>
+        <text x="38" y="116" fill="#4338ca" fontSize="10.5" fontWeight="600">
+          {collectorLabel}
+        </text>
+        <text x="38" y="136" fill="#334155" fontSize="10">
+          • Outbound HTTPS TCP 443 only
+        </text>
+        <text x="38" y="152" fill="#334155" fontSize="10">
+          • Auth: ReadOnly (+ Global.Licenses)
+        </text>
+        <text x="38" y="168" fill="#334155" fontSize="10">
+          • Zero ESXi SSH (port 22) required
+        </text>
+        <text x="38" y="188" fill="#0f766e" fontSize="9.5" fontWeight="600">
+          finally: Disconnect-VIServer / DELETE /api/session
+        </text>
+
+        {/* Arrow Collector -> vCenter */}
+        <line x1="289" y1="140" x2="345" y2="140" stroke="#4f46e5" strokeWidth="2" markerEnd="url(#vs-arrow)" />
+        <text x="317" y="130" textAnchor="middle" fill="#4338ca" fontSize="9" fontWeight="600">
+          443
+        </text>
+
+        {/* vCenter Server Umbrella */}
+        <rect x="350" y="76" width="355" height="128" rx="10" fill="#ffffff" stroke="#4f46e5" strokeWidth="1.8" />
+        <text x="366" y="98" fill="#0f172a" fontSize="12" fontWeight="700">
+          vCenter Server Umbrella (VC-PROD-01.corp.local)
+        </text>
+        <text x="366" y="116" fill="#475569" fontSize="10.5">
+          192.0.2.40 · Version 8.0.3 (Build 24022515)
+        </text>
+        <text x="366" y="136" fill="#334155" fontSize="10">
+          • Datacenter: DC-EAST -&gt; Cluster: CLU-PROD-01 (HA/DRS)
+        </text>
+        <text x="366" y="152" fill="#334155" fontSize="10">
+          • vcenter_version.json · datacenters.json · clusters.json
+        </text>
+        <text x="366" y="168" fill="#334155" fontSize="10">
+          • resource_pools.json · Content.LicenseManager
+        </text>
+        <text x="366" y="188" fill="#4338ca" fontSize="9.5" fontWeight="600">
+          Note: Pre-7.0 U2 REST used /rest/com/vmware/cis/session
+        </text>
+
+        {/* Arrow vCenter -> License & Lifecycle */}
+        <line x1="705" y1="140" x2="758" y2="140" stroke="#4f46e5" strokeWidth="1.8" strokeDasharray="5,3" markerEnd="url(#vs-arrow)" />
+        <text x="731" y="130" textAnchor="middle" fill="#475569" fontSize="9">
+          Join
+        </text>
+
+        {/* Licenses & Broadcom EOL DB */}
+        <rect
+          x="763"
+          y="76"
+          width="453"
+          height="128"
+          rx="10"
+          fill="#fffbeb"
+          stroke={isRest ? '#dc2626' : '#d97706'}
+          strokeWidth="1.6"
+        />
+        <text x="778" y="98" fill="#78350f" fontSize="12" fontWeight="700">
+          Licenses (16-Core Socket Rule) &amp; External Broadcom EOL DB
+        </text>
+        <text x="778" y="117" fill="#92400e" fontSize="10">
+          • licenses.json: CostUnit (cpuCores), Total=192, Used=128
+        </text>
+        <text x="778" y="134" fill="#92400e" fontSize="10">
+          • Broadcom Subscription Rule: Sockets x max(CoresPerSocket, 16)
+        </text>
+        <text x="778" y="152" fill="#78350f" fontSize="10" fontWeight="600">
+          • External EoGS Join (Build): 7.0 EoGS Oct 2, 2025 (KB 415405) | 8.0 Oct 11, 2027 (KB 459135)
+        </text>
+        <text
+          x="778"
+          y="186"
+          fill={isRest ? '#dc2626' : '#065f46'}
+          fontSize="9.5"
+          fontWeight="700"
+        >
+          {isRest
+            ? '⚠ UNMAPPED in vCenter REST /api/*: CIS LicenseManager requires PowerCLI / RVTools'
+            : '✓ Full License + Physical Socket Core Coverage via PowerCLI / RVTools vLicense'}
+        </text>
+
+        {/* LAYER 2: TWO HUBS + ONE BRIDGE (ESXi -> Datastore <- VMs) */}
+        <text x="24" y="232" fill="#0f766e" fontSize="11" fontWeight="700">
+          2. TOPOLOGY BRIDGE (ESXi HUB #1 &lt;--&gt; SHARED DATASTORE BRIDGE &lt;--&gt; VM WORKLOAD HUB #2)
+        </text>
+
+        {/* ESXi Host Hub #1 */}
+        <rect
+          x="24"
+          y="240"
+          width="375"
+          height="150"
+          rx="10"
+          fill="#ffffff"
+          stroke={isRest ? '#dc2626' : '#4f46e5'}
+          strokeWidth="1.6"
+        />
+        <text x="40" y="263" fill="#0f172a" fontSize="12" fontWeight="700">
+          ESXi Hosts (Hub #1) — esxi_hosts.json
+        </text>
+        <text x="40" y="281" fill="#475569" fontSize="10">
+          esxi-prod-01.corp.local &amp; esxi-prod-02.corp.local (CLU-PROD-01)
+        </text>
+        <text x="40" y="301" fill="#334155" fontSize="10">
+          • Hardware: Dell PowerEdge R760 · BIOS SVCTAG-9X4B21
+        </text>
+        <text x="40" y="317" fill="#334155" fontSize="10">
+          • Compute: 2 Sockets x 32 Cores (64) · 1024 GB RAM · 134,400 MHz
+        </text>
+        <text x="40" y="333" fill="#334155" fontSize="10">
+          • Release: ESXi 8.0.3 (Build 24022510) -&gt; External KB Lookup
+        </text>
+        <text x="40" y="376" fill={isRest ? '#dc2626' : '#059669'} fontSize="9.5" fontWeight="700">
+          {isRest
+            ? '⚠ /api/vcenter/host returns Name/State ONLY (Hardware/CPU/Build UNMAPPED)'
+            : '✓ Full Hardware, Sockets/Cores, Serial & Version captured'}
+        </text>
+
+        {/* Arrow vCenter -> ESXi */}
+        <line x1="480" y1="204" x2="260" y2="240" stroke="#4f46e5" strokeWidth="1.6" markerEnd="url(#vs-arrow)" />
+
+        {/* Datastore Shared Bridge */}
+        <rect x="435" y="240" width="355" height="150" rx="10" fill="#ecfdf5" stroke="#059669" strokeWidth="1.8" />
+        <text x="451" y="263" fill="#064e3b" fontSize="12" fontWeight="700">
+          Datastores (Shared Bridge) — datastores.json
+        </text>
+        <text x="451" y="282" fill="#047857" fontSize="10" fontWeight="600">
+          DS-PURE-VMFS-01 (VMFS 6.82 · 8191.75 GB / 4912.3 Free)
+        </text>
+        <text x="451" y="301" fill="#334155" fontSize="10">
+          • Extent NAA: naa.624a9370a1b2c3d4e5f6000100010011
+        </text>
+        <text x="451" y="318" fill="#334155" fontSize="10">
+          • DS-NFS-ISO-01 (NFS 4.1): 192.0.2.90:/exports/iso_repo
+        </text>
+        <text x="451" y="335" fill="#334155" fontSize="10">
+          • MultipleHostAccess=true (Shared Cluster SAN Storage)
+        </text>
+        <text x="451" y="376" fill={isRest ? '#b45309' : '#065f46'} fontSize="9.5" fontWeight="700">
+          {isRest
+            ? '⚠ /api/vcenter/datastore omits VmfsExtentNAA & NFS export path'
+            : '✓ Directly joins VMFS Extent NAA to ESXi SCSI LUN CanonicalName'}
+        </text>
+
+        {/* Arrows ESXi <-> Datastore <-> VMs */}
+        <line x1="399" y1="315" x2="432" y2="315" stroke="#0891b2" strokeWidth="2" markerEnd="url(#vs-arrow-cyan)" />
+        <line x1="826" y1="315" x2="793" y2="315" stroke="#0891b2" strokeWidth="2" markerEnd="url(#vs-arrow-cyan)" />
+
+        {/* Virtual Machines Hub #2 */}
+        <rect x="826" y="240" width="390" height="150" rx="10" fill="#ffffff" stroke="#0891b2" strokeWidth="1.8" />
+        <text x="842" y="263" fill="#0f172a" fontSize="12" fontWeight="700">
+          Virtual Machines (Hub #2) — vms.json
+        </text>
+        <text x="842" y="281" fill="#0e7490" fontSize="10">
+          VM-SQL-01 (8 vCPU · 64 GB) &amp; VM-APP-02 (4 vCPU · 16 GB)
+        </text>
+        <text x="842" y="301" fill="#334155" fontSize="10">
+          • GuestOSConfigured vs Running OS + VMware Tools (toolsOk)
+        </text>
+        <text x="842" y="317" fill="#334155" fontSize="10">
+          • Primary IP (192.0.2.101 / .102) &amp; Hardware Version (vmx-21)
+        </text>
+        <text x="842" y="335" fill="#b45309" fontSize="10" fontWeight="600">
+          • Trap: ProvisionedSpaceGB (2144.2) != UsedSpaceGB (1680.5)
+        </text>
+        <text x="842" y="376" fill="#0f766e" fontSize="9.5" fontWeight="600">
+          Never sum ProvisionedSpaceGB + UsedSpaceGB or raw VMDK totals
+        </text>
+
+        {/* LAYER 3: SAN HBA/LUNS, VMDK/SNAPSHOTS & NETWORK */}
+        <text x="24" y="422" fill="#0891b2" fontSize="11" fontWeight="700">
+          3. STORAGE FABRIC (HEX WWNs + NAA LUNs), VMDK / SNAPSHOTS &amp; VIRTUAL NETWORKING
+        </text>
+
+        {/* FC HBAs & SCSI LUNs */}
+        <rect
+          x="24"
+          y="432"
+          width="375"
+          height="164"
+          rx="10"
+          fill="#f0fdfa"
+          stroke={isRest ? '#dc2626' : '#0891b2'}
+          strokeWidth="1.6"
+        />
+        <text x="40" y="455" fill="#164e63" fontSize="12" fontWeight="700">
+          FC HBAs (Hex WWN), SCSI LUNs &amp; Multipathing
+        </text>
+        <text x="40" y="474" fill="#0e7490" fontSize="10">
+          esxi_hba.json · esxi_scsi_luns.json · esxi_scsi_paths.json
+        </text>
+        <text x="40" y="494" fill="#334155" fontSize="10">
+          • vmhba64 -&gt; PortWWN 21:00:00:24:ff:31:d0:01 (UInt64 -&gt; Hex!)
+        </text>
+        <text x="40" y="511" fill="#334155" fontSize="10">
+          • CanonicalName: naa.624a9370a1b2c3d4e5f6000100010011 (8192 GB)
+        </text>
+        <text x="40" y="528" fill="#334155" fontSize="10">
+          • Multipath: RoundRobin (IOPS=1) · Array Target: 52:4A:93:...
+        </text>
+        <text x="40" y="578" fill={isRest ? '#dc2626' : '#065f46'} fontSize="9.5" fontWeight="700">
+          {isRest
+            ? '⚠ UNMAPPED in vCenter REST /api/*: Use PowerCLI or RVTools vHBA/vMultipath'
+            : '✓ Joins directly to Pure FlashArray / Brocade SAN Initiator WWNs'}
+        </text>
+
+        {/* Arrow ESXi -> HBA/LUN & HBA/LUN -> Datastore */}
+        <line x1="210" y1="390" x2="210" y2="429" stroke="#0891b2" strokeWidth="1.8" markerEnd="url(#vs-arrow-cyan)" />
+        <line x1="399" y1="455" x2="465" y2="392" stroke="#059669" strokeWidth="1.8" strokeDasharray="4,3" markerEnd="url(#vs-arrow-cyan)" />
+
+        {/* VMDKs & Snapshots */}
+        <rect
+          x="435"
+          y="432"
+          width="355"
+          height="164"
+          rx="10"
+          fill="#ffffff"
+          stroke={isRest ? '#dc2626' : '#6366f1'}
+          strokeWidth="1.6"
+        />
+        <text x="451" y="455" fill="#0f172a" fontSize="12" fontWeight="700">
+          vDisks (VMDK / RDM) &amp; VM Snapshots
+        </text>
+        <text x="451" y="474" fill="#4338ca" fontSize="10">
+          vm_harddisks.json · vm_snapshots.json
+        </text>
+        <text x="451" y="494" fill="#334155" fontSize="10">
+          • [DS-PURE-VMFS-01] VM-SQL-01.vmdk (Thin 120G / EZT 2000G)
+        </text>
+        <text x="451" y="511" fill="#334155" fontSize="10">
+          • RDM Disks expose ScsiCanonicalName (naa.*) for raw SAN mapping
+        </text>
+        <text x="451" y="528" fill="#b45309" fontSize="10" fontWeight="600">
+          • Snapshot: Pre-Patch-Nov2026 (142.8 GB delta · 13.5 Days old)
+        </text>
+        <text x="451" y="578" fill={isRest ? '#dc2626' : '#065f46'} fontSize="9.5" fontWeight="700">
+          {isRest
+            ? '⚠ Snapshots & RDM NAA are UNMAPPED in vCenter REST /api/*'
+            : '✓ Flag snapshots &gt;3 days old prior to storage migration'}
+        </text>
+
+        {/* Arrow VM -> VMDK & VMDK -> Datastore */}
+        <line x1="920" y1="390" x2="792" y2="455" stroke="#4f46e5" strokeWidth="1.8" markerEnd="url(#vs-arrow)" />
+        <line x1="612" y1="432" x2="612" y2="393" stroke="#059669" strokeWidth="1.6" strokeDasharray="4,3" markerEnd="url(#vs-arrow-cyan)" />
+
+        {/* vSwitches, PortGroups & vmknic/vNIC */}
+        <rect x="826" y="432" width="390" height="164" rx="10" fill="#f8fafc" stroke="#475569" strokeWidth="1.6" />
+        <text x="842" y="455" fill="#0f172a" fontSize="12" fontWeight="700">
+          vSwitches, PortGroups, vmknics &amp; VM vNICs
+        </text>
+        <text x="842" y="474" fill="#475569" fontSize="10">
+          virtual_switches.json · virtual_portgroups.json · esxi_vmknics.json · vm_nics.json
+        </text>
+        <text x="842" y="494" fill="#334155" fontSize="10">
+          • vDS-Prod-01 (Distributed, MTU 9000) &amp; vSwitch0 (Standard, MTU 1500)
+        </text>
+        <text x="842" y="511" fill="#334155" fontSize="10">
+          • PG-Prod-App-VLAN110 -&gt; VMXNET3 00:50:56:9b:10:01
+        </text>
+        <text x="842" y="528" fill="#334155" fontSize="10">
+          • vmk0 (192.0.2.41 · Mgmt) | vmk1 (198.51.100.41 · vMotion · 9000)
+        </text>
+        <text x="842" y="578" fill={isRest ? '#b45309' : '#0f766e'} fontSize="9.5" fontWeight="700">
+          {isRest
+            ? '⚠ VLAN IDs, MTU & vmknic services omitted in /api/vcenter/network'
+            : '✓ Full L2 VLAN, MTU 9000 Jumbo & vMotion/SAN vmknic visibility'}
+        </text>
+
+        {/* Arrow VM -> Network */}
+        <line x1="1030" y1="390" x2="1030" y2="429" stroke="#4f46e5" strokeWidth="1.8" markerEnd="url(#vs-arrow)" />
+      </svg>
+    );
+  };
+
   return (
     <div className="space-y-3" data-page="architecture">
       {/* Compact Top Toggle & Object Model Editor Toolbar */}
@@ -749,7 +1448,13 @@ export function ArchitecturePage({
       <div className="rounded-lg border border-slate-200/80 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
         {subView === 'infra_2d' ? (
           <div className="rounded-lg bg-slate-50/70 dark:bg-slate-950 overflow-hidden">
-            {view.blueprint.infraSwimlanes ? (
+            {view.blueprint.id === 'windows-server' ? (
+              renderWindowsServerSvg()
+            ) : view.blueprint.id === 'vmware-vsphere' ? (
+              renderVmwareVsphereSvg()
+            ) : view.blueprint.id === 'brocade-san-switch' ? (
+              renderBrocadeSanSvg()
+            ) : view.blueprint.infraSwimlanes ? (
               renderGenericSwimlanesSvg(view.blueprint.infraSwimlanes)
             ) : (
               <svg
@@ -984,6 +1689,7 @@ export function ArchitecturePage({
                       x2={x2}
                       y2={y2}
                       strokeWidth={isHighlighted ? 2.5 : 1.5}
+                      strokeDasharray={edge.style === 'dashed' ? '6 4' : undefined}
                       markerEnd={isHighlighted ? 'url(#om-arrow-active)' : 'url(#om-arrow)'}
                       className={
                         isHighlighted
@@ -1227,6 +1933,21 @@ export function ArchitecturePage({
                   <option value="1:1">1:1</option>
                   <option value="1:N">1:N</option>
                   <option value="M:N">M:N</option>
+                </select>
+              </label>
+              <label className="flex items-center gap-1">
+                <span className="text-[11px] font-medium text-slate-500">Line</span>
+                <select
+                  value={selectedEdge.style ?? 'solid'}
+                  onChange={(e) =>
+                    handleUpdateSelectedEdge({
+                      style: e.target.value as 'solid' | 'dashed',
+                    })
+                  }
+                  className="rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800"
+                >
+                  <option value="solid">Solid</option>
+                  <option value="dashed">Dashed</option>
                 </select>
               </label>
             </div>

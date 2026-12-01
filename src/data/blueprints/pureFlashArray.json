@@ -109,7 +109,8 @@
       ],
       "typicalLatency": "150 µs – 350 µs",
       "controllerArchitecture": "Dual Active/Active High-Throughput Controllers (CT0 / CT1) + 5U DirectFlash Chassis",
-      "supportStatus": "Current Flagship (Active)"
+      "supportStatus": "Current Flagship (Active)",
+      "shortName": "//XL"
     },
     {
       "id": "fa-x",
@@ -134,7 +135,8 @@
       ],
       "typicalLatency": "150 µs – 400 µs",
       "controllerArchitecture": "Dual Active/Active Controllers (CT0 / CT1) + NVRAM DirectFlash Fabric",
-      "supportStatus": "Current Generation (R4 Active)"
+      "supportStatus": "Current Generation (R4 Active)",
+      "shortName": "//X"
     },
     {
       "id": "fa-c",
@@ -157,7 +159,8 @@
       ],
       "typicalLatency": "1.5 ms – 3.0 ms",
       "controllerArchitecture": "Dual Active/Active Controllers (CT0 / CT1) with QLC DirectFlash",
-      "supportStatus": "Current Generation (R4 Active)"
+      "supportStatus": "Current Generation (R4 Active)",
+      "shortName": "//C"
     },
     {
       "id": "fa-e",
@@ -178,7 +181,8 @@
       ],
       "typicalLatency": "2.0 ms – 5.0 ms",
       "controllerArchitecture": "Dual Active/Active Controllers (CT0 / CT1) high-density 4U chassis",
-      "supportStatus": "Current Generation (Active)"
+      "supportStatus": "Current Generation (Active)",
+      "shortName": "//E"
     }
   ],
   "versions": [
@@ -458,7 +462,8 @@
           "python",
           "powershell"
         ]
-      }
+      },
+      "bestWhenHint": "Best when HTTPS 443 is open on Purity//FA 6.0+ (cleanest JSON telemetry)."
     },
     {
       "id": "ssh_cli",
@@ -478,7 +483,8 @@
           "bash",
           "python"
         ]
-      }
+      },
+      "bestWhenHint": "Best when HTTPS/REST is blocked or array runs legacy Purity 5.3."
     },
     {
       "id": "web_ui",
@@ -500,7 +506,8 @@
           "Navigate to Storage -> Volumes -> Export CSV (save as gui_volumes_export.csv) and Storage -> Hosts -> Export CSV (save as gui_hosts_export.csv).",
           "Navigate to Health -> Alerts, ensure State = Open filter is set, and click Export CSV (save as gui_alerts_export.csv)."
         ]
-      }
+      },
+      "bestWhenHint": "Manual visual verification only (Purity HTML5 UI)."
     }
   ],
   "officialGuides": [

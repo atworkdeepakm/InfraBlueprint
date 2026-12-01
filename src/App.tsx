@@ -207,16 +207,24 @@ export function App() {
   const useCaseLabel =
     USE_CASES.find((u) => u.id === selection.useCase)?.shortLabel ?? 'Pre-Migration';
   const brandShort = blueprint.brand
+    .replace('Broadcom / ', '')
+    .replace(' by Broadcom', '')
     .replace(' Technologies', '')
     .replace(' Storage', '');
-  const tierShort = view.tier.name.startsWith('FlashArray')
-    ? view.tier.name.replace('FlashArray', '').trim()
-    : view.tier.name.includes('NVE')
-      ? 'NVE'
-      : view.tier.name.includes('Linux')
-        ? 'Linux + DD'
-        : 'Windows/Hybrid';
+  const tierShort =
+    view.tier.shortName ??
+    (view.tier.name.startsWith('FlashArray')
+      ? view.tier.name.replace('FlashArray', '').trim()
+      : view.tier.name.includes('NVE')
+        ? 'NVE'
+        : view.tier.name.includes('Linux')
+          ? 'Linux + DD'
+          : 'Windows/Hybrid');
   const selectionSummary = `${brandShort} ${blueprint.deviceFamily} (${tierShort})  •  ${view.version.shortLabel}  •  ${view.methodMeta.shortLabel}  •  ${useCaseLabel}`;
+
+  const isManualRunbook = view.methodMeta.scriptConfig.mode === 'manual-runbook';
+  const getPageLabel = (page: { id: PageId; label: string }) =>
+    page.id === 'scripts' ? (isManualRunbook ? 'Runbook' : 'Scripts') : page.label;
 
   const currentPageIndex = PAGES.findIndex((p) => p.id === activePage);
   const prevPage = currentPageIndex > 0 ? PAGES[currentPageIndex - 1] : null;
@@ -230,8 +238,7 @@ export function App() {
         ? 'Detailed'
         : 'Custom';
 
-  const scriptsBadgeLabel =
-    view.methodMeta.scriptConfig.mode === 'manual-runbook' ? 'Runbook' : '2 Files';
+  const scriptsBadgeLabel = isManualRunbook ? 'Manual' : '2 Files';
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
@@ -243,22 +250,42 @@ export function App() {
             stage === 'blueprint' ? 'border-b border-slate-100 dark:border-slate-800/80' : ''
           }`}
         >
-          {/* Left: Clean Logo & Title Only */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Left: Clean Logo & Title (clicks back to Wizard Step 1) */}
+          <button
+            type="button"
+            onClick={() => {
+              if (stage === 'blueprint') {
+                setWizardStep(1);
+                setStage('wizard');
+              }
+            }}
+            className={`flex items-center gap-2.5 shrink-0 text-left ${
+              stage === 'blueprint' ? 'cursor-pointer hover:opacity-85 transition-opacity' : ''
+            }`}
+            title={stage === 'blueprint' ? 'Back to Blueprint Wizard' : undefined}
+          >
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs">
               <Database className="h-3.5 w-3.5" />
             </div>
             <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100">
               InfraBlueprint
             </h1>
-          </div>
+          </button>
 
-          {/* Center: Single Subtle Selection Pill + Change Button (Blueprint Stage Only) */}
+          {/* Center: Single Clickable Selection Pill + Change Button (Blueprint Stage Only) */}
           {stage === 'blueprint' && (
             <div className="hidden md:flex items-center gap-2 min-w-0">
-              <span className="truncate rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1 text-xs font-medium text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+              <button
+                type="button"
+                onClick={() => {
+                  setWizardStep(1);
+                  setStage('wizard');
+                }}
+                title="Click to change domain, device, version, or method"
+                className="truncate rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1 text-xs font-medium text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-700 cursor-pointer transition-colors"
+              >
                 {selectionSummary}
-              </span>
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -327,7 +354,7 @@ export function App() {
                       : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200'
                   }`}
                 >
-                  <span>{page.label}</span>
+                  <span>{getPageLabel(page)}</span>
                   {badge && (
                     <span
                       className={`rounded-full px-1.5 py-0.5 text-[10px] font-mono ${
@@ -417,7 +444,7 @@ export function App() {
                   className="inline-flex items-center gap-1.5 font-semibold text-slate-600 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 cursor-pointer"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
-                  <span>Previous: {prevPage.label}</span>
+                  <span>Previous: {getPageLabel(prevPage)}</span>
                 </button>
               )}
             </div>
@@ -428,7 +455,7 @@ export function App() {
                   onClick={() => navigateToPage(nextPage.id)}
                   className="inline-flex items-center gap-1.5 font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 cursor-pointer"
                 >
-                  <span>Next: {nextPage.label}</span>
+                  <span>Next: {getPageLabel(nextPage)}</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </button>
               )}

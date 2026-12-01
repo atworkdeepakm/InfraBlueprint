@@ -21,6 +21,7 @@ import type {
   SelectionState,
 } from '../types/blueprint';
 import { exportReportHeadersXlsx } from '../utils/exporters';
+import { METHOD_INFO } from '../utils/methodMeta';
 
 interface ReportPageProps {
   view: ResolvedBlueprintView;
@@ -155,11 +156,10 @@ export function ReportPage({
     if (typeof val === 'boolean') {
       return (
         <span
-          className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-            val
-              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
-              : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
-          }`}
+          className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${val
+            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+            : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
+            }`}
         >
           {String(val)}
         </span>
@@ -188,11 +188,10 @@ export function ReportPage({
               key={mode}
               type="button"
               onClick={() => onChangeReportMode(mode)}
-              className={`rounded-md px-3 py-1 text-xs font-semibold capitalize transition-all cursor-pointer ${
-                selection.reportMode === mode
-                  ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-900 dark:text-indigo-300'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
+              className={`rounded-md px-3 py-1 text-xs font-semibold capitalize transition-all cursor-pointer ${selection.reportMode === mode
+                ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-900 dark:text-indigo-300'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                }`}
             >
               {mode === 'custom' ? (
                 <span className="inline-flex items-center gap-1">
@@ -211,11 +210,10 @@ export function ReportPage({
           <button
             type="button"
             onClick={() => setViewMode('preview')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
-              viewMode === 'preview'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-            }`}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${viewMode === 'preview'
+              ? 'bg-indigo-600 text-white shadow-xs'
+              : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
           >
             <Eye className="h-3.5 w-3.5" />
             <span>Preview (Clickable)</span>
@@ -224,11 +222,10 @@ export function ReportPage({
             type="button"
             onClick={() => setViewMode('spec')}
             title="7-column on-screen mapping view; Export .xlsx downloads full 8-column Excel standard"
-            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
-              viewMode === 'spec'
-                ? 'bg-indigo-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-            }`}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${viewMode === 'spec'
+              ? 'bg-indigo-600 text-white shadow-xs'
+              : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+              }`}
           >
             <Table2 className="h-3.5 w-3.5" />
             <span>Excel Mapping</span>
@@ -281,11 +278,10 @@ export function ReportPage({
                 setDrillHighlight(null);
                 onSelectSheet(tab.spec.reportName);
               }}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-t-md border-b-2 px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                isCurrent
-                  ? 'border-indigo-600 bg-indigo-50/70 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-950/40 dark:text-indigo-300'
-                  : 'border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200'
-              }`}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-t-md border-b-2 px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${isCurrent
+                ? 'border-indigo-600 bg-indigo-50/70 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-950/40 dark:text-indigo-300'
+                : 'border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200'
+                }`}
             >
               <span>{tab.spec.reportName}</span>
               <span className="rounded bg-slate-200/70 px-1 py-0.5 font-mono text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-400">
@@ -303,9 +299,8 @@ export function ReportPage({
       <div className="flex flex-col lg:flex-row gap-4 items-start min-w-0">
         {selection.reportMode === 'custom' && (
           <aside
-            className={`shrink-0 rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden transition-all ${
-              sidebarOpen ? 'w-full lg:w-[240px]' : 'w-full lg:w-11'
-            }`}
+            className={`shrink-0 rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden transition-all ${sidebarOpen ? 'w-full lg:w-[240px]' : 'w-full lg:w-11'
+              }`}
             aria-label="Custom Sheet and Column Picker"
           >
             {!sidebarOpen ? (
@@ -370,11 +365,10 @@ export function ReportPage({
                               className="h-3.5 w-3.5 rounded text-indigo-600 cursor-pointer"
                             />
                             <span
-                              className={`truncate ${
-                                enabled
-                                  ? 'font-medium text-slate-800 dark:text-slate-200'
-                                  : 'text-slate-400 line-through'
-                              }`}
+                              className={`truncate ${enabled
+                                ? 'font-medium text-slate-800 dark:text-slate-200'
+                                : 'text-slate-400 line-through'
+                                }`}
                             >
                               {tab.spec.reportName}
                             </span>
@@ -489,19 +483,19 @@ export function ReportPage({
                       className="hidden xl:flex items-center gap-2.5 text-[10px] font-medium text-slate-500 dark:text-slate-400"
                       aria-label="Field Provenance Legend"
                     >
-                      <span className="inline-flex items-center gap-1" title="Directly mapped from official Pure Storage REST API 2.x / CLI output">
+                      <span className="inline-flex items-center gap-1" title="Directly mapped from official vendor REST API / CLI output">
                         <span className="h-2 w-2 rounded-full bg-teal-500" />
-                        <span>{selection.method === 'rest_v2' ? 'Official REST 2.x' : 'Official Output'}</span>
+                        <span>{METHOD_INFO[selection.method].provenanceShort}</span>
                       </span>
-                      <span className="inline-flex items-center gap-1" title="Calculated from official raw fields (e.g., capacity - space.total_used)">
+                      <span className="inline-flex items-center gap-1" title="Calculated or joined across official raw fields">
                         <span className="h-2 w-2 rounded-full bg-blue-500" />
                         <span>Derived</span>
                       </span>
-                      <span className="inline-flex items-center gap-1" title="EOL/EOS/CVE lookups joined on Model + Purity Version (not unmapped errors)">
+                      <span className="inline-flex items-center gap-1" title="EOL/EOS/CVE lookups joined on Model + Version (not unmapped errors)">
                         <span className="h-2 w-2 rounded-full bg-amber-500" />
                         <span>External Master DB</span>
                       </span>
-                      <span className="inline-flex items-center gap-1" title="Only shown when switching to Purity 5.3 or Web UI/CLI where a field cannot be collected">
+                      <span className="inline-flex items-center gap-1" title="Shown when switching to an older OS/method where a field cannot be collected">
                         <span className="h-2 w-2 rounded-full bg-red-500" />
                         <span>Unmapped</span>
                       </span>
@@ -533,11 +527,10 @@ export function ReportPage({
                           {orderedPreviewCols.map((col, idx) => (
                             <th
                               key={col.id}
-                              className={`px-3.5 py-2.5 whitespace-nowrap ${
-                                idx === 0
-                                  ? 'sticky left-0 z-20 border-r border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800'
-                                  : ''
-                              }`}
+                              className={`px-3.5 py-2.5 whitespace-nowrap ${idx === 0
+                                ? 'sticky left-0 z-20 border-r border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800'
+                                : ''
+                                }`}
                             >
                               <div>{col.columnName}</div>
                               <div className="font-mono text-[9px] font-normal text-slate-400">
@@ -567,21 +560,19 @@ export function ReportPage({
 
                                 const stickyClasses =
                                   colIdx === 0
-                                    ? `sticky left-0 z-10 border-r border-slate-200 font-semibold dark:border-slate-800 ${
-                                        highlighted
-                                          ? 'bg-sky-50 dark:bg-sky-950'
-                                          : 'bg-white dark:bg-slate-900'
-                                      }`
+                                    ? `sticky left-0 z-10 border-r border-slate-200 font-semibold dark:border-slate-800 ${highlighted
+                                      ? 'bg-sky-50 dark:bg-sky-950'
+                                      : 'bg-white dark:bg-slate-900'
+                                    }`
                                     : '';
 
                                 return (
                                   <td
                                     key={col.id}
-                                    className={`px-3.5 py-2.5 whitespace-nowrap ${stickyClasses} ${
-                                      col.isUnmapped
-                                        ? 'bg-red-50/80 text-red-700 dark:bg-red-950/30 dark:text-red-300'
-                                        : 'text-slate-800 dark:text-slate-200'
-                                    }`}
+                                    className={`px-3.5 py-2.5 whitespace-nowrap ${stickyClasses} ${col.isUnmapped
+                                      ? 'bg-red-50/80 text-red-700 dark:bg-red-950/30 dark:text-red-300'
+                                      : 'text-slate-800 dark:text-slate-200'
+                                      }`}
                                   >
                                     {col.isUnmapped ? (
                                       <span className="rounded bg-red-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-red-800 dark:bg-red-900/60 dark:text-red-200">
@@ -637,12 +628,14 @@ export function ReportPage({
                         const provenanceLabel = row.isUnmapped
                           ? `Unmapped — ${row.unmappedReason ?? 'Not exposed in selected version/method'}`
                           : row.isExternalDb
-                            ? 'External Master DB — EOL/EOS/CVE lookup joined on Model + Purity Version (not an unmapped error)'
+                            ? 'External Master DB — EOL/EOS/CVE lookup joined on Model + Version (not an unmapped error)'
                             : row.sourceType === 'derived'
-                              ? 'Derived — Calculated from official raw fields'
-                              : selection.method === 'rest_v2'
-                                ? 'Official REST 2.x — Directly mapped from verified Pure REST 2.x endpoint'
-                                : 'Official Purity//FA Output — Directly mapped from verified array output';
+                              ? 'Derived — Calculated or joined from official raw fields'
+                              : METHOD_INFO[selection.method].isRestEndpoint
+                                ? `${METHOD_INFO[selection.method].provenancePrefix} ${view.blueprint.brand} REST endpoint`
+                                : METHOD_INFO[selection.method].provenancePrefix.endsWith('verified')
+                                  ? `${METHOD_INFO[selection.method].provenancePrefix} ${view.blueprint.brand} output`
+                                  : METHOD_INFO[selection.method].provenancePrefix;
 
                         const provenanceDotClass = row.isUnmapped
                           ? 'bg-red-500'
@@ -664,11 +657,10 @@ export function ReportPage({
                             }
                           >
                             <td
-                              className={`sticky left-0 z-10 border-r border-slate-200 px-2.5 py-2 text-slate-600 whitespace-nowrap dark:border-slate-800 dark:text-slate-300 ${
-                                row.isUnmapped
-                                  ? 'bg-red-50 dark:bg-red-950'
-                                  : 'bg-white dark:bg-slate-900'
-                              }`}
+                              className={`sticky left-0 z-10 border-r border-slate-200 px-2.5 py-2 text-slate-600 whitespace-nowrap dark:border-slate-800 dark:text-slate-300 ${row.isUnmapped
+                                ? 'bg-red-50 dark:bg-red-950'
+                                : 'bg-white dark:bg-slate-900'
+                                }`}
                             >
                               <div className="flex items-center gap-1.5">
                                 {selection.reportMode === 'custom' && (
@@ -800,13 +792,12 @@ export function ReportPage({
                       {trap.title}
                     </span>
                     <span
-                      className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${
-                        trap.severity === 'critical'
-                          ? 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
-                          : trap.severity === 'warning'
-                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
-                            : 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300'
-                      }`}
+                      className={`shrink-0 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase ${trap.severity === 'critical'
+                        ? 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
+                        : trap.severity === 'warning'
+                          ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                          : 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300'
+                        }`}
                     >
                       {trap.severity}
                     </span>

@@ -25,7 +25,17 @@ export interface UseCaseMeta {
   scopeDescription: string;
 }
 
-export type CollectionMethodId = 'rest_v2' | 'rest_v3' | 'ssh_cli' | 'web_ui';
+export type CollectionMethodId =
+  | 'rest_v2'
+  | 'rest_v3'
+  | 'fos_rest'
+  | 'ps_cim'
+  | 'vcf_powercli'
+  | 'vcenter_rest'
+  | 'ssh_cli'
+  | 'win_cli'
+  | 'rvtools'
+  | 'web_ui';
 
 export type ReportMode = 'general' | 'detailed' | 'custom';
 
@@ -33,7 +43,17 @@ export type HeaderDepth = 'general' | 'full';
 
 export type ScriptLanguage = 'python' | 'bash' | 'powershell';
 
-export type ScriptPresetId = 'pure_rest_v2' | 'pure_ssh_cli' | 'nw_rest_v3' | 'nw_ssh_cli';
+export type ScriptPresetId =
+  | 'pure_rest_v2'
+  | 'pure_ssh_cli'
+  | 'nw_rest_v3'
+  | 'nw_ssh_cli'
+  | 'brocade_fos_rest'
+  | 'brocade_ssh_cli'
+  | 'win_ps_cim'
+  | 'win_native_cli'
+  | 'vsphere_powercli'
+  | 'vsphere_rest';
 
 export interface MethodScriptConfig {
   mode: 'two-file-script' | 'manual-runbook';
@@ -47,6 +67,7 @@ export interface PrerequisiteSummary {
   targetLabel: string;
   targetValue: string;
   targetSub: string;
+  roleLabel?: string;
   roleValue: string;
   neverRolesLabel: string;
   roleSub: string;
@@ -55,8 +76,10 @@ export interface PrerequisiteSummary {
 }
 
 export interface ClientOnboardingGuide {
+  cliFirst?: boolean;
   guiTabLabel: string;
   guiSteps: string[];
+  guiCodeBlock?: string;
   cliTabLabel: string;
   cliSteps: string[];
   cliCodeBlock: string;
@@ -93,11 +116,23 @@ export type MetricUnitType =
   | 'Boolean'
   | 'Enum'
   | 'Date'
-  | 'Score';
+  | 'Score'
+  | 'uW'
+  | 'nm'
+  | 'Celsius'
+  | 'Percent'
+  | 'RPM'
+  | 'KB'
+  | 'GB'
+  | 'MHz'
+  | 'Minutes'
+  | 'Days';
 
 export interface HardwareTier {
   id: string;
   name: string;
+  shortName?: string;
+  requiredVersionId?: string;
   tagline: string;
   mediaType: string;
   targetWorkload: string;
@@ -159,6 +194,7 @@ export interface CollectionMethodMeta {
   automationReadiness: string;
   attributeCoverage: string;
   limitations: string;
+  bestWhenHint?: string;
   scriptConfig: MethodScriptConfig;
 }
 
@@ -197,7 +233,8 @@ export interface CollectionCommand {
   method: CollectionMethodId;
   kind: 'discovery' | 'auth' | 'data';
   minUseCase: UseCaseId;
-  httpMethod?: 'GET' | 'POST';
+  httpMethod?: 'GET' | 'POST' | 'DELETE';
+  restScope?: 'chassis' | 'vf';
   commandOrPath: string;
   apiPathSuffix?: string;
   targetFileName: string;
@@ -278,6 +315,7 @@ export interface ObjectModelEdge {
   target: string;
   joinKey: string;
   cardinality: '1:1' | '1:N' | 'M:N';
+  style?: 'solid' | 'dashed';
   minUseCase: UseCaseId;
 }
 

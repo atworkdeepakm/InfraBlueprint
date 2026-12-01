@@ -69,7 +69,7 @@ export function exportReportHeadersXlsx(params: {
     ['Generated At', new Date().toISOString()],
     ['Brand & Family', `${view.blueprint.brand} — ${view.blueprint.deviceFamily}`],
     ['Hardware Tier', `${view.tier.name} (${view.tier.tagline})`],
-    ['Purity//FA Version', `${view.version.label} (${view.version.restApiVersion})`],
+    ['OS / Firmware Version', `${view.version.label} (${view.version.restApiVersion})`],
     ['Collection Use Case', selection.useCase],
     ['Collection Method', `${view.methodMeta.label} (${view.methodSupport.badge})`],
     ['Report Mode', selection.reportMode.toUpperCase()],
@@ -148,7 +148,7 @@ export async function exportSyntheticPackZip(params: {
 
   const readme = [
     '========================================================================',
-    'SYNTHETIC SAMPLE DATA — Modeled on Official Pure Storage Documentation',
+    `SYNTHETIC SAMPLE DATA — Modeled on Official ${view.blueprint.brand} Documentation`,
     'Zero Live Client Data',
     '========================================================================',
     '',
@@ -248,6 +248,7 @@ export function exportArrowsAppJson(params: {
       type: edge.joinKey,
       properties: {
         cardinality: edge.cardinality,
+        style: edge.style ?? 'solid',
       },
     })),
   };
@@ -282,7 +283,7 @@ export function parseArrowsAppJson(jsonText: string): {
       fromId?: string;
       toId?: string;
       type?: string;
-      properties?: { cardinality?: string };
+      properties?: { cardinality?: string; style?: string };
     }>;
   };
 
@@ -322,12 +323,15 @@ export function parseArrowsAppJson(jsonText: string): {
       const card = r.properties?.cardinality;
       const cardinality: '1:1' | '1:N' | 'M:N' =
         card === '1:1' || card === '1:N' || card === 'M:N' ? card : '1:N';
+      const lineStyle: 'solid' | 'dashed' =
+        r.properties?.style === 'dashed' ? 'dashed' : 'solid';
       return {
         id: String(r.id || `custom-edge-${idx + 1}`),
         source: String(r.fromId),
         target: String(r.toId),
         joinKey: String(r.type || 'join_key'),
         cardinality,
+        style: lineStyle,
         minUseCase: 'infra',
       };
     });

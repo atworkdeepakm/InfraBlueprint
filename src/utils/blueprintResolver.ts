@@ -31,7 +31,12 @@ export function resolveBlueprintView(
     blueprint.collectionMethods[0];
 
   const effectiveMethodId = methodMeta.id;
-  const isRestMethod = effectiveMethodId === 'rest_v2' || effectiveMethodId === 'rest_v3';
+  const isRestMethod =
+    effectiveMethodId === 'rest_v2' ||
+    effectiveMethodId === 'rest_v3' ||
+    effectiveMethodId === 'fos_rest' ||
+    effectiveMethodId === 'ps_cim' ||
+    effectiveMethodId === 'vcf_powercli';
 
   const methodSupport = version.methodSupport[effectiveMethodId] ?? {
     status: 'supported',
@@ -59,10 +64,10 @@ export function resolveBlueprintView(
     let methodPath: string | null | undefined = row.rawFieldPath;
     let methodFile: string = row.fileName;
 
-    if (effectiveMethodId === 'ssh_cli') {
+    if (effectiveMethodId === 'ssh_cli' || effectiveMethodId === 'win_cli' || effectiveMethodId === 'vcenter_rest') {
       methodPath = row.cliFieldPath ?? null;
       methodFile = row.cliFileName ?? row.fileName;
-    } else if (effectiveMethodId === 'web_ui') {
+    } else if (effectiveMethodId === 'web_ui' || effectiveMethodId === 'rvtools') {
       methodPath = row.webUiFieldPath ?? null;
       methodFile = row.webUiFileName ?? row.fileName;
     }
@@ -172,7 +177,11 @@ export function resolveBlueprintView(
     if (row.isExternalDb) continue;
     if (isRestMethod) {
       neededTargetFiles.add(row.fileName);
-    } else if (effectiveMethodId === 'ssh_cli') {
+    } else if (
+      effectiveMethodId === 'ssh_cli' ||
+      effectiveMethodId === 'win_cli' ||
+      effectiveMethodId === 'vcenter_rest'
+    ) {
       neededTargetFiles.add(row.cliFileName ?? row.fileName.replace(/\.json$/, '.csv'));
     } else {
       neededTargetFiles.add(row.webUiFileName ?? row.fileName);
@@ -200,16 +209,22 @@ export function resolveBlueprintView(
     (c) =>
       c.kind === 'data' &&
       (neededTargetFiles.has(c.targetFileName) ||
-        (effectiveMethodId === 'web_ui' &&
+        ((effectiveMethodId === 'web_ui' || effectiveMethodId === 'rvtools') &&
           c.feedsTabs.some((t) => activeTabNames.has(t)))),
   );
 
   const commands = [...discoveryAuthCommands, ...dataCommands];
   const activeCommandTargets = new Set(commands.map((c) => c.targetFileName));
-  if (isRestMethod) {
+  if (isRestMethod || effectiveMethodId === 'vcenter_rest') {
     activeCommandTargets.add('api_version.json');
     activeCommandTargets.add('nw_api_version.json');
-    if (neededTargetFiles.has('collection-date.json')) {
+    if (
+      neededTargetFiles.has('collection-date.json') ||
+      effectiveMethodId === 'fos_rest' ||
+      effectiveMethodId === 'ps_cim' ||
+      effectiveMethodId === 'vcf_powercli' ||
+      effectiveMethodId === 'vcenter_rest'
+    ) {
       activeCommandTargets.add('collection-date.json');
     }
   }

@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const require = createRequire(path.resolve(process.cwd(), 'package.json'));
+const esbuild = require('esbuild');
+
+const tmpOut = path.join(os.tmpdir(), `infrablueprint-validate-${process.pid}.cjs`);
+
+try {
+  await esbuild.build({
+    stdin: {
+      contents: `
+        export { BLUEPRINTS, DOMAINS } from './src/data/registry.ts';
+        export { resolveBlueprintView } from './src/utils/blueprintResolver.ts';
+      `,
+      resolveDir: process.cwd(),
+      loader: 'ts',
+    },
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: tmpOut,
+  });
+
+  const { BLUEPRINTS, DOMAINS, resolveBlueprintView } = require(tmpOut);
+  assert.ok(BLUEPRINTS.length >= 5, `Expected >= 5 registered blueprints, found ${BLUEPRINTS.length}`);
+
+  const activeDomainIds = DOMAINS.filter((d) => d.active).map((d) => d.id);
+  for (const expectedDomain of ['storage_san', 'backup', 'network_san', 'compute_os', 'virtualization']) {
+    assert.ok(activeDomainIds.includes(expectedDomain), `Missing active domain: ${expectedDomain}`);
+  }
+
+  for (const bp of BLUEPRINTS) {
+    assert.ok(bp.id && bp.brand && bp.deviceFamily, `Incomplete blueprint metadata: ${bp.id}`);
+    assert.ok(bp.hardwareTiers.length > 0, `${bp.id}: missing hardwareTiers`);
+    assert.ok(bp.versions.length > 0, `${bp.id}: missing versions`);
+    assert.ok(bp.collectionMethods.length > 0, `${bp.id}: missing collectionMethods`);
+
+    for (const cmd of bp.commands) {
+      assert.ok(
+        !cmd.commandOrPath.includes('Win32_Product'),
+        `${bp.id}: forbidden Win32_Product found in command ${cmd.id}`,
+      );
+    }
+
+    const sheetNames = new Set(bp.reportTabs.map((t) => t.reportName));
+    for (const h of bp.reportHeaders) {
+      assert.ok(sheetNames.has(h.reportName), `${bp.id}: header ${h.id} references unknown sheet ${h.reportName}`);
+      if (h.clickable) {
+        assert.ok(sheetNames.has(h.clickable), `${bp.id}: header ${h.id} clickable targets unknown sheet ${h.clickable}`);
+      }
+    }
+
+    for (const sf of bp.syntheticFiles) {
+      if (sf.format === 'json') {
+        assert.doesNotThrow(() => JSON.parse(sf.content), `${bp.id}: invalid JSON in ${sf.fileName}`);
+      }
+    }
+
+    const nodeIds = new Set(bp.objectModelNodes.map((n) => n.id));
+    for (const edge of bp.objectModelEdges) {
+      assert.ok(nodeIds.has(edge.source) && nodeIds.has(edge.target), `${bp.id}: invalid edge ${edge.id}`);
+    }
+
+    for (const tab of bp.reportTabs) {
+      assert.ok(tab.previewRows.length > 0, `${bp.id}: sheet ${tab.reportName} missing previewRows`);
+      for (const row of tab.previewRows) {
+        assert.ok(
+          Object.prototype.hasOwnProperty.call(row, tab.keyColumn),
+          `${bp.id}: sheet ${tab.reportName} previewRow missing keyColumn ${tab.keyColumn}`,
+        );
+      }
+    }
+
+    // Verify all preferred/supported versions with primary REST method resolve 0 unmapped fields
+    const primaryMethod = bp.collectionMethods[0];
+    for (const ver of bp.versions) {
+      const sup = ver.methodSupport[primaryMethod.id];
+      if (!sup || sup.status === 'unsupported') continue;
+      const view = resolveBlueprintView(bp, {
+        domainId: bp.domainId,
+        useCase: 'pre_migration',
+        deviceId: bp.id,
+        tierId: bp.hardwareTiers[0].id,
+        versionId: ver.id,
+        method: primaryMethod.id,
+        reportMode: 'detailed',
+      });
+      const unmapped = view.allResolvedHeaders.filter((r) => r.isUnmapped);
+      assert.equal(
+        unmapped.length,
+        0,
+        `${bp.id} (${ver.id} + ${primaryMethod.id}): found ${unmapped.length} unmapped headers`,
+      );
+    }
+
+    const primaryView = resolveBlueprintView(bp, {
+      domainId: bp.domainId,
+      useCase: 'pre_migration',
+      deviceId: bp.id,
+      tierId: bp.hardwareTiers[0].id,
+      versionId: bp.versions[0].id,
+      method: primaryMethod.id,
+      reportMode: 'detailed',
+    });
+
+    console.log(
+      `[PASS] ${bp.brand} ${bp.deviceFamily}: ${bp.reportTabs.length} sheets, ${primaryView.allResolvedHeaders.length} headers (0 unmapped), ${primaryView.dataCommands.length} data targets`,
+    );
+  }
+} finally {
+  if (fs.existsSync(tmpOut)) fs.unlinkSync(tmpOut);
+}
