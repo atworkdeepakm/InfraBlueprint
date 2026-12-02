@@ -73,6 +73,130 @@ Option 2: Remote Collection via WinRM (Jump Host -> Target Server)
     },
   },
 
+  methodRequirements: {
+    ps_cim: {
+      portTitle: 'Local Execution / WinRM TCP 5986',
+      portSub: 'Zero inbound port when run locally; WinRM HTTPS TCP 5986 (or HTTP 5985) if orchestrated remotely.',
+      authTitle: 'Local Admin / Kerberos WinRM',
+      authSub: 'Elevated BUILTIN\\Administrators token or Kerberos New-CimSession (with Process-scoped ExecutionPolicy Bypass).',
+      setupSummary: 'Run PowerShell elevated with Process-scoped ExecutionPolicy Bypass (or enable WinRM HTTPS 5986 for remote).',
+      setupOptions: [
+        {
+          id: 'win_ps_local',
+          tabLabel: 'Option 1: Local Elevated PowerShell (~2 mins)',
+          kind: 'cli',
+          codeBlockLabel: 'PowerShell (Run as Admin)',
+          steps: [
+            'Copy win_commands.txt + collect_windows.ps1 into C:\\Temp\\WinCollect\\.',
+            'Right-click Windows PowerShell -> Run as Administrator.',
+            'Run Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass (zero persistent Registry changes).',
+            'Execute .\\collect_windows.ps1 -TestOnly then .\\collect_windows.ps1.',
+          ],
+          codeBlock: `# Verify elevated Administrator context
+whoami /groups | findstr /I "S-1-5-32-544"
+
+# Process-only execution bypass
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\\collect_windows.ps1 -TestOnly
+.\\collect_windows.ps1`,
+        },
+        {
+          id: 'win_ps_winrm',
+          tabLabel: 'Option 2: Remote WinRM Jump Host',
+          kind: 'gui',
+          codeBlockLabel: 'WinRM Setup (Admin)',
+          steps: [
+            'On the target Windows Server, confirm WinRM remoting via Enable-PSRemoting -Force and winrm enumerate winrm/config/listener.',
+            'Permit WinRM HTTPS TCP 5986 (recommended) or HTTP 5985 from the collector jump host.',
+            'Run .\\collect_windows.ps1 -ComputerName WIN-APP-01.corp.local -TestOnly from the jump host.',
+          ],
+          codeBlock: `# Target Server (one-time)
+Enable-PSRemoting -Force
+winrm enumerate winrm/config/listener
+
+# Jump Host probe
+Test-WSMan -ComputerName WIN-APP-01.corp.local`,
+        },
+      ],
+      verifyTabLabel: '1-Minute PowerShell / CIM Verification',
+      verifyProbes: [
+        {
+          label: '1. Local Administrator Privilege Check — expects True',
+          command:
+            '([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)',
+        },
+        {
+          label: '2. Local OS & Build CIM Check (never uses deprecated wmic.exe)',
+          command: 'Get-CimInstance -ClassName Win32_OperatingSystem | Select-Object CSName, Caption, Version, BuildNumber',
+        },
+        {
+          label: '3. Remote WinRM Connectivity Probe (if running remotely)',
+          command: 'Test-WSMan -ComputerName WIN-APP-01.corp.local',
+        },
+      ],
+    },
+    win_cli: {
+      portTitle: 'Local Execution (No Network Port)',
+      portSub: 'Executed directly inside an elevated CMD / PowerShell session on WIN-APP-01.',
+      authTitle: 'Elevated Administrator Token',
+      authSub: 'BUILTIN\\Administrators session required for netstat -anbo, diskpart, mpclaim & sc query.',
+      setupSummary: 'Open an elevated Administrator Command Prompt / PowerShell locally on the host and run native OS tools.',
+      setupOptions: [
+        {
+          id: 'win_cli_local',
+          tabLabel: 'Elevated Command Prompt Setup (~1 min)',
+          kind: 'cli',
+          codeBlockLabel: 'Elevated CMD Checks',
+          steps: [
+            'Sign into WIN-APP-01 (console or RDP) with a local Administrators member.',
+            'Open Command Prompt (cmd.exe) or PowerShell using Run as Administrator.',
+            'Verify Admin group SID S-1-5-32-544 before running native CLI commands.',
+          ],
+          codeBlock: `# Confirm elevated Administrators SID (S-1-5-32-544)
+whoami /groups | findstr /I "S-1-5-32-544"
+systeminfo | findstr /B /C:"OS Name" /C:"OS Version"`,
+        },
+      ],
+      verifyTabLabel: '1-Minute Native CLI Verification',
+      verifyProbes: [
+        {
+          label: '1. Verify Admin elevation & OS version locally',
+          command: 'whoami /groups | findstr /I "S-1-5-32-544" && ver',
+        },
+        {
+          label: '2. Verify native socket & service tools respond cleanly',
+          command: 'netstat -anbo | findstr /C:"LISTENING" | more',
+        },
+      ],
+    },
+    web_ui: {
+      portTitle: 'HTTPS TCP 6516 / 443 (WAC) or Local RDP',
+      portSub: 'Windows Admin Center browser portal (default HTTPS 6516 or 443) or Server Manager GUI.',
+      authTitle: 'Windows Integrated / Admin Login',
+      authSub: 'Browser/RDP session authenticated as a local Administrator on WIN-APP-01.',
+      setupSummary: 'Verify Windows Admin Center or local Server Manager access for interactive inventory review.',
+      setupOptions: [
+        {
+          id: 'win_wac_ui',
+          tabLabel: 'Windows Admin Center / Server Manager (~2 mins)',
+          kind: 'gui',
+          steps: [
+            'Open Windows Admin Center (https://<WAC_HOST>:6516) or open Server Manager directly on WIN-APP-01.',
+            'Authenticate with local Administrator privileges on WIN-APP-01.corp.local.',
+            'Inspect Overview, Storage, Networks, Processes, Services, and Roles & Features tables.',
+          ],
+        },
+      ],
+      verifyTabLabel: '1-Minute WAC Service Check',
+      verifyProbes: [
+        {
+          label: 'Check Windows Admin Center Gateway service status (if installed)',
+          command: 'sc.exe query ServerManagementGateway',
+        },
+      ],
+    },
+  },
+
   onboardingGuide: {
     cliFirst: true,
     cliTabLabel: 'Option 1: Local Execution on Target Server (Simplest — ~2 mins)',

@@ -82,13 +82,36 @@ export function ReportPage({
   // Put keyColumn first in Preview so the sticky left column is always the primary entity identifier
   const orderedPreviewCols = useMemo(() => {
     if (!activeTab) return [];
+    const sample = activeTab.spec.previewRows[0] ?? {};
+    const sampleKeys = Object.keys(sample);
+    const matched = activeTab.rows.filter((r) => r.columnName in sample).length;
+
+    // Fallback: when sample-row keys do not line up with header names, render the
+    // preview from the sample row keys so no cell is blank.
+    if (sampleKeys.length > 0 && matched < Math.ceil(activeTab.rows.length / 2)) {
+      const byName = new Map(activeTab.rows.map((r) => [r.columnName, r]));
+      const base = activeTab.rows[0];
+      return sampleKeys.map((key, i) => {
+        const hdr = byName.get(key);
+        if (hdr) return hdr;
+        return {
+          ...base,
+          id: `preview-${activeTab.spec.reportName}-${i}`,
+          columnName: key,
+          metricUnitType: 'String',
+          isUnmapped: false,
+          effectiveClickable: view.activeTabNames.has(key) ? key : '',
+        } as ResolvedHeaderRow;
+      });
+    }
+
     const keyCol = activeTab.spec.keyColumn;
     const idx = activeTab.rows.findIndex((r) => r.columnName === keyCol);
     if (idx <= 0) return activeTab.rows;
     const copy = [...activeTab.rows];
     const [pinned] = copy.splice(idx, 1);
     return [pinned, ...copy];
-  }, [activeTab]);
+  }, [activeTab, view.activeTabNames]);
 
   const displaySpecRows = useMemo(() => {
     const base =

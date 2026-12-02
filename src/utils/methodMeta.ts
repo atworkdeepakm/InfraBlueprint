@@ -70,6 +70,27 @@ export const METHOD_INFO: Record<CollectionMethodId, MethodUiMeta> = {
     provenanceShort: 'HPE WSAPI v1',
     provenancePrefix: 'Official HPE WSAPI v1 — Directly mapped from verified Alletra MP / 9000 / Primera JSON',
   },
+  me_native_api: {
+    isRestEndpoint: true,
+    fieldSource: 'raw',
+    commandBadge: 'ME API',
+    provenanceShort: 'PowerVault Native API',
+    provenancePrefix: 'Official Dell PowerVault ME5/ME4 Native HTTPS API — Directly mapped from verified /api/show/* JSON',
+  },
+  msa_native_api: {
+    isRestEndpoint: true,
+    fieldSource: 'raw',
+    commandBadge: 'MSA API',
+    provenanceShort: 'HPE MSA Native API',
+    provenancePrefix: 'Official HPE MSA Gen 5/6/7 Native HTTPS API — Directly mapped from verified /api/show/* JSON',
+  },
+  nimble_rest: {
+    isRestEndpoint: true,
+    fieldSource: 'raw',
+    commandBadge: 'NIMBLE REST',
+    provenanceShort: 'HPE NimbleOS REST v1 (5392)',
+    provenancePrefix: 'Official HPE NimbleOS / Alletra 5000 & 6000 REST API v1 (HTTPS TCP 5392) — Directly mapped from /v1/*/detail JSON',
+  },
   ps_cim: {
     isRestEndpoint: false,
     fieldSource: 'raw',

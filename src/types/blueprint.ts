@@ -36,6 +36,9 @@ export type CollectionMethodId =
   | 'powerstore_rest'
   | 'ontap_rest'
   | 'hpe_wsapi'
+  | 'me_native_api'
+  | 'msa_native_api'
+  | 'nimble_rest'
   | 'linux_cli'
   | 'ssh_cli'
   | 'win_cli'
@@ -68,7 +71,13 @@ export type ScriptPresetId =
   | 'ontap_rest_py'
   | 'ontap_ssh_cli'
   | 'hpe_wsapi_py'
-  | 'hpe_ssh_cli';
+  | 'hpe_ssh_cli'
+  | 'me5_native_api_py'
+  | 'me5_ssh_cli'
+  | 'msa_native_api_py'
+  | 'msa_ssh_cli'
+  | 'nimble_rest_py'
+  | 'nimble_ssh_cli';
 
 export interface MethodScriptConfig {
   mode: 'two-file-script' | 'manual-runbook';
@@ -100,6 +109,58 @@ export interface ClientOnboardingGuide {
   cliCodeBlock: string;
   verifyTabLabel: string;
   verifyProbes: { label: string; command: string }[];
+  plainTextGuide: string;
+}
+
+export interface MethodSetupOption {
+  id: string;
+  tabLabel: string;
+  kind: 'gui' | 'cli';
+  steps: string[];
+  codeBlock?: string;
+  codeBlockLabel?: string;
+}
+
+export interface MethodVerifyProbe {
+  label: string;
+  command: string;
+}
+
+export interface MethodRequirementOverride {
+  targetLabel?: string;
+  targetValue?: string;
+  targetSub?: string;
+  portTitle: string;
+  portSub: string;
+  roleLabel?: string;
+  roleValue?: string;
+  neverRolesLabel?: string;
+  roleSub?: string;
+  authTitle: string;
+  authSub: string;
+  setupSummary?: string;
+  setupOptions: MethodSetupOption[];
+  verifyTabLabel?: string;
+  verifyProbes: MethodVerifyProbe[];
+  plainTextGuide?: string;
+}
+
+export interface ResolvedMethodRequirements {
+  targetLabel: string;
+  targetValue: string;
+  targetSub: string;
+  portTitle: string;
+  portSub: string;
+  roleLabel: string;
+  roleValue: string;
+  neverRolesLabel: string;
+  roleSub: string;
+  authTitle: string;
+  authSub: string;
+  setupSummary: string;
+  setupOptions: MethodSetupOption[];
+  verifyTabLabel: string;
+  verifyProbes: MethodVerifyProbe[];
   plainTextGuide: string;
 }
 
@@ -148,7 +209,8 @@ export type MetricUnitType =
   | 'Gbps'
   | 'Minutes'
   | 'Days'
-  | 'Epoch s';
+  | 'Epoch s'
+  | '512B Blocks';
 
 export interface HardwareTier {
   id: string;
@@ -345,6 +407,7 @@ export interface DeviceBlueprint {
   id: string;
   domainId: DomainId;
   brand: string;
+  wizardBrandLabel?: string;
   deviceFamily: string;
   architectureSummary: string;
   lastVerifiedDate: string;
@@ -354,6 +417,7 @@ export interface DeviceBlueprint {
   clientSetupStepsMarkdown: string;
   prerequisiteSummary?: PrerequisiteSummary;
   onboardingGuide?: ClientOnboardingGuide;
+  methodRequirements?: Partial<Record<CollectionMethodId, MethodRequirementOverride>>;
   authFlowBannerByMethod?: Partial<Record<CollectionMethodId, string>>;
   infraSwimlanes?: InfraSwimlaneSpec[];
   hardwareTiers: HardwareTier[];
@@ -418,6 +482,7 @@ export interface ResolvedBlueprintView {
   version: VersionProfile;
   methodMeta: CollectionMethodMeta;
   methodSupport: MethodSupportInfo;
+  methodRequirements: ResolvedMethodRequirements;
   discoveryAuthCommands: ResolvedCommand[];
   dataCommands: ResolvedCommand[];
   commands: ResolvedCommand[];

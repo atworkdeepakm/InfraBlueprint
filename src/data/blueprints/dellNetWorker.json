@@ -49,6 +49,108 @@
       }
     }
   },
+  "methodRequirements": {
+    "rest_v3": {
+      "portTitle": "HTTPS TCP 9090",
+      "portSub": "REST API v3 (/nwrestapi/v3/global) via NetWorker AUTHC/Tomcat on TCP 9090.",
+      "authTitle": "HTTP Basic Auth (AUTHC Port 9090)",
+      "authSub": "Local or AD AUTHC user strictly assigned to NSR usergroup = Monitors (never Application Administrators).",
+      "setupSummary": "Create a Monitors AUTHC account via NWUI or CLI and test /nwrestapi/v3 on port 9090.",
+      "setupOptions": [
+        {
+          "id": "nw_gui",
+          "tabLabel": "NWUI / NMC Web GUI (~2 mins)",
+          "kind": "gui",
+          "steps": [
+            "Open https://<NW_SERVER>:9090/nwui (or NMC) and log in as Administrator.",
+            "Navigate to Authentication Server -> Local Users and create user collector_ro.",
+            "Navigate to Server -> User Groups -> Monitors and add user=collector_ro,host=* to Users.",
+            "Verify collector_ro is NOT in Application Administrators or Security Administrators."
+          ]
+        },
+        {
+          "id": "nw_cli",
+          "tabLabel": "NetWorker Server CLI (~1 min)",
+          "kind": "cli",
+          "codeBlockLabel": "AUTHC + nsradmin",
+          "steps": [
+            "SSH into the NetWorker Server / NVE appliance as administrator/root.",
+            "Create the AUTHC local user collector_ro with authc_mgmt.",
+            "Add user=collector_ro,host=* to NSR usergroup Monitors via nsradmin."
+          ],
+          "codeBlock": "# 1. Create the local AUTHC user\nauthc_mgmt -u Administrator -p \"<AdminPassword>\" -e add-user -D user-name=collector_ro -D user-password=\"<ReadOnlyPassword>\"\n\n# 2. Bind strictly to the Monitors read-only usergroup\nprintf \". type: NSR usergroup; name: Monitors\\nupdate users: + \\\"user=collector_ro,host=*\\\"\\n\" | nsradmin -s localhost -i -"
+        }
+      ],
+      "verifyTabLabel": "1-Minute REST v3 Verification (curl)",
+      "verifyProbes": [
+        {
+          "label": "1. REST v3 Catalog Probe on TCP 9090",
+          "command": "curl -sk -u collector_ro:\"<READONLY_PASS>\" https://nw-prod-01.corp.example.com:9090/nwrestapi/v3"
+        },
+        {
+          "label": "2. Server Statistics Query — expects HTTP 200 JSON with version & runningSessions",
+          "command": "curl -sk -u collector_ro:\"<READONLY_PASS>\" -H \"Accept: application/json\" https://nw-prod-01.corp.example.com:9090/nwrestapi/v3/global/serverstatistics"
+        }
+      ]
+    },
+    "ssh_cli": {
+      "portTitle": "SSH TCP 22",
+      "portSub": "SSH access to NVE / Linux NetWorker server for mminfo -xc, nsradmin & jobquery.",
+      "authTitle": "SSH Key / OS Read-Only + Monitors",
+      "authSub": "OS SSH user mapped into NSR usergroup = Monitors with read access to mminfo and nsradmin.",
+      "setupSummary": "Grant SSH access and Monitors NSR usergroup membership to run non-destructive mminfo & nsradmin prints.",
+      "setupOptions": [
+        {
+          "id": "nw_ssh_setup",
+          "tabLabel": "NVE / Linux SSH Read-Only Setup (~2 mins)",
+          "kind": "cli",
+          "codeBlockLabel": "NSR Monitors + SSH",
+          "steps": [
+            "Ensure the OS/SSH user (e.g. collector_ro) can log in over SSH TCP 22 to the NetWorker server.",
+            "Add user=collector_ro,host=* to NSR usergroup Monitors via nsradmin so print queries succeed read-only."
+          ],
+          "codeBlock": "printf \". type: NSR usergroup; name: Monitors\\nupdate users: + \\\"user=collector_ro,host=*\\\"\\n\" | nsradmin -s localhost -i -"
+        }
+      ],
+      "verifyTabLabel": "1-Minute CLI Verification (mminfo / nsradmin)",
+      "verifyProbes": [
+        {
+          "label": "1. Read-only Media Database summary (mminfo -m)",
+          "command": "ssh collector_ro@nw-prod-01.corp.example.com \"mminfo -m\""
+        },
+        {
+          "label": "2. Read-only NetWorker server version via nsradmin",
+          "command": "ssh collector_ro@nw-prod-01.corp.example.com \"printf '. type: NSR\\nprint\\n' | nsradmin -s localhost -i -\""
+        }
+      ]
+    },
+    "web_ui": {
+      "portTitle": "HTTPS TCP 9090 (NWUI) / TCP 9000 (NMC)",
+      "portSub": "NetWorker Web UI (:9090/nwui) or NetWorker Management Console (:9000).",
+      "authTitle": "NWUI / NMC Read-Only Login (Monitors)",
+      "authSub": "Interactive AUTHC login mapped strictly to NSR usergroup = Monitors.",
+      "setupSummary": "Configure a Monitors AUTHC login for manual inspection and CSV export in NWUI/NMC.",
+      "setupOptions": [
+        {
+          "id": "nw_webui",
+          "tabLabel": "NWUI / NMC Read-Only Login Setup (~2 mins)",
+          "kind": "gui",
+          "steps": [
+            "Create local AUTHC user collector_ro and add user=collector_ro,host=* to Server -> User Groups -> Monitors.",
+            "Sign into https://nw-prod-01.corp.example.com:9090/nwui with collector_ro.",
+            "Export Server, Policies, Workflows, Clients, and Devices tables manually."
+          ]
+        }
+      ],
+      "verifyTabLabel": "1-Minute NWUI Reachability Check",
+      "verifyProbes": [
+        {
+          "label": "Verify NWUI HTTPS TCP 9090 web portal responds",
+          "command": "curl -skI https://nw-prod-01.corp.example.com:9090/nwui"
+        }
+      ]
+    }
+  },
   "onboardingGuide": {
     "guiTabLabel": "Option 1: NWUI / NMC Web GUI (~2 mins)",
     "guiSteps": [

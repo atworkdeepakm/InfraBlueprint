@@ -51,6 +51,112 @@
       }
     }
   },
+  "methodRequirements": {
+    "rest_v2": {
+      "portTitle": "HTTPS TCP 443",
+      "portSub": "Inbound TCP 443 from Collector -> floating Management VIP (vir0).",
+      "authTitle": "API Token -> x-auth-token (or OAuth2 JWT)",
+      "authSub": "POST /api/2.x/login exchanges readonly api-token for x-auth-token session header.",
+      "setupSummary": "Create a Read Only (readonly) user & API token on vir0, then verify HTTPS TCP 443 login.",
+      "setupOptions": [
+        {
+          "id": "gui_token",
+          "tabLabel": "Purity Web GUI: Create Token (~2 mins)",
+          "kind": "gui",
+          "codeBlockLabel": "Share Checklist",
+          "steps": [
+            "Open https://<FLASHARRAY_VIP> in a browser and log in as an array_admin.",
+            "Navigate to Settings -> Users -> + (Create User).",
+            "Enter username collector_ro, set a strong password, select Role = Read Only (readonly), and click Create.",
+            "Click (...) next to collector_ro -> Create API Token and copy the readonly token.",
+            "Share ONLY: (a) Management VIP (vir0), (b) confirmation HTTPS TCP 443 is open, and (c) the readonly API token."
+          ],
+          "codeBlock": "# Share with collection team:\n# Endpoint:  https://<FLASHARRAY_VIP> (vir0)\n# Role:      Read Only (readonly)\n# API Token: <READONLY_TOKEN>"
+        },
+        {
+          "id": "cli_token",
+          "tabLabel": "Purity CLI: Mint API Token (~1 min)",
+          "kind": "cli",
+          "codeBlockLabel": "Array Admin CLI",
+          "steps": [
+            "Log in as array_admin to the array CLI.",
+            "Create local read-only user collector_ro with --role readonly.",
+            "Generate and reveal its API token cleanly for HTTPS REST v2 automation."
+          ],
+          "codeBlock": "# 1. Create the local read-only user\npureadmin create --role readonly collector_ro\n\n# 2. Generate an API token for that user\npureadmin create --api-token collector_ro\n\n# 3. Reveal and copy the API token\npureadmin list --api-token --expose collector_ro"
+        }
+      ],
+      "verifyTabLabel": "1-Minute REST Verification (curl)",
+      "verifyProbes": [
+        {
+          "label": "1. Version Probe (Unauthenticated) — expects HTTP 200 OK with \"version\": [\"2.x\", ...]",
+          "command": "curl -sk https://192.0.2.10/api/api_version"
+        },
+        {
+          "label": "2. Token Login Check — expects HTTP 200 OK returning x-auth-token header",
+          "command": "curl -ski -X POST https://192.0.2.10/api/2.x/login -H \"api-token: <READONLY_TOKEN>\""
+        }
+      ]
+    },
+    "ssh_cli": {
+      "portTitle": "SSH TCP 22",
+      "portSub": "Inbound TCP 22 from Collector Host -> floating Management VIP (vir0).",
+      "authTitle": "SSH Public Key or Password (readonly)",
+      "authSub": "Interactive or Ed25519 key SSH login as collector_ro (--role readonly). No REST token needed.",
+      "setupSummary": "Create a read-only SSH account on vir0 and verify non-interactive pure* --csv commands.",
+      "setupOptions": [
+        {
+          "id": "ssh_setup",
+          "tabLabel": "Purity SSH Setup (readonly User — ~1 min)",
+          "kind": "cli",
+          "codeBlockLabel": "Array Admin CLI",
+          "steps": [
+            "Log in via SSH to <FLASHARRAY_VIP> (vir0) as array_admin.",
+            "Create collector_ro with --role readonly (and set a password or attach an SSH Ed25519/RSA public key).",
+            "Confirm user role is strictly readonly before running collect_pure_cli.sh."
+          ],
+          "codeBlock": "# 1. Create read-only user\npureadmin create --role readonly collector_ro\n\n# 2. Optional: attach collector SSH public key\npureadmin setattr --publickey \"ssh-ed25519 AAAA...\" collector_ro\n\n# 3. Verify least-privilege role\npureadmin list collector_ro"
+        }
+      ],
+      "verifyTabLabel": "1-Minute SSH CLI Verification",
+      "verifyProbes": [
+        {
+          "label": "1. Verify read-only SSH identity & Purity//FA release",
+          "command": "ssh collector_ro@192.0.2.10 \"purearray list --csv\""
+        },
+        {
+          "label": "2. Verify CSV volume listing without paging",
+          "command": "ssh collector_ro@192.0.2.10 \"purevol list --csv\""
+        }
+      ]
+    },
+    "web_ui": {
+      "portTitle": "HTTPS TCP 443 (Browser)",
+      "portSub": "Inbound TCP 443 Browser session -> floating Management VIP (vir0).",
+      "authTitle": "Purity Web GUI Login (readonly)",
+      "authSub": "Interactive browser authentication to https://192.0.2.10 with Read Only (readonly) role.",
+      "setupSummary": "Provision a Read Only Web GUI login for manual inspection and table CSV downloads.",
+      "setupOptions": [
+        {
+          "id": "webui_setup",
+          "tabLabel": "Purity Web UI Operator Setup (~2 mins)",
+          "kind": "gui",
+          "steps": [
+            "Open https://<FLASHARRAY_VIP> in a supported browser and sign in as array_admin.",
+            "Navigate to Settings -> Users -> + (Create User) and create collector_ro with Role = Read Only (readonly).",
+            "Sign in as collector_ro on https://<FLASHARRAY_VIP> to verify read-only access to Dashboard, Storage, Health, and Settings tables for manual CSV export."
+          ]
+        }
+      ],
+      "verifyTabLabel": "1-Minute Web UI Reachability Check",
+      "verifyProbes": [
+        {
+          "label": "Confirm HTTPS TCP 443 Web UI TLS handshake responds from collector workstation",
+          "command": "curl -skI https://192.0.2.10/"
+        }
+      ]
+    }
+  },
   "onboardingGuide": {
     "guiTabLabel": "Option 1: Web GUI (~2 mins)",
     "guiSteps": [

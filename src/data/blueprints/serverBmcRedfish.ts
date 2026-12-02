@@ -4,6 +4,7 @@ export const serverBmcRedfishBlueprint: DeviceBlueprint = {
   id: 'server-bmc-redfish',
   domainId: 'compute_os',
   brand: 'Multi-Vendor Bare-Metal Server',
+  wizardBrandLabel: 'Multi-Vendor BMC (Redfish)',
   deviceFamily: 'DMTF Redfish BMC',
   architectureSummary:
     'Out-of-band single bare-metal server discovery (Dell PowerEdge iDRAC9/iDRAC10, HPE ProLiant iLO 6/7, Lenovo ThinkSystem XCC2/3, OpenBMC/Supermicro/Cisco CIMC) over DMTF Redfish REST API (HTTPS TCP 443, X-Auth-Token session + mandatory DELETE logout) — captures full hardware, DIMMs, drives, PCIe, firmware, power, thermal, and SEL logs even when the host OS is powered off.',
@@ -84,6 +85,126 @@ Option 3: 1-Minute Verification Test (curl Service Root -> Session -> Logout)
         title: 'Local / AD ReadOnly Web Login',
         sub: 'Interactive browser login for visual inventory checks and SupportAssist / AHS download.',
       },
+    },
+  },
+
+  methodRequirements: {
+    redfish_rest: {
+      portTitle: 'HTTPS TCP 443',
+      portSub: 'Collector Jump Host -> Dedicated Out-of-Band BMC Management VLAN (/redfish/v1/).',
+      authTitle: 'Session X-Auth-Token + DELETE',
+      authSub: 'POST /redfish/v1/SessionService/Sessions -> X-Auth-Token + mandatory DELETE session URI (no cookies).',
+      setupSummary: 'Enable Redfish & create ReadOnly user (iDRAC ReadOnly / iLO LoginPriv / Lenovo Read Only), then test session auth.',
+      setupOptions: [
+        {
+          id: 'bmc_idrac',
+          tabLabel: 'Dell iDRAC9 / iDRAC10 (~2 mins)',
+          kind: 'gui',
+          codeBlockLabel: 'iDRAC CLI Check',
+          steps: [
+            'Log in to https://192.0.2.60 as Administrator and verify iDRAC Settings -> Services -> Redfish is Enabled (disabled returns HTTP 404).',
+            'Navigate to iDRAC Settings -> Users -> Local Users -> Edit empty slot -> collector_ro, Role = ReadOnly, Enable = Enabled -> Save.',
+          ],
+          codeBlock: `ssh admin@192.0.2.60 "racadm get iDRAC.Redfish"
+ssh admin@192.0.2.60 "racadm set iDRAC.Redfish.Enable 1"`,
+        },
+        {
+          id: 'bmc_ilo_xcc',
+          tabLabel: 'HPE iLO 6/7 & Lenovo XCC2/3',
+          kind: 'cli',
+          codeBlockLabel: 'Role Verification',
+          steps: [
+            'HPE iLO 6/7: Administration -> User Administration -> New -> collector_ro with ONLY Login (LoginPriv) checked (synthesizes Redfish ReadOnly).',
+            'Lenovo XCC2/3: BMC Configuration -> Users / LDAP -> Local Users -> Create collector_ro with Role = Read Only.',
+          ],
+          codeBlock: `# Verify HPE iLO Redfish User RoleId via ilorest
+ilorest login 192.0.2.60 -u collector_ro -p "<PASS>"
+ilorest select AccountService. && ilorest logout
+
+# Verify Lenovo XCC3 read-only account via SSH
+ssh collector_ro@192.0.2.60 "users -v"`,
+        },
+      ],
+      verifyTabLabel: '1-Minute Redfish Verification (curl)',
+      verifyProbes: [
+        {
+          label: '1. Unauthenticated Service Root probe (404 means Redfish disabled)',
+          command: 'curl -sk https://192.0.2.60/redfish/v1/',
+        },
+        {
+          label: '2. Create Session & inspect X-Auth-Token + Location response headers',
+          command:
+            'curl -ski -X POST https://192.0.2.60/redfish/v1/SessionService/Sessions -H "Content-Type: application/json" -d \'{"UserName":"collector_ro","Password":"<PASS>"}\'',
+        },
+        {
+          label: '3. Test Systems collection & immediately DELETE session URI',
+          command:
+            'curl -sk -H "X-Auth-Token: <TOKEN>" https://192.0.2.60/redfish/v1/Systems && curl -sk -X DELETE -H "X-Auth-Token: <TOKEN>" https://192.0.2.60<SESSION_LOCATION_URI>',
+        },
+      ],
+    },
+    bmc_cli: {
+      portTitle: 'SSH TCP 22 / HTTPS TCP 443',
+      portSub: 'Dell racadm & Lenovo XCC CLI over SSH TCP 22; HPE ilorest & OpenBMC over HTTPS TCP 443.',
+      authTitle: 'Vendor CLI ReadOnly Auth',
+      authSub: 'SSH key or HTTPS credential scoped strictly to ReadOnly (racadm / ilorest / XCC CLI / ipmitool).',
+      setupSummary: 'Configure a ReadOnly local BMC user and verify vendor CLI access.',
+      setupOptions: [
+        {
+          id: 'bmc_vendor_cli',
+          tabLabel: 'Vendor BMC CLI Runbook (racadm / ilorest / XCC)',
+          kind: 'cli',
+          codeBlockLabel: 'Vendor Read-Only Examples',
+          steps: [
+            'Provision collector_ro with ReadOnly privilege in iDRAC, iLO, or XCC.',
+            'Run read-only racadm, ilorest, or XCC CLI inspection commands from the management jump host.',
+          ],
+          codeBlock: `# Dell iDRAC racadm
+ssh collector_ro@192.0.2.60 "racadm getsysinfo"
+
+# HPE iLO ilorest
+ilorest login 192.0.2.60 -u collector_ro -p "<PASS>" && ilorest serverinfo && ilorest logout
+
+# Lenovo XCC CLI
+ssh collector_ro@192.0.2.60 "syshealth summary"`,
+        },
+      ],
+      verifyTabLabel: '1-Minute BMC CLI Verification',
+      verifyProbes: [
+        {
+          label: '1. Dell iDRAC SSH read-only system summary probe',
+          command: 'ssh collector_ro@192.0.2.60 "racadm getsysinfo"',
+        },
+        {
+          label: '2. HPE iLO ilorest server summary probe',
+          command: 'ilorest login 192.0.2.60 -u collector_ro -p "<PASS>" && ilorest serverinfo && ilorest logout',
+        },
+      ],
+    },
+    web_ui: {
+      portTitle: 'HTTPS TCP 443 (BMC Web UI)',
+      portSub: 'Browser access to Dell iDRAC, HPE iLO, or Lenovo XCC out-of-band console.',
+      authTitle: 'Local / AD ReadOnly Web Login',
+      authSub: 'Interactive browser ReadOnly login for hardware inspection & SupportAssist / AHS download.',
+      setupSummary: 'Verify ReadOnly BMC Web console access for visual hardware checks & diagnostic bundle export.',
+      setupOptions: [
+        {
+          id: 'bmc_webui',
+          tabLabel: 'BMC Web Console Setup (~2 mins)',
+          kind: 'gui',
+          steps: [
+            'Provision collector_ro with ReadOnly privilege in iDRAC, iLO, or XCC.',
+            'Sign into https://192.0.2.60 in Chrome/Edge and confirm read-only Dashboard, Hardware, Storage, Network, Firmware & SEL tabs load.',
+          ],
+        },
+      ],
+      verifyTabLabel: '1-Minute BMC Web UI Check',
+      verifyProbes: [
+        {
+          label: 'Verify OOB BMC HTTPS Web Console responds',
+          command: 'curl -skI https://192.0.2.60/',
+        },
+      ],
     },
   },
 

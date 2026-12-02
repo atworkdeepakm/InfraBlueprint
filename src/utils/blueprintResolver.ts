@@ -1,9 +1,13 @@
-import { isUseCaseIncluded, USE_CASES } from '../data/registry';
+import { isUseCaseIncluded } from '../data/registry';
 import type {
+  CollectionMethodMeta,
   DeviceBlueprint,
+  MethodSetupOption,
+  MethodVerifyProbe,
   ResolvedBlueprintView,
   ResolvedCommand,
   ResolvedHeaderRow,
+  ResolvedMethodRequirements,
   ResolvedReportTab,
   SelectionState,
 } from '../types/blueprint';
@@ -11,6 +15,197 @@ import type {
 export interface CustomReportConfig {
   enabledSheets: Set<string>;
   selectedHeaderIds: Set<string>;
+}
+
+function buildMethodPlainTextGuide(params: {
+  blueprint: DeviceBlueprint;
+  methodMeta: CollectionMethodMeta;
+  targetValue: string;
+  targetSub: string;
+  portTitle: string;
+  portSub: string;
+  roleValue: string;
+  neverRolesLabel: string;
+  authTitle: string;
+  authSub: string;
+  setupOptions: MethodSetupOption[];
+  verifyProbes: MethodVerifyProbe[];
+}): string {
+  const lines: string[] = [
+    `SUBJECT: ${params.blueprint.brand} ${params.blueprint.deviceFamily} — ${params.methodMeta.label} Prerequisites`,
+    '',
+    '1. SUMMARY PREREQUISITES',
+    `   - Collection Method: ${params.methodMeta.label}`,
+    `   - Target Endpoint:   ${params.targetValue}${params.targetSub ? ` (${params.targetSub})` : ''}`,
+    `   - Required Port:     ${params.portTitle}${params.portSub ? ` — ${params.portSub}` : ''}`,
+    `   - Least-Privilege:   ${params.roleValue}${params.neverRolesLabel ? ` (${params.neverRolesLabel})` : ''}`,
+    `   - Auth Mechanism:    ${params.authTitle}${params.authSub ? ` — ${params.authSub}` : ''}`,
+  ];
+
+  params.setupOptions.forEach((opt, idx) => {
+    lines.push('', `${idx + 2}. ${opt.tabLabel.toUpperCase()}`);
+    opt.steps.forEach((stepText, stepIdx) => {
+      lines.push(`   Step ${stepIdx + 1}: ${stepText}`);
+    });
+    if (opt.codeBlock) {
+      lines.push('');
+      opt.codeBlock.split('\n').forEach((codeLine) => lines.push(`   ${codeLine}`));
+    }
+  });
+
+  if (params.verifyProbes.length > 0) {
+    lines.push('', `${params.setupOptions.length + 2}. 1-MINUTE VERIFICATION TEST`);
+    params.verifyProbes.forEach((probe) => {
+      lines.push(`   # ${probe.label}`);
+      lines.push(`   ${probe.command}`);
+    });
+  }
+
+  return lines.join('\n');
+}
+
+function resolveMethodRequirements(
+  blueprint: DeviceBlueprint,
+  methodMeta: CollectionMethodMeta,
+): ResolvedMethodRequirements {
+  const prereq = blueprint.prerequisiteSummary;
+  const guide = blueprint.onboardingGuide;
+  const override = blueprint.methodRequirements?.[methodMeta.id];
+  const relevantNet = blueprint.networkRequirements.find((n) =>
+    n.methods.includes(methodMeta.id),
+  );
+  const authDetail = blueprint.authMethods.find((a) => a.method === methodMeta.id);
+
+  const fallbackPort =
+    prereq?.portSummaryByMethod[methodMeta.id] ??
+    (relevantNet
+      ? {
+        title: `${relevantNet.protocol} ${relevantNet.port}`,
+        sub: relevantNet.purpose,
+      }
+      : methodMeta.id === 'ssh_cli'
+        ? { title: 'SSH TCP 22', sub: 'Inbound TCP 22 from Collector Host.' }
+        : { title: 'HTTPS TCP 443', sub: 'Inbound TCP 443 from Collector Host.' });
+
+  const fallbackAuth =
+    prereq?.authSummaryByMethod[methodMeta.id] ??
+    (authDetail
+      ? {
+        title: authDetail.title,
+        sub: authDetail.sessionHeaderOrMechanism,
+      }
+      : {
+        title: 'Read-Only API / CLI Auth',
+        sub: 'Scoped to least-privilege read-only access.',
+      });
+
+  const targetLabel = override?.targetLabel ?? prereq?.targetLabel ?? 'Target Endpoint';
+  const targetValue = override?.targetValue ?? prereq?.targetValue ?? 'Management Endpoint';
+  const targetSub = override?.targetSub ?? prereq?.targetSub ?? '';
+  const portTitle = override?.portTitle ?? fallbackPort.title;
+  const portSub = override?.portSub ?? fallbackPort.sub;
+  const roleLabel = override?.roleLabel ?? prereq?.roleLabel ?? 'Least-Privilege Role';
+  const roleValue = override?.roleValue ?? prereq?.roleValue ?? authDetail?.roleRequired ?? 'readonly';
+  const neverRolesLabel = override?.neverRolesLabel ?? prereq?.neverRolesLabel ?? '';
+  const roleSub = override?.roleSub ?? prereq?.roleSub ?? authDetail?.readOnlyGuarantee ?? '';
+  const authTitle = override?.authTitle ?? fallbackAuth.title;
+  const authSub = override?.authSub ?? fallbackAuth.sub;
+
+  let setupOptions: MethodSetupOption[];
+  let verifyProbes: MethodVerifyProbe[];
+
+  if (override) {
+    setupOptions = override.setupOptions;
+    verifyProbes = override.verifyProbes;
+  } else {
+    setupOptions = [];
+    if (methodMeta.id === 'web_ui' && guide) {
+      setupOptions.push({
+        id: 'gui',
+        tabLabel: guide.guiTabLabel,
+        kind: 'gui',
+        steps: guide.guiSteps,
+        ...(guide.guiCodeBlock ? { codeBlock: guide.guiCodeBlock } : {}),
+      });
+    } else if (guide) {
+      const cliOpt: MethodSetupOption = {
+        id: 'cli',
+        tabLabel: guide.cliTabLabel,
+        kind: 'cli',
+        steps: guide.cliSteps,
+        codeBlock: guide.cliCodeBlock,
+      };
+      const guiOpt: MethodSetupOption = {
+        id: 'gui',
+        tabLabel: guide.guiTabLabel,
+        kind: 'gui',
+        steps: guide.guiSteps,
+        ...(guide.guiCodeBlock ? { codeBlock: guide.guiCodeBlock } : {}),
+      };
+      setupOptions = guide.cliFirst ? [cliOpt, guiOpt] : [guiOpt, cliOpt];
+    } else if (authDetail) {
+      setupOptions.push({
+        id: 'auth',
+        tabLabel: authDetail.title,
+        kind: 'cli',
+        steps: authDetail.steps,
+        codeBlock: authDetail.endpointOrCommand,
+      });
+    }
+
+    verifyProbes =
+      guide?.verifyProbes ??
+      (authDetail
+        ? [
+          {
+            label: `Verify ${methodMeta.shortLabel} access (${portTitle})`,
+            command: authDetail.endpointOrCommand,
+          },
+        ]
+        : []);
+  }
+
+  const verifyTabLabel =
+    override?.verifyTabLabel ?? guide?.verifyTabLabel ?? '1-Minute Verification Test';
+  const setupSummary =
+    override?.setupSummary ??
+    `Client-ready instructions to configure and verify ${methodMeta.label} access.`;
+
+  const plainTextGuide =
+    override?.plainTextGuide ??
+    buildMethodPlainTextGuide({
+      blueprint,
+      methodMeta,
+      targetValue,
+      targetSub,
+      portTitle,
+      portSub,
+      roleValue,
+      neverRolesLabel,
+      authTitle,
+      authSub,
+      setupOptions,
+      verifyProbes,
+    });
+
+  return {
+    targetLabel,
+    targetValue,
+    targetSub,
+    portTitle,
+    portSub,
+    roleLabel,
+    roleValue,
+    neverRolesLabel,
+    roleSub,
+    authTitle,
+    authSub,
+    setupSummary,
+    setupOptions,
+    verifyTabLabel,
+    verifyProbes,
+    plainTextGuide,
+  };
 }
 
 export function resolveBlueprintView(
@@ -41,7 +236,10 @@ export function resolveBlueprintView(
     effectiveMethodId === 'redfish_rest' ||
     effectiveMethodId === 'powerstore_rest' ||
     effectiveMethodId === 'ontap_rest' ||
-    effectiveMethodId === 'hpe_wsapi';
+    effectiveMethodId === 'hpe_wsapi' ||
+    effectiveMethodId === 'me_native_api' ||
+    effectiveMethodId === 'msa_native_api' ||
+    effectiveMethodId === 'nimble_rest';
 
   const methodSupport = version.methodSupport[effectiveMethodId] ?? {
     status: 'supported',
@@ -252,7 +450,10 @@ export function resolveBlueprintView(
       effectiveMethodId === 'redfish_rest' ||
       effectiveMethodId === 'powerstore_rest' ||
       effectiveMethodId === 'ontap_rest' ||
-      effectiveMethodId === 'hpe_wsapi'
+      effectiveMethodId === 'hpe_wsapi' ||
+      effectiveMethodId === 'me_native_api' ||
+      effectiveMethodId === 'msa_native_api' ||
+      effectiveMethodId === 'nimble_rest'
     ) {
       activeCommandTargets.add('collection-date.json');
     }
@@ -272,8 +473,7 @@ export function resolveBlueprintView(
     (e) => activeNodeIds.has(e.source) && activeNodeIds.has(e.target),
   );
 
-  const useCaseMeta =
-    USE_CASES.find((u) => u.id === selection.useCase) ?? USE_CASES[0];
+  const methodRequirements = resolveMethodRequirements(blueprint, methodMeta);
 
   const relevantNetwork = blueprint.networkRequirements.filter((n) =>
     n.methods.includes(effectiveMethodId),
@@ -282,18 +482,20 @@ export function resolveBlueprintView(
   const checklistLines = [
     `# ${blueprint.clientChecklistHeader}`,
     '',
-    `- **Platform / Tier:** ${blueprint.brand} ${blueprint.deviceFamily} (${tier.name})`,
+    `- **Platform / Model:** ${blueprint.brand} ${blueprint.deviceFamily} (${tier.name})`,
     `- **Target OS / Version:** ${version.label} (${version.restApiVersion})`,
-    `- **Collection Purpose:** ${useCaseMeta.label}`,
     `- **Collection Method:** ${methodMeta.label} (${methodSupport.badge})`,
-    `- **Target Endpoint:** ${blueprint.prerequisiteSummary?.targetValue ?? 'Management VIP (vir0)'} — ${blueprint.prerequisiteSummary?.targetSub ?? ''}`,
+    `- **Target Endpoint:** ${methodRequirements.targetValue}${methodRequirements.targetSub ? ` — ${methodRequirements.targetSub}` : ''}`,
+    `- **Required Port:** ${methodRequirements.portTitle} — ${methodRequirements.portSub}`,
+    `- **Least-Privilege Role:** ${methodRequirements.roleValue}${methodRequirements.neverRolesLabel ? ` (${methodRequirements.neverRolesLabel})` : ''}`,
+    `- **Auth Mechanism:** ${methodRequirements.authTitle} — ${methodRequirements.authSub}`,
     '',
     '## 1. Network & Firewall Prerequisites',
     ...relevantNetwork.map(
       (net) => `- **${net.protocol} (${net.port})**: \`${net.direction}\` — ${net.purpose}.`,
     ),
     '',
-    blueprint.clientSetupStepsMarkdown,
+    methodRequirements.plainTextGuide,
     '',
     `## 2. Scoped Read-Only Targets (${dataCommands.length} active)`,
     ...dataCommands.map(
@@ -308,6 +510,7 @@ export function resolveBlueprintView(
     version,
     methodMeta,
     methodSupport,
+    methodRequirements,
     discoveryAuthCommands,
     dataCommands,
     commands,

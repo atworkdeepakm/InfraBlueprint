@@ -124,7 +124,10 @@ function buildCommandsFileContent(
     effectiveMethod === 'redfish_rest' ||
     effectiveMethod === 'powerstore_rest' ||
     effectiveMethod === 'ontap_rest' ||
-    effectiveMethod === 'hpe_wsapi';
+    effectiveMethod === 'hpe_wsapi' ||
+    effectiveMethod === 'me_native_api' ||
+    effectiveMethod === 'msa_native_api' ||
+    effectiveMethod === 'nimble_rest';
   const isNw = preset === 'nw_rest_v3' || preset === 'nw_ssh_cli';
   const isBrocade = preset === 'brocade_fos_rest' || preset === 'brocade_ssh_cli';
   const isWin = preset === 'win_ps_cim' || preset === 'win_native_cli';
@@ -133,10 +136,20 @@ function buildCommandsFileContent(
   const isPowerStore = preset === 'powerstore_rest_py';
   const isOntap = preset === 'ontap_rest_py' || preset === 'ontap_ssh_cli';
   const isHpe = preset === 'hpe_wsapi_py' || preset === 'hpe_ssh_cli';
+  const isMe5 = preset === 'me5_native_api_py' || preset === 'me5_ssh_cli';
+  const isMsa = preset === 'msa_native_api_py' || preset === 'msa_ssh_cli';
+  const isNimble = preset === 'nimble_rest_py' || preset === 'nimble_ssh_cli';
   const isVsphere = preset === 'vsphere_powercli' || preset === 'vsphere_rest';
   let lines: string[] = [];
 
   const formatLine = (cmd: CollectionCommand, pathStr: string) => {
+    if (isNimble) {
+      return `${cmd.targetFileName}|${pathStr}`;
+    }
+    if (effectiveMethod === 'msa_native_api' || effectiveMethod === 'me_native_api') {
+      const suffix = cmd.apiPathSuffix ?? pathStr.replace(/^\/api\/show\//, '');
+      return `${cmd.targetFileName}|${suffix}`;
+    }
     if (effectiveMethod === 'hpe_wsapi') {
       const suffix = cmd.apiPathSuffix ?? pathStr.replace(/^\/api\/v1\//, '');
       return `${cmd.targetFileName}|${suffix}`;
@@ -207,7 +220,19 @@ function buildCommandsFileContent(
     lines = matchingCmds.map((cmd) => formatLine(cmd, cmd.commandOrPath));
   }
 
-  const fileName = isHpe
+  const fileName = isMsa
+    ? effectiveMethod === 'msa_native_api'
+      ? 'msa_endpoints.txt'
+      : 'msa_cli_commands.txt'
+    : isNimble
+      ? effectiveMethod === 'nimble_rest'
+        ? 'nimble_endpoints.txt'
+        : 'nimble_cli_commands.txt'
+    : isMe5
+    ? effectiveMethod === 'me_native_api'
+      ? 'me5_endpoints.txt'
+      : 'me5_cli_commands.txt'
+    : isHpe
     ? effectiveMethod === 'hpe_wsapi'
       ? 'hpe_wsapi_endpoints.txt'
       : 'hpe_cli_commands.txt'
@@ -242,7 +267,17 @@ function buildCommandsFileContent(
                 : 'pure_cli_commands.txt';
 
   const formatDesc =
-    effectiveMethod === 'hpe_wsapi'
+    effectiveMethod === 'msa_native_api' || effectiveMethod === 'me_native_api'
+      ? 'output_filename|show_subpath'
+      : isMsa
+        ? 'output_filename|msa_show_command'
+        : isNimble
+          ? effectiveMethod === 'nimble_rest'
+            ? 'output_filename|v1_detail_path'
+            : 'output_filename|nimble_cli_command'
+        : isMe5
+        ? 'output_filename|me5_show_command'
+        : effectiveMethod === 'hpe_wsapi'
       ? 'output_filename|wsapi_v1_path'
       : isHpe
         ? 'output_filename|hpe_show_command'
@@ -3045,6 +3080,713 @@ fi
   };
 }
 
+function getMe5NativeApiRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_me5_api.py',
+    content: `#!/usr/bin/env python3
+"""
+InfraBlueprint — Dell PowerVault ME5 / ME4 Read-Only Native HTTPS API Collector
+Zero dependencies (Python 3 stdlib only: urllib, hashlib, ssl, json, time, zipfile).
+Verified against Dell KB 000525559, KB 000523477 & KB 000515892 (Oct 2026):
+- Local auth computes SHA256("<username>_<password>") and calls GET /api/login/<digest>.
+- LDAP/AD auth (--ldap) uses HTTPS Basic Auth on GET /api/login.
+- Always sends Accept: application/json and datatype: json (otherwise ME5 returns XML).
+- Paces /api/show/* requests (default 0.3s sleep per KB 000523477) using a single sessionKey.
+- Always releases session via GET /api/exit inside finally:.
+- Writes UTC collection-date.json and bundles outputs into powervault_me_raw_<host>_<timestamp>.zip.
+"""
+
+import argparse
+import base64
+import datetime
+import getpass
+import hashlib
+import json
+import os
+import ssl
+import sys
+import time
+import urllib.error
+import urllib.request
+import zipfile
+
+
+def make_opener(insecure: bool) -> urllib.request.OpenerDirector:
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx))
+
+
+def me_get(
+    opener: urllib.request.OpenerDirector,
+    base_url: str,
+    path: str,
+    session_key: str = "",
+    basic_auth: str = "",
+):
+    url = base_url.rstrip("/") + "/" + path.lstrip("/")
+    headers = {
+        "Accept": "application/json",
+        "datatype": "json",
+    }
+    if session_key:
+        headers["sessionKey"] = session_key
+    if basic_auth:
+        headers["Authorization"] = basic_auth
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    with opener.open(req, timeout=45) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        return json.loads(raw) if raw.strip() else {}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="InfraBlueprint Dell PowerVault ME5/ME4 Read-Only Collector")
+    parser.add_argument("--host", default=os.environ.get("ME5_HOST", "192.0.2.75"), help="Controller A or B management IP/FQDN")
+    parser.add_argument("--user", default=os.environ.get("ME5_USER", "collector_ro"), help="Read-only monitor account")
+    parser.add_argument("--password", default=os.environ.get("ME5_PASSWORD", ""), help="Password (prompted if omitted)")
+    parser.add_argument("--manifest", default="me5_endpoints.txt", help="Endpoint manifest from InfraBlueprint")
+    parser.add_argument("--pace", type=float, default=0.3, help="Inter-request sleep seconds per Dell KB 000523477 (default: 0.3)")
+    parser.add_argument("--ldap", action="store_true", help="Authenticate as AD/LDAP user using Basic Auth GET /api/login")
+    parser.add_argument("--insecure", action="store_true", help="Skip TLS verification for self-signed controller certs")
+    parser.add_argument("--test", action="store_true", help="Verify login, GET /api/show/system, /api/exit & exit")
+    args = parser.parse_args()
+
+    password = args.password or getpass.getpass(f"PowerVault monitor password for {args.user}@{args.host}: ")
+    base_url = f"https://{args.host}"
+    opener = make_opener(args.insecure)
+    session_key = ""
+
+    try:
+        if args.ldap:
+            creds = base64.b64encode(f"{args.user}:{password}".encode("utf-8")).decode("ascii")
+            login_doc = me_get(opener, base_url, "/api/login", basic_auth=f"Basic {creds}")
+        else:
+            digest = hashlib.sha256(f"{args.user}_{password}".encode("utf-8")).hexdigest()
+            login_doc = me_get(opener, base_url, f"/api/login/{digest}")
+
+        status_list = login_doc.get("status") if isinstance(login_doc, dict) else []
+        if isinstance(status_list, list) and status_list and isinstance(status_list[0], dict):
+            session_key = status_list[0].get("response", "")
+        if not session_key and isinstance(login_doc, dict):
+            session_key = login_doc.get("sessionKey", "")
+        if not session_key:
+            raise RuntimeError("PowerVault /api/login did not return a valid sessionKey.")
+
+        sys_doc = me_get(opener, base_url, "/api/show/system", session_key=session_key)
+        sys_row = (sys_doc.get("system") or [{}])[0] if isinstance(sys_doc, dict) else {}
+        print(
+            f"[AUTH OK] {sys_row.get('system-name', args.host)} | Model: {sys_row.get('product-id', 'PowerVault ME')} "
+            f"| Serial: {sys_row.get('midplane-serial-number', 'n/a')} | Health: {sys_row.get('health', 'unknown')}"
+        )
+        if args.test:
+            print("[OK] PowerVault Native API monitor session verified cleanly.")
+            return 0
+
+        ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        out_dir = f"powervault_me_raw_{args.host.replace(':', '_')}_{ts}"
+        os.makedirs(out_dir, exist_ok=True)
+
+        entries = []
+        with open(args.manifest, "r", encoding="utf-8") as mfh:
+            for raw_line in mfh:
+                line = raw_line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                parts = [p.strip() for p in line.split("|", 1)]
+                if len(parts) == 2 and parts[0]:
+                    entries.append(parts)
+
+        for idx, (out_file, subpath) in enumerate(entries):
+            if idx > 0 and args.pace > 0:
+                time.sleep(args.pace)
+            clean_sub = subpath.lstrip("/")
+            if clean_sub.startswith("api/show/"):
+                api_path = "/" + clean_sub
+            elif clean_sub.startswith("show/"):
+                api_path = "/api/" + clean_sub
+            else:
+                api_path = "/api/show/" + clean_sub
+            try:
+                data = sys_doc if out_file == "system.json" else me_get(opener, base_url, api_path, session_key=session_key)
+            except urllib.error.HTTPError as exc:
+                if exc.code in (403, 404, 503):
+                    print(f"[SKIP HTTP {exc.code}] Endpoint unavailable: {api_path}")
+                    data = {"skipped_http_status": exc.code, "endpoint": api_path}
+                else:
+                    raise
+            with open(os.path.join(out_dir, out_file), "w", encoding="utf-8") as out_fh:
+                json.dump(data, out_fh, indent=2)
+            print(f"[OK] {out_file}")
+
+        meta = {
+            "collected_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
+            "array_host": args.host,
+            "system_name": sys_row.get("system-name"),
+            "product_id": sys_row.get("product-id"),
+            "method": "me_native_api",
+            "block_size_bytes": 512,
+        }
+        with open(os.path.join(out_dir, "collection-date.json"), "w", encoding="utf-8") as m_fh:
+            json.dump(meta, m_fh, indent=2)
+
+        zip_path = f"{out_dir}.zip"
+        with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zfh:
+            for fname in sorted(os.listdir(out_dir)):
+                zfh.write(os.path.join(out_dir, fname), arcname=os.path.join(out_dir, fname))
+        print(f"[DONE] PowerVault Native API raw bundle ready: {zip_path}")
+        return 0
+    finally:
+        if session_key:
+            try:
+                me_get(opener, base_url, "/api/exit", session_key=session_key)
+                print("[CLEANUP] Closed PowerVault API session via /api/exit.")
+            except Exception as cleanup_exc:
+                print(f"[WARN] Failed to close session via /api/exit: {cleanup_exc}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+`,
+  };
+}
+
+function getMe5CliRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_me5_cli.sh',
+    content: `#!/usr/bin/env bash
+set -euo pipefail
+
+# InfraBlueprint — Dell PowerVault ME5 / ME4 Read-Only SSH CLI Collector
+# Always sets "set cli-parameters pager off;" before show* commands (Dell CLI Reference Guide).
+
+ARRAY_HOST="\${ME5_HOST:-192.0.2.75}"
+ARRAY_USER="\${ME5_USER:-collector_ro}"
+SSH_KEY="\${ME5_SSH_KEY:-}"
+MANIFEST="\${1:-me5_cli_commands.txt}"
+TEST_ONLY=0
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --host) ARRAY_HOST="$2"; shift 2 ;;
+    --user) ARRAY_USER="$2"; shift 2 ;;
+    --key) SSH_KEY="$2"; shift 2 ;;
+    --manifest) MANIFEST="$2"; shift 2 ;;
+    --test) TEST_ONLY=1; shift ;;
+    *) shift ;;
+  esac
+done
+
+SSH_OPTS="-o StrictHostKeyChecking=accept-new -o BatchMode=no"
+if [ -n "$SSH_KEY" ]; then
+  SSH_OPTS="$SSH_OPTS -i $SSH_KEY"
+fi
+
+if [ "$TEST_ONLY" -eq 1 ]; then
+  echo "[TEST] Verifying read-only SSH access (monitor role) to $ARRAY_USER@$ARRAY_HOST..."
+  ssh $SSH_OPTS "$ARRAY_USER@$ARRAY_HOST" "set cli-parameters pager off; show system"
+  echo "[OK] PowerVault ME5/ME4 SSH CLI test succeeded cleanly."
+  exit 0
+fi
+
+TS="$(date -u +%Y%m%dT%H%M%SZ)"
+OUT_DIR="powervault_me_cli_\${ARRAY_HOST}_\${TS}"
+mkdir -p "$OUT_DIR"
+
+printf '{"collected_at_utc":"%s","array_host":"%s","method":"ssh_cli"}\\n' \\
+  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$ARRAY_HOST" > "\${OUT_DIR}/collection-date.json"
+
+while IFS= read -r raw_line || [ -n "$raw_line" ]; do
+  line="$(printf '%s' "$raw_line" | tr -d '\\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+  [ -z "$line" ] && continue
+  case "$line" in \\#*) continue ;; esac
+  out_file="\${line%%|*}"
+  cli_cmd="\${line#*|}"
+  ssh $SSH_OPTS "$ARRAY_USER@$ARRAY_HOST" "set cli-parameters pager off; $cli_cmd" > "\${OUT_DIR}/\${out_file}"
+  echo "[OK] \${out_file}"
+done < "$MANIFEST"
+
+if command -v zip >/dev/null 2>&1; then
+  zip -r "\${OUT_DIR}.zip" "$OUT_DIR" >/dev/null
+  echo "[DONE] Archive ready: \${OUT_DIR}.zip"
+else
+  tar -czf "\${OUT_DIR}.tar.gz" "$OUT_DIR"
+  echo "[DONE] Archive ready: \${OUT_DIR}.tar.gz"
+fi
+`,
+  };
+}
+
+function getMsaNativeApiRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_msa_api.py',
+    content: `#!/usr/bin/env python3
+"""
+InfraBlueprint — HPE MSA 2070 / 2060 / 2050 (Gen 7 / Gen 6 / Gen 5) Read-Only Native HTTPS API Collector
+Zero dependencies (Python 3 stdlib only: urllib, hashlib, ssl, json, time, zipfile).
+Verified against HPE MSA Firmware Matrix, Notice a00130838en_us & CLI Reference dp00005398en_us:
+- Local auth computes SHA256("<username>_<password>") and calls GET /api/login/<digest>.
+- LDAP/AD auth (--ldap) uses HTTPS Basic Auth on GET /api/login.
+- Always sends Accept: application/json and datatype: json (otherwise MSA returns XML).
+- Paces /api/show/* requests (default 0.3s sleep) using a single reused sessionKey.
+- Always closes session via GET /api/exit inside finally:.
+- Writes UTC collection-date.json and bundles outputs into hpe_msa_raw_<host>_<timestamp>.zip.
+"""
+
+import argparse
+import base64
+import datetime
+import getpass
+import hashlib
+import json
+import os
+import ssl
+import sys
+import time
+import urllib.error
+import urllib.request
+import zipfile
+
+
+def make_opener(insecure: bool) -> urllib.request.OpenerDirector:
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx))
+
+
+def msa_get(
+    opener: urllib.request.OpenerDirector,
+    base_url: str,
+    path: str,
+    session_key: str = "",
+    basic_auth: str = "",
+):
+    url = base_url.rstrip("/") + "/" + path.lstrip("/")
+    headers = {
+        "Accept": "application/json",
+        "datatype": "json",
+    }
+    if session_key:
+        headers["sessionKey"] = session_key
+    if basic_auth:
+        headers["Authorization"] = basic_auth
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    with opener.open(req, timeout=45) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        return json.loads(raw) if raw.strip() else {}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="InfraBlueprint HPE MSA 2070/2060/2050 Read-Only Collector")
+    parser.add_argument("--host", default=os.environ.get("MSA_HOST", "192.0.2.98"), help="Controller A or B management IP/FQDN")
+    parser.add_argument("--user", default=os.environ.get("MSA_USER", "collector_ro"), help="Read-only monitor account (wbi interface)")
+    parser.add_argument("--password", default=os.environ.get("MSA_PASSWORD", ""), help="Password (prompted if omitted)")
+    parser.add_argument("--manifest", default="msa_endpoints.txt", help="Endpoint manifest from InfraBlueprint")
+    parser.add_argument("--pace", type=float, default=0.3, help="Inter-request sleep seconds (default: 0.3)")
+    parser.add_argument("--ldap", action="store_true", help="Authenticate as AD/LDAP user using Basic Auth GET /api/login")
+    parser.add_argument("--insecure", action="store_true", help="Skip TLS verification for self-signed controller certs")
+    parser.add_argument("--test", action="store_true", help="Verify login, GET /api/show/system, /api/exit & exit")
+    args = parser.parse_args()
+
+    password = args.password or getpass.getpass(f"HPE MSA monitor password for {args.user}@{args.host}: ")
+    base_url = f"https://{args.host}"
+    opener = make_opener(args.insecure)
+    session_key = ""
+
+    try:
+        if args.ldap:
+            creds = base64.b64encode(f"{args.user}:{password}".encode("utf-8")).decode("ascii")
+            login_doc = msa_get(opener, base_url, "/api/login", basic_auth=f"Basic {creds}")
+        else:
+            digest = hashlib.sha256(f"{args.user}_{password}".encode("utf-8")).hexdigest()
+            login_doc = msa_get(opener, base_url, f"/api/login/{digest}")
+
+        status_list = login_doc.get("status") if isinstance(login_doc, dict) else []
+        if isinstance(status_list, list) and status_list and isinstance(status_list[0], dict):
+            session_key = status_list[0].get("response", "")
+        if not session_key and isinstance(login_doc, dict):
+            session_key = login_doc.get("sessionKey", "")
+        if not session_key:
+            raise RuntimeError("HPE MSA /api/login did not return a valid sessionKey.")
+
+        sys_doc = msa_get(opener, base_url, "/api/show/system", session_key=session_key)
+        sys_row = (sys_doc.get("system") or [{}])[0] if isinstance(sys_doc, dict) else {}
+        print(
+            f"[AUTH OK] {sys_row.get('system-name', args.host)} | Model: {sys_row.get('product-id', 'HPE MSA')} "
+            f"| Midplane Serial: {sys_row.get('midplane-serial-number', 'n/a')} | Health: {sys_row.get('health', 'unknown')}"
+        )
+        if args.test:
+            print("[OK] HPE MSA Native API monitor session verified cleanly.")
+            return 0
+
+        ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        out_dir = f"hpe_msa_raw_{args.host.replace(':', '_')}_{ts}"
+        os.makedirs(out_dir, exist_ok=True)
+
+        entries = []
+        with open(args.manifest, "r", encoding="utf-8") as mfh:
+            for raw_line in mfh:
+                line = raw_line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                parts = [p.strip() for p in line.split("|", 1)]
+                if len(parts) == 2 and parts[0]:
+                    entries.append(parts)
+
+        for idx, (out_file, subpath) in enumerate(entries):
+            if idx > 0 and args.pace > 0:
+                time.sleep(args.pace)
+            clean_sub = subpath.lstrip("/")
+            if clean_sub.startswith("api/show/"):
+                api_path = "/" + clean_sub
+            elif clean_sub.startswith("show/"):
+                api_path = "/api/" + clean_sub
+            else:
+                api_path = "/api/show/" + clean_sub
+            try:
+                data = sys_doc if out_file == "system.json" else msa_get(opener, base_url, api_path, session_key=session_key)
+            except urllib.error.HTTPError as exc:
+                if exc.code in (403, 404, 503):
+                    print(f"[SKIP HTTP {exc.code}] Endpoint unavailable: {api_path}")
+                    data = {"skipped_http_status": exc.code, "endpoint": api_path}
+                else:
+                    raise
+            with open(os.path.join(out_dir, out_file), "w", encoding="utf-8") as out_fh:
+                json.dump(data, out_fh, indent=2)
+            print(f"[OK] {out_file}")
+
+        meta = {
+            "collected_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
+            "array_host": args.host,
+            "system_name": sys_row.get("system-name"),
+            "product_id": sys_row.get("product-id"),
+            "midplane_serial_number": sys_row.get("midplane-serial-number"),
+            "method": "msa_native_api",
+            "block_size_bytes": 512,
+        }
+        with open(os.path.join(out_dir, "collection-date.json"), "w", encoding="utf-8") as m_fh:
+            json.dump(meta, m_fh, indent=2)
+
+        zip_path = f"{out_dir}.zip"
+        with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zfh:
+            for fname in sorted(os.listdir(out_dir)):
+                zfh.write(os.path.join(out_dir, fname), arcname=os.path.join(out_dir, fname))
+        print(f"[DONE] HPE MSA Native API raw bundle ready: {zip_path}")
+        return 0
+    finally:
+        if session_key:
+            try:
+                msa_get(opener, base_url, "/api/exit", session_key=session_key)
+                print("[CLEANUP] Closed HPE MSA API session via /api/exit.")
+            except Exception as cleanup_exc:
+                print(f"[WARN] Failed to close session via /api/exit: {cleanup_exc}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+`,
+  };
+}
+
+function getMsaCliRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_msa_cli.sh',
+    content: `#!/usr/bin/env bash
+set -euo pipefail
+
+# InfraBlueprint — HPE MSA 2070 / 2060 / 2050 Read-Only SSH CLI Collector
+# Always sets "set cli-parameters pager off;" before show* commands (HPE MSA CLI dp00005398en_us).
+
+ARRAY_HOST="\${MSA_HOST:-192.0.2.98}"
+ARRAY_USER="\${MSA_USER:-collector_ro}"
+SSH_KEY="\${MSA_SSH_KEY:-}"
+MANIFEST="\${1:-msa_cli_commands.txt}"
+TEST_ONLY=0
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --host) ARRAY_HOST="$2"; shift 2 ;;
+    --user) ARRAY_USER="$2"; shift 2 ;;
+    --key) SSH_KEY="$2"; shift 2 ;;
+    --manifest) MANIFEST="$2"; shift 2 ;;
+    --test) TEST_ONLY=1; shift ;;
+    *) shift ;;
+  esac
+done
+
+SSH_OPTS="-o StrictHostKeyChecking=accept-new -o BatchMode=no"
+if [ -n "$SSH_KEY" ]; then
+  SSH_OPTS="$SSH_OPTS -i $SSH_KEY"
+fi
+
+if [ "$TEST_ONLY" -eq 1 ]; then
+  echo "[TEST] Verifying read-only SSH access (monitor role) to $ARRAY_USER@$ARRAY_HOST..."
+  ssh $SSH_OPTS "$ARRAY_USER@$ARRAY_HOST" "set cli-parameters pager off; show system"
+  echo "[OK] HPE MSA SSH CLI test succeeded cleanly."
+  exit 0
+fi
+
+TS="$(date -u +%Y%m%dT%H%M%SZ)"
+OUT_DIR="hpe_msa_cli_\${ARRAY_HOST}_\${TS}"
+mkdir -p "$OUT_DIR"
+
+printf '{"collected_at_utc":"%s","array_host":"%s","method":"ssh_cli"}\\n' \\
+  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$ARRAY_HOST" > "\${OUT_DIR}/collection-date.json"
+
+while IFS= read -r raw_line || [ -n "$raw_line" ]; do
+  line="$(printf '%s' "$raw_line" | tr -d '\\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+  [ -z "$line" ] && continue
+  case "$line" in \\#*) continue ;; esac
+  out_file="\${line%%|*}"
+  cli_cmd="\${line#*|}"
+  ssh $SSH_OPTS "$ARRAY_USER@$ARRAY_HOST" "set cli-parameters pager off; $cli_cmd" > "\${OUT_DIR}/\${out_file}"
+  echo "[OK] \${out_file}"
+done < "$MANIFEST"
+
+if command -v zip >/dev/null 2>&1; then
+  zip -r "\${OUT_DIR}.zip" "$OUT_DIR" >/dev/null
+  echo "[DONE] Archive ready: \${OUT_DIR}.zip"
+else
+  tar -czf "\${OUT_DIR}.tar.gz" "$OUT_DIR"
+  echo "[DONE] Archive ready: \${OUT_DIR}.tar.gz"
+fi
+`,
+  };
+}
+
+function getNimbleRestRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_nimble_api.py',
+    content: `#!/usr/bin/env python3
+"""InfraBlueprint — HPE Nimble Storage / Alletra 5000 & 6000 REST v1 Collector (HTTPS TCP 5392)"""
+import argparse
+import datetime
+import getpass
+import json
+import os
+import ssl
+import sys
+import time
+import urllib.error
+import urllib.request
+import zipfile
+
+
+def make_ssl_context(insecure: bool) -> ssl.SSLContext:
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return ctx
+
+
+def load_manifest(path: str):
+    items = []
+    with open(path, "r", encoding="utf-8") as fh:
+        for raw in fh:
+            line = raw.strip()
+            if not line or line.startswith("#") or "|" not in line:
+                continue
+            out_file, ep_path = line.split("|", 1)
+            items.append((out_file.strip(), ep_path.strip()))
+    return items
+
+
+def api_request(url: str, method: str = "GET", headers=None, body_bytes=None, ctx=None):
+    req = urllib.request.Request(url, data=body_bytes, headers=headers or {}, method=method)
+    with urllib.request.urlopen(req, context=ctx, timeout=45) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        return resp.status, json.loads(raw) if raw.strip() else {}
+
+
+def login_token(base_url: str, username: str, password: str, ctx: ssl.SSLContext):
+    payload = json.dumps({"data": {"username": username, "password": password}}).encode("utf-8")
+    _, body = api_request(
+        f"{base_url}/v1/tokens",
+        method="POST",
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        body_bytes=payload,
+        ctx=ctx,
+    )
+    data = body.get("data") or {}
+    session_token = data.get("session_token", "")
+    token_id = data.get("id", "")
+    if not session_token or not token_id:
+        raise RuntimeError("Missing data.session_token or data.id in /v1/tokens response.")
+    return session_token, token_id
+
+
+def logout_token(base_url: str, session_token: str, token_id: str, ctx: ssl.SSLContext):
+    if not session_token or not token_id:
+        return
+    try:
+        api_request(
+            f"{base_url}/v1/tokens/{token_id}",
+            method="DELETE",
+            headers={"X-Auth-Token": session_token, "Accept": "application/json"},
+            ctx=ctx,
+        )
+    except Exception as exc:
+        print(f"[WARN] DELETE /v1/tokens/{token_id} failed: {exc}", file=sys.stderr)
+
+
+def fetch_paginated(base_url: str, path: str, session_token: str, page_size: int, ctx: ssl.SSLContext):
+    start_row = 0
+    all_rows = []
+    total_rows = 0
+    while True:
+        sep = "&" if "?" in path else "?"
+        url = f"{base_url}{path}{sep}startRow={start_row}&pageSize={page_size}"
+        try:
+            _, body = api_request(
+                url,
+                method="GET",
+                headers={"X-Auth-Token": session_token, "Accept": "application/json"},
+                ctx=ctx,
+            )
+        except urllib.error.HTTPError as err:
+            if err.code == 403 and "users" in path:
+                return {"data": [], "skipped": True, "http_status": 403, "reason": "guest RBAC restricted on users/detail"}
+            raise
+        batch = body.get("data")
+        if isinstance(batch, list):
+            all_rows.extend(batch)
+            total_rows = int(body.get("totalRows", len(all_rows)))
+            end_row = int(body.get("endRow", start_row + len(batch)))
+            if not batch or end_row >= total_rows or len(all_rows) >= total_rows:
+                return {"startRow": 0, "endRow": len(all_rows), "totalRows": total_rows, "data": all_rows}
+            start_row = end_row if end_row > start_row else start_row + len(batch)
+        else:
+            return body
+
+
+def main():
+    parser = argparse.ArgumentParser(description="InfraBlueprint HPE Nimble / Alletra 5000 & 6000 REST v1 Collector (TCP 5392)")
+    parser.add_argument("--host", default=os.environ.get("NIMBLE_HOST", "192.0.2.99"))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("NIMBLE_PORT", "5392")))
+    parser.add_argument("--user", default=os.environ.get("NIMBLE_USER", "collector_ro"))
+    parser.add_argument("--password", default=os.environ.get("NIMBLE_PASSWORD", ""))
+    parser.add_argument("--manifest", default="nimble_endpoints.txt")
+    parser.add_argument("--page-size", type=int, default=500)
+    parser.add_argument("--delay", type=float, default=0.1)
+    parser.add_argument("--insecure", action="store_true")
+    parser.add_argument("--test", action="store_true")
+    args = parser.parse_args()
+
+    password = args.password or getpass.getpass(f"Password for {args.user}@{args.host}:{args.port}: ")
+    base_url = f"https://{args.host}:{args.port}"
+    ctx = make_ssl_context(args.insecure)
+    session_token, token_id = login_token(base_url, args.user, password, ctx)
+
+    try:
+        if args.test:
+            sample = fetch_paginated(base_url, "/v1/arrays/detail", session_token, 10, ctx)
+            arr = (sample.get("data") or [{}])[0]
+            print(f"[OK] Connected to {args.host}:{args.port} -> Array={arr.get('name')} Model={arr.get('model')} OS={arr.get('version')}")
+            return
+
+        targets = load_manifest(args.manifest)
+        ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        out_dir = f"hpe_nimble_{args.host}_{ts}"
+        os.makedirs(out_dir, exist_ok=True)
+
+        cdate = {
+            "collected_at_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "group_mgmt_ip": args.host,
+            "rest_port": args.port,
+            "method": "nimble_rest",
+        }
+        with open(os.path.join(out_dir, "collection-date.json"), "w", encoding="utf-8") as fh:
+            json.dump(cdate, fh, indent=2)
+
+        for out_file, ep_path in targets:
+            data = fetch_paginated(base_url, ep_path, session_token, args.page_size, ctx)
+            with open(os.path.join(out_dir, out_file), "w", encoding="utf-8") as fh:
+                json.dump(data, fh, indent=2)
+            print(f"[OK] {out_file} ({ep_path})")
+            time.sleep(args.delay)
+
+        zip_path = f"{out_dir}.zip"
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+            for fname in sorted(os.listdir(out_dir)):
+                zf.write(os.path.join(out_dir, fname), arcname=os.path.join(out_dir, fname))
+        print(f"[DONE] Collection archive ready: {zip_path}")
+    finally:
+        logout_token(base_url, session_token, token_id, ctx)
+
+
+if __name__ == "__main__":
+    main()
+`,
+  };
+}
+
+function getNimbleCliRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_nimble_cli.sh',
+    content: `#!/usr/bin/env bash
+set -euo pipefail
+
+ARRAY_HOST="\${NIMBLE_HOST:-192.0.2.99}"
+ARRAY_USER="\${NIMBLE_USER:-collector_ro}"
+SSH_KEY="\${NIMBLE_SSH_KEY:-}"
+MANIFEST="nimble_cli_commands.txt"
+TEST_ONLY=0
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --host) ARRAY_HOST="$2"; shift 2 ;;
+    --user) ARRAY_USER="$2"; shift 2 ;;
+    --key) SSH_KEY="$2"; shift 2 ;;
+    --manifest) MANIFEST="$2"; shift 2 ;;
+    --test) TEST_ONLY=1; shift ;;
+    *) shift ;;
+  esac
+done
+
+SSH_OPTS="-o StrictHostKeyChecking=accept-new -o BatchMode=no"
+if [ -n "$SSH_KEY" ]; then
+  SSH_OPTS="$SSH_OPTS -i $SSH_KEY"
+fi
+
+if [ "$TEST_ONLY" -eq 1 ]; then
+  echo "[TEST] Verifying read-only SSH access (guest role) to $ARRAY_USER@$ARRAY_HOST..."
+  ssh $SSH_OPTS "$ARRAY_USER@$ARRAY_HOST" "group --info; array --list; version"
+  echo "[OK] HPE NimbleOS SSH CLI test succeeded cleanly."
+  exit 0
+fi
+
+TS="$(date -u +%Y%m%dT%H%M%SZ)"
+OUT_DIR="hpe_nimble_cli_\${ARRAY_HOST}_\${TS}"
+mkdir -p "$OUT_DIR"
+
+printf '{"collected_at_utc":"%s","group_mgmt_ip":"%s","method":"ssh_cli"}\\n' \\
+  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$ARRAY_HOST" > "\${OUT_DIR}/collection-date.json"
+
+while IFS= read -r raw_line || [ -n "$raw_line" ]; do
+  line="$(printf '%s' "$raw_line" | tr -d '\\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+  [ -z "$line" ] && continue
+  case "$line" in \\#*) continue ;; esac
+  out_file="\${line%%|*}"
+  cli_cmd="\${line#*|}"
+  ssh $SSH_OPTS "$ARRAY_USER@$ARRAY_HOST" "$cli_cmd" > "\${OUT_DIR}/\${out_file}"
+  echo "[OK] \${out_file}"
+done < "$MANIFEST"
+
+if command -v zip >/dev/null 2>&1; then
+  zip -r "\${OUT_DIR}.zip" "$OUT_DIR" >/dev/null
+  echo "[DONE] Archive ready: \${OUT_DIR}.zip"
+else
+  tar -czf "\${OUT_DIR}.tar.gz" "$OUT_DIR"
+  echo "[DONE] Archive ready: \${OUT_DIR}.tar.gz"
+fi
+`,
+  };
+}
+
 export function generateScriptPair(
   view: ResolvedBlueprintView,
   selection: SelectionState,
@@ -3057,7 +3799,19 @@ export function generateScriptPair(
     view.methodMeta;
   const preset: ScriptPresetId =
     activeMeta.scriptConfig.scriptPreset ??
-    (view.blueprint.id === 'hpe-alletra-primera'
+    (view.blueprint.id === 'hpe-msa'
+      ? effectiveMethod === 'ssh_cli'
+        ? 'msa_ssh_cli'
+        : 'msa_native_api_py'
+      : view.blueprint.id === 'hpe-nimble-alletra6k'
+      ? effectiveMethod === 'ssh_cli'
+        ? 'nimble_ssh_cli'
+        : 'nimble_rest_py'
+      : view.blueprint.id === 'dell-powervault-me'
+      ? effectiveMethod === 'ssh_cli'
+        ? 'me5_ssh_cli'
+        : 'me5_native_api_py'
+      : view.blueprint.id === 'hpe-alletra-primera'
       ? effectiveMethod === 'ssh_cli'
         ? 'hpe_ssh_cli'
         : 'hpe_wsapi_py'
@@ -3093,7 +3847,19 @@ export function generateScriptPair(
 
   const file1 = buildCommandsFileContent(view, selection, effectiveMethod, preset);
   const file2 =
-    preset === 'hpe_wsapi_py'
+    preset === 'msa_native_api_py'
+      ? getMsaNativeApiRunner()
+      : preset === 'msa_ssh_cli'
+        ? getMsaCliRunner()
+        : preset === 'nimble_rest_py'
+      ? getNimbleRestRunner()
+      : preset === 'nimble_ssh_cli'
+        ? getNimbleCliRunner()
+        : preset === 'me5_native_api_py'
+      ? getMe5NativeApiRunner()
+      : preset === 'me5_ssh_cli'
+        ? getMe5CliRunner()
+        : preset === 'hpe_wsapi_py'
       ? getHpeWsapiRunner()
       : preset === 'hpe_ssh_cli'
         ? getHpeCliRunner()
@@ -3134,6 +3900,9 @@ export function generateScriptPair(
         ? `chmod +x ${file2.fileName} && ./${file2.fileName}`
         : `powershell -ExecutionPolicy Bypass -File .\\${file2.fileName}`;
 
+  const isMsa = preset === 'msa_native_api_py' || preset === 'msa_ssh_cli';
+  const isNimble = preset === 'nimble_rest_py' || preset === 'nimble_ssh_cli';
+  const isMe5 = preset === 'me5_native_api_py' || preset === 'me5_ssh_cli';
   const isHpe = preset === 'hpe_wsapi_py' || preset === 'hpe_ssh_cli';
   const isOntap = preset === 'ontap_rest_py' || preset === 'ontap_ssh_cli';
   const isPowerStore = preset === 'powerstore_rest_py';
@@ -3143,7 +3912,19 @@ export function generateScriptPair(
   const isWin = preset === 'win_ps_cim' || preset === 'win_native_cli';
   const isBrocade = preset === 'brocade_fos_rest' || preset === 'brocade_ssh_cli';
   const isNw = preset === 'nw_rest_v3' || preset === 'nw_ssh_cli';
-  const howToRunCmd = isHpe
+  const howToRunCmd = isMsa
+    ? preset === 'msa_native_api_py'
+      ? `python3 ${file2.fileName} --host 192.0.2.98 --user collector_ro --insecure --test`
+      : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.98 --user collector_ro --test`
+    : isNimble
+    ? preset === 'nimble_rest_py'
+      ? `python3 ${file2.fileName} --host 192.0.2.99 --port 5392 --user collector_ro --insecure --test`
+      : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.99 --user collector_ro --test`
+    : isMe5
+    ? preset === 'me5_native_api_py'
+      ? `python3 ${file2.fileName} --host 192.0.2.75 --user collector_ro --insecure --test`
+      : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.75 --user collector_ro --test`
+    : isHpe
     ? preset === 'hpe_wsapi_py'
       ? `python3 ${file2.fileName} --host 192.0.2.95 --port 443 --user collector_ro --insecure --test`
       : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.95 --user collector_ro --test`
@@ -3183,7 +3964,78 @@ export function generateScriptPair(
                   ? `export PURE_VIP=192.0.2.10 PURE_USER=collector_ro && python3 ${file2.fileName}`
                   : `export PURE_VIP=192.0.2.10 PURE_USER=collector_ro && chmod +x ${file2.fileName} && ./${file2.fileName}`;
 
-  const readmeContent = isHpe
+  const readmeContent = isMsa
+    ? [
+        `# InfraBlueprint — HPE MSA 2070 / 2060 / 2050 Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+        '',
+        `- Method: ${effectiveMethod === 'msa_native_api' ? 'MSA Native HTTPS API (SHA256 user_pass or --ldap Basic · wbi · datatype: json · 0.3s pacing · /api/exit)' : 'HPE MSA SSH CLI (SSH TCP 22 · set cli-parameters pager off)'}`,
+        `- Hardware Series: ${view.tier.name}`,
+        `- Firmware Release: ${view.version.label}`,
+        `- Report Mode: ${selection.reportMode}`,
+        `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
+        `- File 2 (Collector): ${file2.fileName}`,
+        '',
+        '## Quick Start',
+        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+        `2. Dry-run connectivity & session release test: \`${howToRunCmd}\``,
+        effectiveMethod === 'msa_native_api'
+          ? `3. Collect full JSON ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.98 --user collector_ro --insecure\` (pass \`--ldap\` for AD/LDAP accounts)`
+          : `3. Collect complete CLI bundle: \`./${file2.fileName} --host 192.0.2.98 --user collector_ro --manifest ${file1.fileName}\``,
+        '',
+        '## Read-Only Onboarding & Conversion Reminder',
+        'create user interfaces wbi,cli locale English password "<StrongPass>" roles monitor collector_ro',
+        '# Remember: *-numeric capacity fields return 512-byte sectors ((blocks * 512) / 1024^3 = GiB).',
+        '',
+      ].join('\n')
+    : isNimble
+    ? [
+        `# InfraBlueprint — HPE Nimble Storage / Alletra 5000 & 6000 Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+        '',
+        `- Method: ${effectiveMethod === 'nimble_rest' ? 'NimbleOS REST v1 (HTTPS TCP 5392 · POST /v1/tokens -> X-Auth-Token -> startRow/pageSize -> DELETE /v1/tokens/{id})' : 'HPE NimbleOS SSH CLI (SSH TCP 22 · guest role)'}`,
+        `- Hardware Series: ${view.tier.name}`,
+        `- Array OS Release: ${view.version.label}`,
+        `- Report Mode: ${selection.reportMode}`,
+        `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
+        `- File 2 (Collector): ${file2.fileName}`,
+        '',
+        '> Architecture Note: HPE Alletra 5000 / 6000 shares NimbleOS (TCP 5392) with Nimble Storage, separate from Alletra 9000 / MP / Primera (WSAPI 443).',
+        '',
+        '## Quick Start',
+        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+        `2. Dry-run connectivity & token cleanup test: \`${howToRunCmd}\``,
+        effectiveMethod === 'nimble_rest'
+          ? `3. Collect full JSON ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.99 --port 5392 --user collector_ro --insecure\``
+          : `3. Collect complete CLI bundle: \`./${file2.fileName} --host 192.0.2.99 --user collector_ro --manifest ${file1.fileName}\``,
+        '',
+        '## Read-Only Onboarding & Mixed Unit Reminder',
+        'useradmin --add collector_ro --full_name "Read Only Collector" --role guest --description "InfraBlueprint read-only collection"',
+        '# CRITICAL: volumes.size is in MiB (/ 1024 = GiB), whereas vol_usage_compressed_bytes & pool/disk bytes are in Bytes (/ 1024^3 = GiB).',
+        '',
+      ].join('\n')
+    : isMe5
+    ? [
+        `# InfraBlueprint — Dell PowerVault ME5 / ME4 Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+        '',
+        `- Method: ${effectiveMethod === 'me_native_api' ? 'PowerVault Native HTTPS API (SHA256 user_pass or --ldap Basic · datatype: json · 0.3s pacing · /api/exit)' : 'PowerVault SSH CLI (SSH TCP 22 · set cli-parameters pager off)'}`,
+        `- Hardware Series: ${view.tier.name}`,
+        `- Firmware Release: ${view.version.label}`,
+        `- Report Mode: ${selection.reportMode}`,
+        `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
+        `- File 2 (Collector): ${file2.fileName}`,
+        '',
+        '## Quick Start',
+        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+        `2. Dry-run connectivity & session release test: \`${howToRunCmd}\``,
+        effectiveMethod === 'me_native_api'
+          ? `3. Collect full JSON ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.75 --user collector_ro --insecure\` (pass \`--ldap\` for AD/LDAP accounts)`
+          : `3. Collect complete CLI bundle: \`./${file2.fileName} --host 192.0.2.75 --user collector_ro --manifest ${file1.fileName}\``,
+        '',
+        '## Read-Only Onboarding & Conversion Reminder',
+        'create user base 2 interfaces api,cli,wbi roles monitor password "<StrongPass>" collector_ro',
+        '# Remember: *-numeric capacity fields return 512-byte sectors ((blocks * 512) / 1024^3 = GiB).',
+        '',
+      ].join('\n')
+    : isHpe
     ? [
         `# InfraBlueprint — HPE Alletra / Primera Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
         '',

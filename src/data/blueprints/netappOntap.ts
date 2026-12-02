@@ -82,6 +82,121 @@ Option 3: 1-Minute Verification Test (curl)
     },
   },
 
+  methodRequirements: {
+    ontap_rest: {
+      portTitle: 'HTTPS TCP 443',
+      portSub: 'Collector Jump Host -> Cluster Management LIF (/api/* HAL+JSON & /docs/api Swagger).',
+      authTitle: 'HTTPS Basic Auth (-application http)',
+      authSub: 'Cluster-scoped readonly user bound explicitly to -application http + Accept: application/hal+json.',
+      setupSummary: 'Bind collector_ro to -application http on the Cluster Admin SVM and test HAL+JSON ?fields=* queries.',
+      setupOptions: [
+        {
+          id: 'ntap_cli_http',
+          tabLabel: 'ONTAP CLI: Create HTTP Readonly User (~1 min)',
+          kind: 'cli',
+          codeBlockLabel: 'ONTAP Cluster CLI',
+          steps: [
+            'SSH into the Cluster Management LIF (192.0.2.90) as admin.',
+            'Create cluster-scoped read-only user bound explicitly to -application http (not vsadmin-readonly).',
+            'Verify entry with security login show -user-or-group-name collector_ro.',
+          ],
+          codeBlock: `# Create mandatory REST API (-application http) readonly user on Cluster Admin SVM
+security login create -vserver NTAP-CLU-01 -user-or-group-name collector_ro -application http -authentication-method password -role readonly
+
+# Verify
+security login show -user-or-group-name collector_ro`,
+        },
+        {
+          id: 'ntap_sm_http',
+          tabLabel: 'System Manager GUI & /docs/api (~2 mins)',
+          kind: 'gui',
+          codeBlockLabel: 'Built-In Swagger URL',
+          steps: [
+            'Open https://192.0.2.90 as admin -> Cluster -> Settings -> Users and Roles -> Users -> + Add.',
+            'Username: collector_ro, check User Login Methods -> http, Authentication = password, Role = readonly.',
+            'Browse built-in interactive Swagger API Explorer on https://192.0.2.90/docs/api.',
+          ],
+          codeBlock: `# Live built-in ONTAP Swagger API Explorer:
+# https://192.0.2.90/docs/api`,
+        },
+      ],
+      verifyTabLabel: '1-Minute REST Verification (curl)',
+      verifyProbes: [
+        {
+          label: '1. Cluster identity & san_optimized check (Accept: application/hal+json)',
+          command: 'curl -sk -u collector_ro -H "Accept: application/hal+json" "https://192.0.2.90/api/cluster"',
+        },
+        {
+          label: '2. Verify ?fields=* expansion on Volumes',
+          command:
+            'curl -sk -u collector_ro -H "Accept: application/hal+json" "https://192.0.2.90/api/storage/volumes?fields=*&max_records=10"',
+        },
+      ],
+    },
+    ssh_cli: {
+      portTitle: 'SSH TCP 22',
+      portSub: 'Cluster SSH session running read-only commands prefixed with rows 0;.',
+      authTitle: 'SSH Key / Password (-application ssh)',
+      authSub: 'Requires security login create bound to -application ssh with cluster role readonly.',
+      setupSummary: 'Bind collector_ro to -application ssh and verify rows 0; unpaged CLI execution.',
+      setupOptions: [
+        {
+          id: 'ntap_cli_ssh',
+          tabLabel: 'ONTAP CLI: Create SSH Readonly User (~1 min)',
+          kind: 'cli',
+          codeBlockLabel: 'ONTAP Cluster CLI',
+          steps: [
+            'SSH into the Cluster Management LIF (192.0.2.90) as admin.',
+            'Bind collector_ro on the Cluster Admin SVM to -application ssh with Role = readonly.',
+            'Always prepend rows 0; before every scripted command so ONTAP paging never stalls.',
+          ],
+          codeBlock: `# Bind readonly user to -application ssh on Cluster Admin SVM
+security login create -vserver NTAP-CLU-01 -user-or-group-name collector_ro -application ssh -authentication-method password -role readonly
+
+# Optional SSH public key auth
+# security login create -vserver NTAP-CLU-01 -user-or-group-name collector_ro -application ssh -authentication-method publickey -role readonly`,
+        },
+      ],
+      verifyTabLabel: '1-Minute SSH CLI Verification',
+      verifyProbes: [
+        {
+          label: '1. Verify non-paged cluster version & identity via SSH',
+          command: 'ssh collector_ro@192.0.2.90 "rows 0; version; cluster identity show"',
+        },
+        {
+          label: '2. Verify physical aggregates listing without interactive pause',
+          command: 'ssh collector_ro@192.0.2.90 "rows 0; storage aggregate show"',
+        },
+      ],
+    },
+    web_ui: {
+      portTitle: 'HTTPS TCP 443 (System Manager)',
+      portSub: 'ONTAP System Manager web console on Cluster Management LIF (192.0.2.90).',
+      authTitle: 'System Manager Browser Login (readonly)',
+      authSub: 'Cluster-scoped readonly user (-application http) signed into System Manager.',
+      setupSummary: 'Sign into ONTAP System Manager with cluster readonly access for visual review & CSV downloads.',
+      setupOptions: [
+        {
+          id: 'ntap_webui',
+          tabLabel: 'System Manager Operator Setup (~2 mins)',
+          kind: 'gui',
+          steps: [
+            'Open https://192.0.2.90 -> Cluster -> Settings -> Users and Roles -> Users -> + Add.',
+            'Create collector_ro with Login Method = http, Role = readonly on Cluster Admin SVM.',
+            'Log into System Manager and export CSVs under Cluster -> Overview, Storage -> Aggregates/Volumes/LUNs, and Network.',
+          ],
+        },
+      ],
+      verifyTabLabel: '1-Minute System Manager Check',
+      verifyProbes: [
+        {
+          label: 'Verify ONTAP System Manager HTTPS endpoint responds',
+          command: 'curl -skI https://192.0.2.90/sysmgr/v4/',
+        },
+      ],
+    },
+  },
+
   onboardingGuide: {
     cliFirst: true,
     cliTabLabel: 'Option 1: ONTAP CLI — Create Read-Only REST & SSH Account (~2 mins)',

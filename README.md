@@ -10,10 +10,13 @@ It covers **pre-parsing collection planning** only — zero backend server, zero
 
 | Domain | Device | Versions | Methods | Blueprint File |
 | --- | --- | --- | --- | --- |
-| **Storage (SAN Block)** | Pure Storage FlashArray (`//XL`, `//X`, `//C`, `//E`) | Purity//FA `6.4–6.7+`, `6.0–6.3`, `5.3` | REST API v2, SSH CLI, Purity UI (Runbook) | `src/data/blueprints/pureFlashArray.json` |
-| **Storage (SAN Block)** | Dell Technologies PowerStore (`Gen 3 Elite`, `Gen 2 T/Q`, `Gen 1`) | PowerStoreOS `5.0–5.1`, `4.3.1 LTS2026`, `4.1.0 LTS2025`, `3.6/3.2.1` | PowerStore REST API (`206` + `metrics/generate` Python), `pstcli` (Runbook), PowerStore Manager UI (Runbook) | `src/data/blueprints/dellPowerStore.ts` |
-| **Storage (SAN Block)** | NetApp ONTAP (`AFF A/C`, `ASA r2`, `FAS Hybrid`) | ONTAP `9.18–9.19+`, `9.16–9.17`, `9.14–9.15`, `9.12–9.13` | ONTAP REST API (`HAL+JSON` Python), ONTAP SSH CLI (`rows 0;` Bash), System Manager (Runbook) | `src/data/blueprints/netappOntap.ts` |
-| **Storage (SAN Block)** | HPE Alletra Storage MP B10000 / Alletra 9000 / Primera *(Excl. NimbleOS 5000/6000)* | Storage OS `10.5–10.6+`, `9.5 / Primera 4.5`, `9.4/4.4 / 3PAR 3.3` | HPE WSAPI v1 (`X-HP3PAR-WSAPI-SessionKey` Python), SSH CLI (`show*` Bash), DSCC / SSMC UI (Runbook) | `src/data/blueprints/hpeAlletraPrimera.ts` |
+| **Storage (SAN / Unified)** | Pure Storage FlashArray (`//XL`, `//X`, `//C`, `//E`) | Purity//FA `6.4–6.7+`, `6.0–6.3`, `5.3` | REST API v2, SSH CLI, Purity UI (Runbook) | `src/data/blueprints/pureFlashArray.json` |
+| **Storage (SAN / Unified)** | Dell Technologies PowerStore (`Gen 3 Elite`, `Gen 2 T/Q`, `Gen 1`) | PowerStoreOS `5.0–5.1`, `4.3.1 LTS2026`, `4.1.0 LTS2025`, `3.6/3.2.1` | PowerStore REST API (`206` + `metrics/generate` Python), `pstcli` (Runbook), PowerStore Manager UI (Runbook) | `src/data/blueprints/dellPowerStore.ts` |
+| **Storage (SAN / Unified)** | Dell Technologies PowerVault ME5 / ME4 (`ME52xx`, `ME50xx`, `ME4xx`) | Firmware `ME5.2.0.x`, `ME5.1.2.x`, `ME5.1.0–1.1`, `ME4 GT280+` | PowerVault Native HTTPS API (SHA256 `user_pass` + `datatype: json` Python), SSH CLI (`pager off` Bash), PowerVault Manager UI (Runbook) | `src/data/blueprints/dellPowerVaultME.ts` |
+| **Storage (SAN / Unified)** | NetApp ONTAP (`AFF A/C`, `ASA r2`, `FAS Hybrid`) | ONTAP `9.18–9.19+`, `9.16–9.17`, `9.14–9.15`, `9.12–9.13` | ONTAP REST API (`HAL+JSON` Python), ONTAP SSH CLI (`rows 0;` Bash), System Manager (Runbook) | `src/data/blueprints/netappOntap.ts` |
+| **Storage (SAN / Unified)** | HPE Alletra Storage MP B10000 / Alletra 9000 / Primera *(Excl. NimbleOS 5000/6000)* | Storage OS `10.5–10.6+`, `9.5 / Primera 4.5`, `9.4/4.4 / 3PAR 3.3` | HPE WSAPI v1 (`X-HP3PAR-WSAPI-SessionKey` Python), SSH CLI (`show*` Bash), DSCC / SSMC UI (Runbook) | `src/data/blueprints/hpeAlletraPrimera.ts` |
+| **Storage (SAN / Unified)** | HPE Nimble Storage / Alletra 5000 & 6000 *(NimbleOS TCP 5392)* | Array OS `6.1.3.x`, `6.1.2.x`, `6.0.x (EOSS)`, `NimbleOS 5.x` | NimbleOS REST v1 (`POST :5392/v1/tokens` + `startRow` Python), SSH CLI (`guest` Bash), Web UI / InfoSight (Runbook) | `src/data/blueprints/hpeNimbleAlletra6k.ts` |
+| **Storage (SAN / Unified)** | HPE MSA 2070 / 2060 / 2050 (`Gen 7`, `Gen 6`, `Gen 5`) | `IN320R001-4.0.1`, `IN210P004-4.0.1`, `IN300R007`, `VL270P008` | MSA Native HTTPS API (SHA256 `user_pass` + `datatype: json` Python), SSH CLI (`pager off` Bash), SMU v4 Web UI (Runbook) | `src/data/blueprints/hpeMsa.ts` |
 | **Backup & Data Protection** | Dell Technologies NetWorker (`NVE`, Linux + DD, Windows) | NetWorker `19.10–19.11+`, `19.7–19.9`, `9.2 / 18.x` | REST API v3 (AUTHC 9090), Native Linux/NVE CLI, NMC / NWUI (Runbook) | `src/data/blueprints/dellNetWorker.json` |
 | **Network & SAN Switches** | Broadcom / Brocade Fibre Channel SAN Switches (`Gen 8`, `Gen 7`, `Gen 6`) | Fabric OS `10.0.x`, `9.2.x`, `8.2.x`, `Pre-8.2` | FOS REST API (Direct Python), SSH CLI (Bash), Web Tools HTML5 (Runbook) | `src/data/blueprints/brocadeSanSwitch.ts` |
 | **Compute / OS** | Microsoft Windows Server (`Bare-Metal`, `VM Guest`, `Cluster Node`) | Windows Server `2025`, `2022`, `2019`, `2016` | PowerShell & CIM (Local / WinRM), Native OS CLI, WAC / Server Manager (Runbook) | `src/data/blueprints/windowsServer.ts` |
@@ -37,7 +40,7 @@ npm run dev
 # Run TypeScript type check
 npm run typecheck
 
-# Validate all 10 device blueprints (headers, clickables, JSON payloads & object models)
+# Validate all 13 device blueprints (headers, clickables, JSON payloads & object models)
 npm run validate-blueprints
 
 # Build production static bundle into dist/

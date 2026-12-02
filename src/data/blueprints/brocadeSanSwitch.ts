@@ -74,6 +74,126 @@ Option 2: HTML5 Web Tools GUI (FOS 9.0+)
     },
   },
 
+  methodRequirements: {
+    fos_rest: {
+      portTitle: 'HTTPS TCP 443',
+      portSub: 'Direct /rest/running/ YANG REST API over TLS 1.2/1.3 (requires FOS 8.2.1+).',
+      authTitle: 'Custom_Basic Token + Mandatory Logout',
+      authSub: 'POST /rest/login -> Custom_Basic token; Accept: application/yang-data+json + mandatory POST /rest/logout.',
+      setupSummary: 'Provision a read-only user role with Virtual Fabric access and verify REST service & curl session lifecycle.',
+      setupOptions: [
+        {
+          id: 'brocade_rest_cli',
+          tabLabel: 'Switch SSH CLI: Enable Read-Only REST (~1 min)',
+          kind: 'cli',
+          codeBlockLabel: 'Fabric OS Admin CLI',
+          steps: [
+            'SSH into 192.0.2.80 (TCP 22) as admin.',
+            'Create collector_ro with built-in read-only role user (never admin).',
+            'If Virtual Fabrics (VF) is enabled, permit Logical Fabric IDs 1-128 with home FID 128.',
+            'Confirm REST is enabled via mgmtapp --show (run mgmtapp --enable REST if disabled).',
+          ],
+          codeBlock: `# 1. Create read-only user using built-in 'user' role
+userconfig --add collector_ro -r user -d "Read-Only Collector"
+
+# 2. If Virtual Fabrics (VF) is enabled, permit LF IDs 1-128
+userconfig --change collector_ro -l 1-128 -h 128
+
+# 3. Verify REST service status
+mgmtapp --show`,
+        },
+        {
+          id: 'brocade_rest_ui',
+          tabLabel: 'HTML5 Web Tools GUI (FOS 9.0+)',
+          kind: 'gui',
+          steps: [
+            'Open https://192.0.2.80 in a supported browser and log in as admin.',
+            'Navigate to Settings -> User Management -> Local Users -> + Add User.',
+            'Create collector_ro with Role = user (Read-Only), assign allowed Virtual Fabric IDs, and save.',
+          ],
+        },
+      ],
+      verifyTabLabel: '1-Minute REST Verification (curl)',
+      verifyProbes: [
+        {
+          label: '1. Login & capture Custom_Basic token from response Authorization header',
+          command: 'curl -sk -i -X POST -u collector_ro https://192.0.2.80/rest/login',
+        },
+        {
+          label: '2. Test read-only Chassis GET with YANG JSON media header',
+          command:
+            'curl -sk -H "Accept: application/yang-data+json" -H "Authorization: Custom_Basic <TOKEN>" https://192.0.2.80/rest/running/brocade-chassis/chassis',
+        },
+        {
+          label: '3. Mandatory Logout — frees FOS REST session slot immediately',
+          command: 'curl -sk -X POST -H "Authorization: Custom_Basic <TOKEN>" https://192.0.2.80/rest/logout',
+        },
+      ],
+    },
+    ssh_cli: {
+      portTitle: 'SSH TCP 22',
+      portSub: 'Standard Fabric OS CLI access for show commands (supported on ALL FOS versions incl. Pre-8.2).',
+      authTitle: 'SSH User Auth (role: user)',
+      authSub: 'Local or TACACS+/RADIUS account mapped to built-in read-only role user + LF 1-128.',
+      setupSummary: 'Provision a read-only user account for direct Fabric OS SSH commands (no REST API dependency).',
+      setupOptions: [
+        {
+          id: 'brocade_ssh_setup',
+          tabLabel: 'Switch SSH Setup (user Role — ~1 min)',
+          kind: 'cli',
+          codeBlockLabel: 'Fabric OS Admin CLI',
+          steps: [
+            'SSH into 192.0.2.80 (TCP 22) as admin.',
+            'Create collector_ro with built-in read-only role user.',
+            'If Virtual Fabrics (VF) is enabled, permit Logical Fabric IDs 1-128 so switchshow / cfgshow span all FIDs.',
+          ],
+          codeBlock: `# 1. Create read-only SSH user
+userconfig --add collector_ro -r user -d "Read-Only Collector"
+
+# 2. Allow read access across Virtual Fabric IDs 1-128
+userconfig --change collector_ro -l 1-128 -h 128`,
+        },
+      ],
+      verifyTabLabel: '1-Minute SSH CLI Verification',
+      verifyProbes: [
+        {
+          label: '1. Verify FOS version & switch port summary via SSH',
+          command: 'ssh collector_ro@192.0.2.80 "version; switchshow"',
+        },
+        {
+          label: '2. Verify Fabric zoning & Name Server table access',
+          command: 'ssh collector_ro@192.0.2.80 "cfgshow; nsshow"',
+        },
+      ],
+    },
+    web_ui: {
+      portTitle: 'HTTPS TCP 443 (Web Tools)',
+      portSub: 'HTML5 Web Tools browser console introduced in Fabric OS 9.0+.',
+      authTitle: 'Web Tools HTML5 Login (role: user)',
+      authSub: 'Interactive browser session mapped to read-only user role + LF 1-128.',
+      setupSummary: 'Verify read-only Web Tools login for visual port, zoning, and Name Server exports.',
+      setupOptions: [
+        {
+          id: 'brocade_webui',
+          tabLabel: 'HTML5 Web Tools Operator Setup (~2 mins)',
+          kind: 'gui',
+          steps: [
+            'Open https://192.0.2.80 in Chrome/Edge as admin (requires FOS 9.0+).',
+            'Settings -> User Management -> Local Users -> + Add User -> Role = user (Read-Only) + allowed VF IDs.',
+            'Log in as collector_ro and verify Switch Overview, Ports, Zoning, and Name Server export actions.',
+          ],
+        },
+      ],
+      verifyTabLabel: '1-Minute Web Tools Reachability Check',
+      verifyProbes: [
+        {
+          label: 'Verify Switch HTTPS Web Tools port 443 responds',
+          command: 'curl -skI https://192.0.2.80/',
+        },
+      ],
+    },
+  },
+
   onboardingGuide: {
     cliFirst: true,
     cliTabLabel: 'Option 1: Switch SSH CLI (Create Read-Only User — ~1 min)',

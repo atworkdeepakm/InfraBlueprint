@@ -26,7 +26,7 @@ try {
   });
 
   const { BLUEPRINTS, DOMAINS, resolveBlueprintView } = require(tmpOut);
-  assert.ok(BLUEPRINTS.length >= 10, `Expected >= 10 registered blueprints, found ${BLUEPRINTS.length}`);
+  assert.ok(BLUEPRINTS.length >= 13, `Expected >= 13 registered blueprints, found ${BLUEPRINTS.length}`);
 
   const activeDomainIds = DOMAINS.filter((d) => d.active).map((d) => d.id);
   for (const expectedDomain of ['storage_san', 'backup', 'network_san', 'compute_os', 'virtualization']) {
@@ -39,6 +39,20 @@ try {
     assert.ok(bp.versions.length > 0, `${bp.id}: missing versions`);
     assert.ok(bp.collectionMethods.length > 0, `${bp.id}: missing collectionMethods`);
 
+    for (const method of bp.collectionMethods) {
+      const override = bp.methodRequirements?.[method.id];
+      assert.ok(override, `${bp.id}: missing methodRequirements override for ${method.id}`);
+      assert.ok(override.portTitle && override.authTitle, `${bp.id} (${method.id}): missing portTitle/authTitle`);
+      assert.ok(
+        Array.isArray(override.setupOptions) && override.setupOptions.length > 0,
+        `${bp.id} (${method.id}): methodRequirements.setupOptions must be non-empty`,
+      );
+      assert.ok(
+        Array.isArray(override.verifyProbes) && override.verifyProbes.length > 0,
+        `${bp.id} (${method.id}): methodRequirements.verifyProbes must be non-empty`,
+      );
+    }
+
     for (const cmd of bp.commands) {
       assert.ok(
         !cmd.commandOrPath.includes('Win32_Product'),
@@ -48,6 +62,12 @@ try {
         !cmd.commandOrPath.includes('/etc/shadow'),
         `${bp.id}: forbidden /etc/shadow collection found in command ${cmd.id}`,
       );
+      if (bp.id === 'hpe-msa') {
+        assert.ok(
+          !cmd.commandOrPath.includes('service-tag-info'),
+          `hpe-msa: forbidden Dell-only service-tag-info command ${cmd.id}`,
+        );
+      }
     }
 
     const sheetNames = new Set(bp.reportTabs.map((t) => t.reportName));

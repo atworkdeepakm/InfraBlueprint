@@ -1,7 +1,10 @@
 import pureFlashArrayJson from './blueprints/pureFlashArray.json';
 import dellPowerStoreBlueprint from './blueprints/dellPowerStore';
+import dellPowerVaultMeBlueprint from './blueprints/dellPowerVaultME';
 import netappOntapBlueprint from './blueprints/netappOntap';
 import hpeAlletraPrimeraBlueprint from './blueprints/hpeAlletraPrimera';
+import hpeNimbleAlletra6kBlueprint from './blueprints/hpeNimbleAlletra6k';
+import hpeMsaBlueprint from './blueprints/hpeMsa';
 import dellNetWorkerJson from './blueprints/dellNetWorker.json';
 import brocadeSanSwitchBlueprint from './blueprints/brocadeSanSwitch';
 import windowsServerBlueprint from './blueprints/windowsServer';
@@ -12,6 +15,7 @@ import type {
   DeviceBlueprint,
   DomainId,
   DomainMeta,
+  HardwareTier,
   RoadmapDeviceStub,
   UseCaseId,
   UseCaseMeta,
@@ -20,16 +24,35 @@ import type {
 export const DOMAINS: DomainMeta[] = [
   {
     id: 'storage_san',
-    label: 'Storage (SAN Block)',
-    shortLabel: 'Storage (SAN)',
+    label: 'Storage (SAN / Unified)',
+    shortLabel: 'Storage (SAN / Unified)',
     active: true,
     description: 'Enterprise Unified SAN Block & NAS storage arrays (FC, iSCSI, NVMe-oF, SMB/NFS).',
     plannedDevices: [
       'Pure Storage FlashArray (Device #1)',
       'Dell PowerStore (Device #8)',
+      'Dell PowerVault ME5 / ME4 (Device #11)',
       'NetApp ONTAP — AFF / ASA r2 / FAS (Device #9)',
       'HPE Alletra Storage MP / 9000 / Primera (Device #10)',
+      'HPE Nimble Storage / Alletra 5000 & 6000 (Device #13)',
+      'HPE MSA 2070 / 2060 / 2050 (Device #12)',
     ],
+  },
+  {
+    id: 'backup',
+    label: 'Backup & Data Protection',
+    shortLabel: 'Backup & Data Protection',
+    active: true,
+    description: 'Enterprise backup control planes, save set catalogs, policy workflows, and Data Domain storage.',
+    plannedDevices: ['Dell NetWorker (Device #2)', 'Dell PowerProtect DD', 'Veeam B&R', 'Cohesity DataProtect'],
+  },
+  {
+    id: 'network_san',
+    label: 'Network & SAN Switches',
+    shortLabel: 'Network & SAN Switches',
+    active: true,
+    description: 'Direct single-switch Fibre Channel SAN collection: Fabric OS REST, zoning, FLOGI/FDMI, optics, and ISL trunks.',
+    plannedDevices: ['Brocade SAN Switches (Device #3)', 'Cisco MDS NX-OS', 'Cisco Nexus / Arista EOS'],
   },
   {
     id: 'compute_os',
@@ -53,22 +76,6 @@ export const DOMAINS: DomainMeta[] = [
     description:
       'Single vCenter Server or standalone ESXi cluster inventory, datastores, FC HBAs, VMDKs, snapshots & licenses.',
     plannedDevices: ['VMware vSphere / ESXi (Device #5)', 'Nutanix AHV', 'Microsoft Hyper-V', 'Red Hat OpenShift Virt'],
-  },
-  {
-    id: 'network_san',
-    label: 'Network & SAN Switches',
-    shortLabel: 'Network & SAN',
-    active: true,
-    description: 'Direct single-switch Fibre Channel SAN collection: Fabric OS REST, zoning, FLOGI/FDMI, optics, and ISL trunks.',
-    plannedDevices: ['Brocade SAN Switches (Device #3)', 'Cisco MDS NX-OS', 'Cisco Nexus / Arista EOS'],
-  },
-  {
-    id: 'backup',
-    label: 'Backup & Data Protection',
-    shortLabel: 'Backup',
-    active: true,
-    description: 'Enterprise backup control planes, save set catalogs, policy workflows, and Data Domain storage.',
-    plannedDevices: ['Dell NetWorker (Device #2)', 'Dell PowerProtect DD', 'Veeam B&R', 'Cohesity DataProtect'],
   },
   {
     id: 'cloud_identity',
@@ -121,8 +128,11 @@ export function isUseCaseIncluded(minUseCase: UseCaseId, activeUseCase: UseCaseI
 export const BLUEPRINTS: DeviceBlueprint[] = [
   pureFlashArrayJson as DeviceBlueprint,
   dellPowerStoreBlueprint,
+  dellPowerVaultMeBlueprint,
   netappOntapBlueprint,
   hpeAlletraPrimeraBlueprint,
+  hpeNimbleAlletra6kBlueprint,
+  hpeMsaBlueprint,
   dellNetWorkerJson as DeviceBlueprint,
   brocadeSanSwitchBlueprint,
   windowsServerBlueprint,
@@ -212,4 +222,30 @@ export function getBlueprintById(deviceId: string): DeviceBlueprint {
 
 export function getBlueprintsForDomain(domainId: DomainId): DeviceBlueprint[] {
   return BLUEPRINTS.filter((bp) => bp.domainId === domainId);
+}
+
+/** Canonical vendor/brand label shown in Wizard Step 2 and top path bar. */
+export function getBrandDisplayName(bp: DeviceBlueprint): string {
+  return bp.wizardBrandLabel ?? bp.brand;
+}
+
+/** Hardware model/series label shown in Wizard Step 3 and top path bar. */
+export function getDeviceModelDisplay(bp: DeviceBlueprint, tier: HardwareTier): string {
+  const short = tier.shortName ?? tier.name;
+  switch (bp.id) {
+    case 'pure-flasharray':
+      return `FlashArray ${short}`;
+    case 'dell-powerstore':
+      return `PowerStore ${short}`;
+    case 'netapp-ontap':
+      return `ONTAP ${short}`;
+    case 'dell-powervault-me':
+    case 'hpe-alletra-primera':
+    case 'hpe-nimble-alletra6k':
+    case 'hpe-msa':
+    case 'enterprise-linux':
+      return short;
+    default:
+      return `${bp.deviceFamily} (${short})`;
+  }
 }

@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, Database, Moon, Sun } from 'lucide-react';
-import { BLUEPRINTS, USE_CASES, getBlueprintById } from './data/registry';
+import {
+  BLUEPRINTS,
+  DOMAINS,
+  getBlueprintById,
+  getBrandDisplayName,
+  getDeviceModelDisplay,
+} from './data/registry';
 import type { ReportMode, SelectionState } from './types/blueprint';
 import { resolveBlueprintView } from './utils/blueprintResolver';
 import { WizardView } from './components/WizardView';
@@ -49,6 +55,7 @@ export function App() {
 
   const [stage, setStage] = useState<'wizard' | 'blueprint'>('wizard');
   const [wizardStep, setWizardStep] = useState<number>(1);
+  const [wizardCompletedOnce, setWizardCompletedOnce] = useState<boolean>(false);
   const [activePage, setActivePage] = useState<PageId>('requirements');
 
   const [selection, setSelection] = useState<SelectionState>({
@@ -139,6 +146,7 @@ export function App() {
   };
 
   const handleFinishWizard = () => {
+    setWizardCompletedOnce(true);
     setStage('blueprint');
     setActivePage('requirements');
     scrollTop();
@@ -154,6 +162,7 @@ export function App() {
       method: 'rest_v2',
       reportMode: 'detailed',
     });
+    setWizardCompletedOnce(true);
     setStage('blueprint');
     setActivePage('requirements');
     scrollTop();
@@ -204,24 +213,17 @@ export function App() {
     navigateToPage('report');
   };
 
-  const useCaseLabel =
-    USE_CASES.find((u) => u.id === selection.useCase)?.shortLabel ?? 'Pre-Migration';
-  const brandShort = blueprint.brand
-    .replace('Broadcom / ', '')
-    .replace(' by Broadcom', '')
-    .replace(' Technologies', '')
-    .replace('Multi-Vendor ', '')
-    .replace(' Storage', '');
-  const tierShort =
-    view.tier.shortName ??
-    (view.tier.name.startsWith('FlashArray')
-      ? view.tier.name.replace('FlashArray', '').trim()
-      : view.tier.name.includes('NVE')
-        ? 'NVE'
-        : view.tier.name.includes('Linux')
-          ? 'Linux + DD'
-          : 'Windows/Hybrid');
-  const selectionSummary = `${brandShort} ${blueprint.deviceFamily} (${tierShort})  •  ${view.version.shortLabel}  •  ${view.methodMeta.shortLabel}  •  ${useCaseLabel}`;
+  const activeDomain =
+    DOMAINS.find((d) => d.id === selection.domainId) ?? DOMAINS[0];
+  const brandLabel = getBrandDisplayName(blueprint);
+  const modelLabel = getDeviceModelDisplay(blueprint, view.tier);
+  const pathSegments: { step: number; label: string }[] = [
+    { step: 1, label: activeDomain.shortLabel },
+    { step: 2, label: brandLabel },
+    { step: 3, label: modelLabel },
+    { step: 4, label: view.version.shortLabel },
+    { step: 5, label: view.methodMeta.shortLabel },
+  ];
 
   const isManualRunbook = view.methodMeta.scriptConfig.mode === 'manual-runbook';
   const getPageLabel = (page: { id: PageId; label: string }) =>
@@ -273,20 +275,34 @@ export function App() {
             </h1>
           </button>
 
-          {/* Center: Single Clickable Selection Pill + Change Button (Blueprint Stage Only) */}
+          {/* Center: Single Clickable 5-Part Selection Path Pill + Change Button */}
           {stage === 'blueprint' && (
             <div className="hidden md:flex items-center gap-2 min-w-0">
-              <button
-                type="button"
-                onClick={() => {
-                  setWizardStep(1);
-                  setStage('wizard');
-                }}
-                title="Click to change domain, device, version, or method"
-                className="truncate rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1 text-xs font-medium text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-700 cursor-pointer transition-colors"
+              <div
+                aria-label="Active Blueprint Path"
+                className="flex items-center gap-1.5 truncate rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1 text-xs font-medium text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
               >
-                {selectionSummary}
-              </button>
+                {pathSegments.map((seg, idx) => (
+                  <span key={seg.step} className="inline-flex items-center gap-1.5 min-w-0">
+                    {idx > 0 && (
+                      <span className="text-slate-400 dark:text-slate-600" aria-hidden="true">
+                        •
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWizardStep(seg.step);
+                        setStage('wizard');
+                      }}
+                      title={`Jump to Step ${seg.step}: ${seg.label}`}
+                      className="truncate hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer transition-colors"
+                    >
+                      {seg.label}
+                    </button>
+                  </span>
+                ))}
+              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -381,6 +397,7 @@ export function App() {
           selection={selection}
           blueprint={blueprint}
           allBlueprints={BLUEPRINTS}
+          allStepsUnlocked={wizardCompletedOnce}
           onStepChange={setWizardStep}
           onChangeSelection={handleSelectionChange}
           onFinish={handleFinishWizard}

@@ -82,6 +82,109 @@ Option 3: 1-Minute Verification Test (curl Login -> GET -> Logout)
     },
   },
 
+  methodRequirements: {
+    powerstore_rest: {
+      portTitle: 'HTTPS TCP 443',
+      portSub: 'Collector Jump Host -> Cluster Management VIP (/api/rest/ & /swaggerui/; HTTP 80 redirects via HSTS).',
+      authTitle: 'DELL-EMC-TOKEN + auth_cookie',
+      authSub: 'GET /api/rest/login_session (Basic Auth) -> retain auth_cookie + DELL-EMC-TOKEN -> mandatory POST /api/rest/logout.',
+      setupSummary: 'Create a read-only Operator user in PowerStore Manager and verify REST login -> ?select=* -> logout.',
+      setupOptions: [
+        {
+          "id": 'ps_gui',
+          tabLabel: 'PowerStore Manager: Create Operator User (~2 mins)',
+          kind: 'gui',
+          codeBlockLabel: 'Operator RBAC Scope',
+          steps: [
+            'Open https://192.0.2.70 and log in as admin (or Security Administrator).',
+            'Navigate to Settings -> Users -> Users and click + Add.',
+            'Enter Username = collector_ro, strong Password, Role = Operator (Read-Only), and click Add.',
+            'Confirm HTTPS TCP 443 reachability and share cluster VIP + collector_ro credentials (never share the service SSH account).',
+          ],
+          codeBlock: `# Built-in Live OpenAPI Explorer on cluster:
+# https://192.0.2.70/swaggerui/
+# Operator scope skips /local_user & /audit_event cleanly (avoids HTTP 403).`,
+        },
+      ],
+      verifyTabLabel: '1-Minute REST Verification (curl)',
+      verifyProbes: [
+        {
+          label: '1. Login, save cookie (-c ps_cookie.txt), and inspect DELL-EMC-TOKEN header',
+          command: 'curl -sk -D - -c ps_cookie.txt -u collector_ro https://192.0.2.70/api/rest/login_session',
+        },
+        {
+          label: '2. Test cluster query WITH mandatory ?select=* and DELL-EMC-TOKEN + cookie',
+          command:
+            'curl -sk -b ps_cookie.txt -H "DELL-EMC-TOKEN: <TOKEN>" "https://192.0.2.70/api/rest/cluster?select=*"',
+        },
+        {
+          label: '3. Mandatory Session Logout',
+          command:
+            'curl -sk -X POST -b ps_cookie.txt -H "DELL-EMC-TOKEN: <TOKEN>" https://192.0.2.70/api/rest/logout',
+        },
+      ],
+    },
+    pstcli: {
+      portTitle: 'HTTPS TCP 443 (pstcli)',
+      portSub: 'Remote Dell pstcli workstation binary connects to Cluster Management VIP over HTTPS TCP 443.',
+      authTitle: 'pstcli Operator Credentials',
+      authSub: 'Remote -u collector_ro -p <PASS> (Role: Operator) via Dell PowerStore CLI over HTTPS 443.',
+      setupSummary: 'Configure Operator credentials in PowerStore Manager and validate remote pstcli show commands.',
+      setupOptions: [
+        {
+          id: 'pstcli_setup',
+          tabLabel: 'Workstation pstcli Setup (~2 mins)',
+          kind: 'cli',
+          codeBlockLabel: 'pstcli Setup',
+          steps: [
+            'Create collector_ro with Role = Operator in PowerStore Manager (Settings -> Users -> Users).',
+            'Install Dell PowerStore CLI (pstcli) on the Linux or Windows collector workstation.',
+            'Confirm HTTPS TCP 443 reachability to 192.0.2.70 (the service SSH account cannot authenticate pstcli).',
+          ],
+          codeBlock: `# Verify pstcli binary & TLS handshake against Cluster VIP
+pstcli -d 192.0.2.70 -u collector_ro -p "<PASS>" cluster show`,
+        },
+      ],
+      verifyTabLabel: '1-Minute pstcli Verification',
+      verifyProbes: [
+        {
+          label: '1. Query cluster identity via pstcli',
+          command: 'pstcli -d 192.0.2.70 -u collector_ro -p "<PASS>" cluster show',
+        },
+        {
+          label: '2. Query appliance inventory via pstcli',
+          command: 'pstcli -d 192.0.2.70 -u collector_ro -p "<PASS>" appliance show',
+        },
+      ],
+    },
+    web_ui: {
+      portTitle: 'HTTPS TCP 443 (Browser)',
+      portSub: 'PowerStore Manager HTML5 web console over HTTPS 443.',
+      authTitle: 'Operator Browser Login',
+      authSub: 'Log into https://192.0.2.70 with Operator role for read-only visual checks & CSV exports.',
+      setupSummary: 'Verify Operator web console login and table CSV export permissions.',
+      setupOptions: [
+        {
+          id: 'ps_webui',
+          tabLabel: 'PowerStore Manager Web Console Setup (~2 mins)',
+          kind: 'gui',
+          steps: [
+            'Create collector_ro with Role = Operator in Settings -> Users -> Users.',
+            'Log into https://192.0.2.70 using collector_ro in a browser.',
+            'Use Dashboard, Storage (Volumes/Volume Groups), Hosts, Hardware, and Protection CSV export icons.',
+          ],
+        },
+      ],
+      verifyTabLabel: '1-Minute Web UI Check',
+      verifyProbes: [
+        {
+          label: 'Confirm PowerStore Manager HTTPS 443 responds cleanly',
+          command: 'curl -skI https://192.0.2.70/',
+        },
+      ],
+    },
+  },
+
   onboardingGuide: {
     cliFirst: false,
     guiTabLabel: 'Option 1: PowerStore Manager Web UI (~2 mins)',

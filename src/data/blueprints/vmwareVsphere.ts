@@ -79,6 +79,129 @@ Option 3: RVTools 4.8.2 Zero-Script Export (GUI or Batch CLI)
     },
   },
 
+  methodRequirements: {
+    vcf_powercli: {
+      portTitle: 'HTTPS TCP 443 (vSphere SOAP API)',
+      portSub: 'Single outbound HTTPS 443 port from collector workstation to vCenter Server or standalone ESXi host.',
+      authTitle: 'Connect-VIServer Session (SSO / Local Read-Only)',
+      authSub: 'Read-Only role (+ optional Global -> Licenses); Disconnect-VIServer closes session cleanly.',
+      setupSummary: 'Assign Read-Only (+ Global.Licenses) in vSphere Client, install VCF.PowerCLI, and run TestOnly connectivity probe.',
+      setupOptions: [
+        {
+          id: 'vs_role_ui',
+          tabLabel: 'Step 1: vSphere Client Read-Only Role (~2 mins)',
+          kind: 'gui',
+          codeBlockLabel: 'Least-Privilege Role Matrix',
+          steps: [
+            'Log in to the vSphere Client (https://VC-PROD-01.corp.local/ui) with SSO Administrator rights.',
+            'Administration -> Access Control -> Roles -> highlight Read-only and click Clone -> name it Infra-Collector-RO.',
+            'Check ONLY Global -> Licenses (if capturing vCenter/ESXi license entitlements).',
+            'Assign svc_infraro@vsphere.local on vCenter root with Propagate to children checked.',
+          ],
+          codeBlock: `- Built-in Base Role: Read-only
+- Optional Addition:  Global -> Licenses
+- Root Propagation:   VC-PROD-01.corp.local [Propagate to children: ON]`,
+        },
+        {
+          id: 'vs_powercli_setup',
+          tabLabel: 'Step 2: Workstation VCF.PowerCLI Setup',
+          kind: 'cli',
+          codeBlockLabel: 'PowerShell 5.1 / 7+',
+          steps: [
+            'Install Broadcom VCF.PowerCLI (or legacy VMware.PowerCLI) under CurrentUser scope.',
+            'Configure InvalidCertificateAction Ignore if vCenter uses an internal self-signed cert.',
+            'Run .\\collect_vsphere_powercli.ps1 -Server VC-PROD-01.corp.local -TestOnly before full capture.',
+          ],
+          codeBlock: `Install-Module -Name VCF.PowerCLI -Scope CurrentUser -Force -AllowClobber
+Set-PowerCLIConfiguration -InvalidCertificateAction Ignore -Scope User -Confirm:$false
+.\\collect_vsphere_powercli.ps1 -Server VC-PROD-01.corp.local -TestOnly`,
+        },
+      ],
+      verifyTabLabel: '1-Minute PowerCLI Verification',
+      verifyProbes: [
+        {
+          label: '1. Read-Only Session & Version Probe (connect + immediate disconnect)',
+          command:
+            'Connect-VIServer -Server 192.0.2.40 -Credential (Get-Credential); $global:DefaultVIServer | Select-Object Name, Version, Build; Disconnect-VIServer * -Confirm:$false',
+        },
+        {
+          label: '2. FC HBA Hex WWN Sanity Check (verifies 64-bit UInt64 -> colon hex)',
+          command:
+            'Get-VMHostHba -Type FibreChannel | Select-Object Device, @{N="PortWWN";E={"{0:x16}" -f [uint64]$_.PortWorldWideName -replace "(.{2})(?!$)","$1:"}}',
+        },
+      ],
+    },
+    rvtools: {
+      portTitle: 'HTTPS TCP 443 (Desktop GUI / CLI -> vCenter)',
+      portSub: 'Windows desktop utility connecting over HTTPS 443; -BypassSSLCheck handles internal certificates.',
+      authTitle: 'vSphere SSO Login / Encrypted CLI Hash (-p)',
+      authSub: 'Interactive Read-Only SSO login in GUI or RVToolsPasswordEncryption.exe AES hash passed with -p.',
+      setupSummary: 'Verify Read-Only (+ Global.Licenses) SSO login and run Dell RVTools 4.8.2 GUI or silent ExportAll2xlsx.',
+      setupOptions: [
+        {
+          id: 'vs_rvtools_gui',
+          tabLabel: 'Option 1: RVTools 4.8.2 Interactive GUI (~2 mins)',
+          kind: 'gui',
+          steps: [
+            'Launch RVTools 4.8.2 on Windows workstation with HTTPS TCP 443 reachability to vCenter.',
+            'Enter VC-PROD-01.corp.local (192.0.2.40) and sign in with svc_infraro@vsphere.local (Read-Only + Global.Licenses).',
+            'Select File -> Export all to excel (.xlsx) to capture all 20 workbook tabs cleanly.',
+          ],
+        },
+        {
+          id: 'vs_rvtools_cli',
+          tabLabel: 'Option 2: RVTools 4.8.2 Silent Batch CLI',
+          kind: 'cli',
+          codeBlockLabel: 'Windows Batch CLI',
+          steps: [
+            'Encrypt password once using RVToolsPasswordEncryption.exe.',
+            'Run ExportAll2xlsx with -BypassSSLCheck to produce rvtools_export.xlsx automatically.',
+          ],
+          codeBlock: `"C:\\Program Files (x86)\\Dell\\RVTools\\RVTools.exe" -s VC-PROD-01.corp.local -u svc_infraro@vsphere.local -p _encrypted_pwd_token -c ExportAll2xlsx -d "C:\\Temp\\RVTools" -f "rvtools_export.xlsx" -BypassSSLCheck`,
+        },
+      ],
+      verifyTabLabel: '1-Minute RVTools Verification',
+      verifyProbes: [
+        {
+          label: '1. Confirm HTTPS TCP 443 reachability to vCenter from Windows workstation',
+          command: 'Test-NetConnection -ComputerName 192.0.2.40 -Port 443',
+        },
+        {
+          label: '2. Quick 1-tab test export (ExportvInfo2xlsx)',
+          command:
+            '"C:\\Program Files (x86)\\Dell\\RVTools\\RVTools.exe" -s 192.0.2.40 -u svc_infraro@vsphere.local -p _encrypted_pwd_token -c ExportvInfo2xlsx -d "C:\\Temp\\RVTools" -f "test_vinfo.xlsx" -BypassSSLCheck',
+        },
+      ],
+    },
+    vcenter_rest: {
+      portTitle: 'HTTPS TCP 443 (/api/* REST)',
+      portSub: 'REST JSON over HTTPS 443 to vCenter Server Appliance (standalone ESXi lacks /api/vcenter/*).',
+      authTitle: 'POST /api/session -> vmware-api-session-id',
+      authSub: 'Basic Auth once for session token -> header vmware-api-session-id -> mandatory DELETE /api/session.',
+      setupSummary: 'Provision Read-Only SSO account on vCenter Server and test POST/GET/DELETE session REST lifecycle.',
+      setupOptions: [
+        {
+          id: 'vs_rest_setup',
+          tabLabel: 'vCenter Appliance REST Scope (~2 mins)',
+          kind: 'gui',
+          steps: [
+            'Ensure target is vCenter Server Appliance (standalone ESXi hosts do not expose /api/vcenter/*).',
+            'Assign svc_infraro@vsphere.local Read-Only role at vCenter root with Propagate to children enabled.',
+            'Note: HBA WWPNs, SCSI LUN NAAs, multipathing, snapshots, and licenses are omitted from vCenter REST /api/* (shown Red UNMAPPED in Report — use PowerCLI or RVTools for 100% coverage).',
+          ],
+        },
+      ],
+      verifyTabLabel: '1-Minute REST Session Verification (curl)',
+      verifyProbes: [
+        {
+          label: 'vCenter REST Quick Auth + Version GET + Mandatory DELETE Session',
+          command:
+            'SID=$(curl -sk -X POST -u svc_infraro@vsphere.local https://192.0.2.40/api/session | tr -d \'"\') && curl -sk -H "vmware-api-session-id: $SID" https://192.0.2.40/api/appliance/system/version && curl -sk -X DELETE -H "vmware-api-session-id: $SID" https://192.0.2.40/api/session',
+        },
+      ],
+    },
+  },
+
   onboardingGuide: {
     cliFirst: false,
     guiTabLabel: 'Option 1: vSphere Client Read-Only Role Setup (2 Mins)',

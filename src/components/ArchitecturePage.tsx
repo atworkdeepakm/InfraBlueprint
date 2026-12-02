@@ -2280,8 +2280,495 @@ export function ArchitecturePage({
         <text x="986" y="486" fill={textMain} fontSize="12" fontWeight="700">Remote Copy, QoS &amp; EOL</text>
         <text x="986" y="504" fill={textSub} fontSize="10.5">RCG_SQL_DR · Peer Persistence</text>
         <text x="986" y="522" fill={accentEmerald} fontSize="10" fontWeight="600">QoS Limits + Alerts / Patches</text>
-        <text x="986" y="542" fill={textSub} fontSize="10">External DB: Hardware EOSL</text>
-        <text x="986" y="562" fill={textSub} fontSize="9.5">/remotecopygroups + /qos</text>
+        <text x="986" y="542" fill={textSub} fontSize="10">External DB: Warranty / EOSL</text>
+        <text x="986" y="562" fill={textSub} fontSize="9.5">/replication-sets + /alerts</text>
+      </svg>
+    );
+  };
+
+  const renderHpeMsaSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const cardSoft = '#f1f5f9';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.78)';
+    const border = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentSlate = '#334155';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="HPE MSA 2070, 2060, and 2050 Dual-Controller Architecture"
+      >
+        <defs>
+          <marker id="msa-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+          <marker id="msa-arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentEmerald} />
+          </marker>
+          <marker id="msa-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentCyan} />
+          </marker>
+        </defs>
+
+        <rect width="1240" height="620" rx="12" fill={bg} />
+
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          HPE MSA {view.tier.shortName ?? view.tier.name} — US SMB SAN Architecture
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11.5">
+          {view.version.label} · HPE-MSA-01 (192.0.2.98 / .99 · Midplane 2S6650A001) · monitor Role · 512B Blocks
+        </text>
+
+        {/* Top Control Plane */}
+        <rect x="24" y="64" width="1192" height="144" rx="10" fill={laneTopBg} stroke={accentIndigo} strokeOpacity="0.35" strokeWidth="1.2" />
+        <text x="40" y="84" fill={accentIndigo} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          MANAGEMENT CONTROL PLANE (HTTPS 443 NATIVE API sessionKey + datatype:json | SSH 22 · monitor + wbi ROLE)
+        </text>
+
+        <rect x="44" y="96" width="275" height="96" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.6" />
+        <text x="60" y="120" fill={textMain} fontSize="12.5" fontWeight="700">Collector Script (Python / Bash)</text>
+        <text x="60" y="138" fill={textSub} fontSize="10.5">API: collect_msa_api.py (--pace 0.3s)</text>
+        <text x="60" y="153" fill={textSub} fontSize="10.5">SSH: collect_msa_cli.sh (pager off)</text>
+        <text x="60" y="174" fill={accentEmerald} fontSize="10" fontWeight="600">
+          Mandatory GET /api/exit in finally:
+        </text>
+
+        <line x1="319" y1="144" x2="430" y2="144" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#msa-arrow)" />
+        <rect x="326" y="118" width="98" height="20" rx="4" fill={cardBg} />
+        <text x="375" y="132" textAnchor="middle" fill={accentIndigo} fontSize="9.5" fontWeight="700">HTTPS 443 / SSH</text>
+        <text x="375" y="162" textAnchor="middle" fill={textSub} fontSize="8.5">SHA256 user_pass</text>
+        <text x="375" y="174" textAnchor="middle" fill={textSub} fontSize="8.5">(or --ldap Basic)</text>
+
+        <rect x="438" y="100" width="258" height="88" rx="8" fill={cardBg} stroke={border} strokeWidth="1.4" />
+        <text x="454" y="124" fill={textMain} fontSize="12.5" fontWeight="700">Dual Mgmt Controllers A &amp; B</text>
+        <text x="454" y="142" fill={textSub} fontSize="10.5">Ctl A: 192.0.2.98 · Ctl B: 192.0.2.99</text>
+        <text x="454" y="160" fill={accentCyan} fontSize="10" fontWeight="600">Role: monitor (interfaces wbi,cli)</text>
+        <text x="454" y="176" fill={textSub} fontSize="9.5">Single reused sessionKey (datatype: json)</text>
+
+        <line x1="696" y1="144" x2="762" y2="144" stroke={accentEmerald} strokeWidth="2" markerEnd="url(#msa-arrow-green)" />
+        <text x="729" y="136" textAnchor="middle" fill={accentEmerald} fontSize="9.5" fontWeight="700">datatype:json</text>
+
+        <rect x="770" y="94" width="428" height="100" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.8" />
+        <text x="786" y="116" fill={textMain} fontSize="12.5" fontWeight="700">
+          MSA Native API (/api/show/*) + Smart Assist 4.0.1
+        </text>
+        <rect x="786" y="126" width="256" height="32" rx="6" fill={cardSoft} stroke={border} strokeWidth="1" />
+        <text x="796" y="146" fill={textMain} fontSize="10.5" fontWeight="600">
+          26 GET /api/show/* (Gen 5/6/7) + Redfish
+        </text>
+        <rect x="1052" y="126" width="132" height="32" rx="6" fill="#ecfdf5" stroke={accentEmerald} strokeWidth="1" />
+        <text x="1118" y="140" textAnchor="middle" fill={accentEmerald} fontSize="9.5" fontWeight="700">512-Byte Blocks!</text>
+        <text x="1118" y="152" textAnchor="middle" fill={accentEmerald} fontSize="9.5" fontWeight="700">midplane-serial</text>
+        <text x="786" y="180" fill={textSub} fontSize="10">
+          SMU v4 Web UI + MSA Health Check Log Bundle · Gen 5 uses Native API/CLI
+        </text>
+
+        <line x1="620" y1="208" x2="620" y2="256" stroke={accentIndigo} strokeWidth="1.8" strokeDasharray="5,3" markerEnd="url(#msa-arrow)" />
+
+        {/* Center Dual-Controller Storage Core */}
+        <rect x="24" y="232" width="1192" height="170" rx="10" fill={laneMidBg} stroke={border} strokeWidth="1.2" />
+        <text x="40" y="252" fill={accentSlate} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          DUAL-CONTROLLER STORAGE CORE (CONTROLLERS A/B -&gt; ENCLOSURES &amp; DRIVES -&gt; MSA-DP+ &amp; TIERING -&gt; POOLS &amp; VOLUMES)
+        </text>
+
+        <rect x="44" y="268" width="275" height="118" rx="8" fill={cardBg} stroke={accentSlate} strokeWidth="1.6" />
+        <text x="60" y="292" fill={textMain} fontSize="12" fontWeight="700">Controllers A &amp; B + Enclosures</text>
+        <text x="60" y="310" fill={textSub} fontSize="10.5">Active-Active ULP · Midplane 2S6650A001</text>
+        <text x="60" y="328" fill={accentIndigo} fontSize="10" fontWeight="600">Disk Revision Check (e.g. HPD9 SSD FW)</text>
+        <text x="60" y="346" fill={textSub} fontSize="10">SSD Wear % · FRUs · Fans · Sensors</text>
+        <text x="60" y="366" fill={textSub} fontSize="9.5">/controllers · /enclosures · /disks · /frus</text>
+
+        <line x1="319" y1="327" x2="358" y2="327" stroke={accentIndigo} strokeWidth="1.8" markerEnd="url(#msa-arrow)" />
+
+        <rect x="366" y="268" width="390" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="382" y="292" fill={textMain} fontSize="12" fontWeight="700">Disk Groups (MSA-DP+ / Tiering) -&gt; Pools A &amp; B</text>
+        <text x="382" y="310" fill={textSub} fontSize="10.5">dg_msadp_01 (MSA-DP+ · Performance / Std / Archive)</text>
+        <text x="382" y="328" fill={accentEmerald} fontSize="10" fontWeight="600">Pools A &amp; B (29.0 TiB Total · Thresholds 50/75/90%)</text>
+        <text x="382" y="346" fill={textSub} fontSize="10">Gen 5 uses RAID 1/5/6/10 (No MSA-DP+)</text>
+        <text x="382" y="366" fill={textSub} fontSize="9.5">/pools + /disk-groups + /license (ADS)</text>
+
+        <line x1="756" y1="327" x2="796" y2="327" stroke={accentEmerald} strokeWidth="1.8" markerEnd="url(#msa-arrow-green)" />
+
+        <rect x="804" y="268" width="394" height="118" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.5" />
+        <text x="820" y="292" fill={textMain} fontSize="12" fontWeight="700">Thin Volumes &amp; Snapshots</text>
+        <text x="820" y="310" fill={textSub} fontSize="10.5">VOL-VMFS-01 (4.0 TiB) · VOL-SQL-01 (2.0 TiB)</text>
+        <text x="820" y="328" fill={accentEmerald} fontSize="10" fontWeight="600">Filter volume-type != snapshot · WWN 600c0ff...</text>
+        <text x="820" y="346" fill={textSub} fontSize="10">Tier Affinity (Performance / No Affinity)</text>
+        <text x="820" y="366" fill={textSub} fontSize="9.5">/volumes + /snapshots + /volume-statistics</text>
+
+        <line x1="219" y1="386" x2="219" y2="458" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#msa-arrow-cyan)" />
+        <line x1="1001" y1="386" x2="1001" y2="458" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#msa-arrow-cyan)" />
+
+        {/* Bottom Front-End SAN Plane */}
+        <rect x="24" y="422" width="1192" height="174" rx="10" fill={laneBotBg} stroke={accentCyan} strokeOpacity="0.4" strokeWidth="1.2" />
+        <text x="40" y="444" fill={accentCyan} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          FRONT-END CONNECTIVITY &amp; LIFECYCLE (LUN MAPS -&gt; PORTS A1..B4 -&gt; INITIATORS / HOST GROUPS -&gt; HPE a00130838en_us DB)
+        </text>
+
+        <rect x="44" y="462" width="275" height="116" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.5" />
+        <text x="60" y="486" fill={textMain} fontSize="12.5" fontWeight="700">LUN Mappings (maps.json)</text>
+        <text x="60" y="504" fill={textSub} fontSize="10.5">VOL-VMFS-01 -&gt; LUN 0 (RW)</text>
+        <text x="60" y="522" fill={accentCyan} fontSize="10" fontWeight="600">VOL-SQL-01 -&gt; LUN 1 (RW)</text>
+        <text x="60" y="542" fill={textSub} fontSize="10">Bound to Ports A1,A2,B1,B2</text>
+        <text x="60" y="562" fill={textSub} fontSize="9.5">/maps (volume-view[])</text>
+
+        <line x1="319" y1="520" x2="352" y2="520" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#msa-arrow-cyan)" />
+
+        <rect x="360" y="462" width="270" height="116" rx="8" fill={cardBg} stroke={border} strokeWidth="1.4" />
+        <text x="376" y="486" fill={textMain} fontSize="12.5" fontWeight="700">Ports A1–A4 / B1–B4</text>
+        <text x="376" y="504" fill={textSub} fontSize="10.5">FC 32G (207000c0ff510001)</text>
+        <text x="376" y="522" fill={accentIndigo} fontSize="10" fontWeight="600">iSCSI 25/10G · Direct SAS 12G</text>
+        <text x="376" y="542" fill={textSub} fontSize="10">9,120 IOPS · 280 us avg rsp</text>
+        <text x="376" y="562" fill={textSub} fontSize="9.5">/ports + /host-port-statistics</text>
+
+        <line x1="630" y1="520" x2="664" y2="520" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#msa-arrow-cyan)" />
+
+        <rect x="672" y="462" width="265" height="116" rx="8" fill={cardBg} stroke={border} strokeWidth="1.4" />
+        <text x="688" y="486" fill={textMain} fontSize="12.5" fontWeight="700">Initiators &amp; Host Groups</text>
+        <text x="688" y="504" fill={textSub} fontSize="10.5">HG-ESXI-PROD (ProLiant / ESXi)</text>
+        <text x="688" y="522" fill={accentIndigo} fontSize="10" fontWeight="600">WWPN 21000024ff31d001</text>
+        <text x="688" y="542" fill={textSub} fontSize="10">iqn.1998-01.com.vmware:esxi-01</text>
+        <text x="688" y="562" fill={textSub} fontSize="9.5">/initiators + /host-groups</text>
+
+        <line x1="937" y1="520" x2="964" y2="520" stroke={accentIndigo} strokeWidth="1.8" markerEnd="url(#msa-arrow)" />
+
+        <rect x="970" y="462" width="228" height="116" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="986" y="486" fill={textMain} fontSize="12" fontWeight="700">Remote Snap &amp; HPE EOL</text>
+        <text x="986" y="504" fill={textSub} fontSize="10.5">RSNAP-SQL-DR + Alerts</text>
+        <text x="986" y="522" fill={accentEmerald} fontSize="10" fontWeight="600">HPE a00130838en_us Track</text>
+        <text x="986" y="542" fill={textSub} fontSize="10">External DB: EOSL / SSD Rev</text>
+        <text x="986" y="562" fill={textSub} fontSize="9.5">/replication-sets + /alerts</text>
+      </svg>
+    );
+  };
+
+  const renderHpeNimbleAlletra6kSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.78)';
+    const border = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentSlate = '#334155';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="HPE Nimble Storage and Alletra 5000 6000 Architecture"
+      >
+        <defs>
+          <marker id="nmb-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+          <marker id="nmb-arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentEmerald} />
+          </marker>
+          <marker id="nmb-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentCyan} />
+          </marker>
+        </defs>
+
+        <rect width="1240" height="620" rx="12" fill={bg} />
+
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          HPE Nimble / Alletra 5000 &amp; 6000 ({view.tier.shortName ?? view.tier.name}) — NimbleOS Architecture
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11.5">
+          {view.version.label} · GRP-NIMBLE-01 / NMB-AF40-01 (192.0.2.99:5392 · AF-20260001) · guest Role · Excl. Alletra 9000/MP (WSAPI 443)
+        </text>
+
+        {/* Top Control Plane */}
+        <rect x="24" y="64" width="1192" height="144" rx="10" fill={laneTopBg} stroke={accentIndigo} strokeOpacity="0.35" strokeWidth="1.2" />
+        <text x="40" y="84" fill={accentIndigo} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          MANAGEMENT CONTROL PLANE (HTTPS TCP 5392 REST v1 X-Auth-Token | SSH TCP 22 CLI · READ-ONLY guest ROLE)
+        </text>
+
+        <rect x="44" y="96" width="268" height="96" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.6" />
+        <text x="60" y="120" fill={textMain} fontSize="12.5" fontWeight="700">Collector Script (Python / Bash)</text>
+        <text x="60" y="138" fill={textSub} fontSize="10.5">File 1: nimble_endpoints.txt (22)</text>
+        <text x="60" y="156" fill={accentIndigo} fontSize="10.5" fontWeight="600">File 2: collect_nimble_api.py (.sh)</text>
+        <text x="60" y="174" fill={textSub} fontSize="10">guest role (never admin / poweruser)</text>
+
+        <line x1="312" y1="144" x2="348" y2="144" stroke={accentIndigo} strokeWidth="1.8" markerEnd="url(#nmb-arrow)" />
+
+        <rect x="356" y="96" width="286" height="96" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.6" />
+        <text x="372" y="120" fill={textMain} fontSize="12.5" fontWeight="700">Group Leader REST API (:5392)</text>
+        <text x="372" y="138" fill={textSub} fontSize="10.5">POST :5392/v1/tokens -&gt; X-Auth-Token</text>
+        <text x="372" y="156" fill={accentEmerald} fontSize="10" fontWeight="600">startRow=0&amp;pageSize=500 · 403 users skip</text>
+        <text x="372" y="174" fill={textSub} fontSize="10">finally: DELETE /v1/tokens/&#123;data.id&#125;</text>
+
+        <line x1="642" y1="144" x2="678" y2="144" stroke={accentIndigo} strokeWidth="1.8" markerEnd="url(#nmb-arrow)" />
+
+        <rect x="686" y="96" width="268" height="96" rx="8" fill={cardBg} stroke={accentSlate} strokeWidth="1.5" />
+        <text x="702" y="120" fill={textMain} fontSize="12.5" fontWeight="700">Active / Standby Controllers</text>
+        <text x="702" y="138" fill={textSub} fontSize="10.5">Ctrlr A (active) · Ctrlr B (standby)</text>
+        <text x="702" y="156" fill={accentIndigo} fontSize="10" fontWeight="600">192.0.2.98 / .99 · NVMe Cache Cards</text>
+        <text x="702" y="174" fill={textSub} fontSize="10">/v1/arrays/detail + /controllers/detail</text>
+
+        <rect x="974" y="96" width="222" height="96" rx="8" fill={cardBg} stroke={border} strokeWidth="1.4" />
+        <text x="990" y="120" fill={textMain} fontSize="12" fontWeight="700">OS &amp; Family Boundary</text>
+        <text x="990" y="138" fill={accentEmerald} fontSize="10" fontWeight="600">Nimble + Alletra 5000 / 6000</text>
+        <text x="990" y="156" fill={textSub} fontSize="10">Separate from Alletra 9000/MP</text>
+        <text x="990" y="174" fill={textSub} fontSize="10">Web UI TCP 443 · REST TCP 5392</text>
+
+        {/* Middle Storage & Volume Plane */}
+        <rect x="24" y="226" width="1192" height="176" rx="10" fill={laneMidBg} stroke={accentEmerald} strokeOpacity="0.35" strokeWidth="1.2" />
+        <text x="40" y="246" fill={accentEmerald} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          CASL POOL EFFICIENCY &amp; MIXED UNIT BLOCK PLANE (POOLS/DISKS IN BYTES vs VOLUMES.SIZE IN MiB!)
+        </text>
+
+        <line x1="820" y1="192" x2="820" y2="262" stroke={accentIndigo} strokeWidth="1.8" markerEnd="url(#nmb-arrow)" />
+
+        <rect x="44" y="266" width="350" height="120" rx="8" fill={cardBg} stroke={accentSlate} strokeWidth="1.5" />
+        <text x="60" y="290" fill={textMain} fontSize="12.5" fontWeight="700">Shelves &amp; Drives (Bytes / 1024^3)</text>
+        <text x="60" y="308" fill={textSub} fontSize="10.5">Head Shelf SH-20260001 (PSU/Fan/Temp OK)</text>
+        <text x="60" y="326" fill={accentIndigo} fontSize="10" fontWeight="600">NVMe / SAS SSDs · FW: GPJA0H3Q (Bytes)</text>
+        <text x="60" y="346" fill={textSub} fontSize="10">Triple+ Parity RAID + Flash Cache</text>
+        <text x="60" y="366" fill={textSub} fontSize="9.5">/v1/shelves/detail + /v1/disks/detail</text>
+
+        <line x1="394" y1="326" x2="432" y2="326" stroke={accentEmerald} strokeWidth="1.8" markerEnd="url(#nmb-arrow-green)" />
+
+        <rect x="440" y="266" width="330" height="120" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.5" />
+        <text x="456" y="290" fill={textMain} fontSize="12.5" fontWeight="700">Storage Pools &amp; Folders (Bytes)</text>
+        <text x="456" y="308" fill={textSub} fontSize="10.5">Pool default: 20.0 TiB (Bytes / 1024^3)</text>
+        <text x="456" y="326" fill={accentEmerald} fontSize="10" fontWeight="600">Inline DRR 3.93x (Dedupe 2.34x · Comp 1.68x)</text>
+        <text x="456" y="346" fill={textSub} fontSize="10">Folder /FLD-VMWARE (vvol · 10 TiB Limit)</text>
+        <text x="456" y="366" fill={textSub} fontSize="9.5">/v1/pools/detail + /v1/folders/detail</text>
+
+        <line x1="770" y1="326" x2="808" y2="326" stroke={accentEmerald} strokeWidth="1.8" markerEnd="url(#nmb-arrow-green)" />
+
+        <rect x="816" y="266" width="380" height="120" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.5" />
+        <text x="832" y="290" fill={textMain} fontSize="12.5" fontWeight="700">Volumes, VolColls &amp; Snapshots</text>
+        <text x="832" y="308" fill={textSub} fontSize="10.5">VOL-VMFS-01 (serial 5596fd1d...0001)</text>
+        <text x="832" y="326" fill={accentEmerald} fontSize="10" fontWeight="600">size = MiB (/1024) | vol_usage = Bytes (/1024^3)</text>
+        <text x="832" y="346" fill={textSub} fontSize="10">VC-VMWARE-HOURLY + avg_stats_last_5mins IOPS</text>
+        <text x="832" y="366" fill={textSub} fontSize="9.5">/v1/volumes/detail + /snapshots + /volume_collections</text>
+
+        <line x1="219" y1="386" x2="219" y2="458" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#nmb-arrow-cyan)" />
+        <line x1="1006" y1="386" x2="1006" y2="458" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#nmb-arrow-cyan)" />
+
+        {/* Bottom SAN, Replication & Lifecycle Plane */}
+        <rect x="24" y="422" width="1192" height="174" rx="10" fill={laneBotBg} stroke={accentCyan} strokeOpacity="0.4" strokeWidth="1.2" />
+        <text x="40" y="444" fill={accentCyan} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          HOST MAPPINGS, PORTS, REPLICATION &amp; LIFECYCLE (ACRs -&gt; FC/ETH PORTS -&gt; DR PARTNERS -&gt; HPE EOSL DB)
+        </text>
+
+        <rect x="44" y="462" width="275" height="116" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.5" />
+        <text x="60" y="486" fill={textMain} fontSize="12.5" fontWeight="700">Initiator Groups &amp; ACRs</text>
+        <text x="60" y="504" fill={textSub} fontSize="10.5">IG-ESXI-PROD (VMware · FC+iSCSI)</text>
+        <text x="60" y="522" fill={accentCyan} fontSize="10" fontWeight="600">VOL-VMFS-01 (LUN 0) · SQL (LUN 1)</text>
+        <text x="60" y="542" fill={textSub} fontSize="10">WWPN 21:00:00:24:ff:31:d0:01</text>
+        <text x="60" y="562" fill={textSub} fontSize="9.5">/initiator_groups + /access_control_records</text>
+
+        <line x1="319" y1="520" x2="352" y2="520" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#nmb-arrow-cyan)" />
+
+        <rect x="360" y="462" width="275" height="116" rx="8" fill={cardBg} stroke={border} strokeWidth="1.4" />
+        <text x="376" y="486" fill={textMain} fontSize="12.5" fontWeight="700">FC / Eth Ports &amp; Subnets</text>
+        <text x="376" y="504" fill={textSub} fontSize="10.5">FC 32G: 56:c9:ce:90:5d:ba:40:01</text>
+        <text x="376" y="522" fill={accentIndigo} fontSize="10" fontWeight="600">iSCSI eth2 192.0.2.100 (VLAN 110)</text>
+        <text x="376" y="542" fill={textSub} fontSize="10">MTU 9000 · PRLI Sessions Active</text>
+        <text x="376" y="562" fill={textSub} fontSize="9.5">/fibre_channel_* + /subnets/detail</text>
+
+        <line x1="635" y1="520" x2="668" y2="520" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#nmb-arrow-cyan)" />
+
+        <rect x="676" y="462" width="258" height="116" rx="8" fill={cardBg} stroke={border} strokeWidth="1.4" />
+        <text x="692" y="486" fill={textMain} fontSize="12.5" fontWeight="700">DR Partners &amp; Alarms</text>
+        <text x="692" y="504" fill={textSub} fontSize="10.5">Partner: NMB-DR-02 (4213/4214)</text>
+        <text x="692" y="522" fill={accentIndigo} fontSize="10" fontWeight="600">Perf Policies &amp; Prot Templates</text>
+        <text x="692" y="542" fill={textSub} fontSize="10">Active / Acknowledged Alarms</text>
+        <text x="692" y="562" fill={textSub} fontSize="9.5">/replication_partners + /alarms</text>
+
+        <line x1="934" y1="520" x2="964" y2="520" stroke={accentIndigo} strokeWidth="1.8" markerEnd="url(#nmb-arrow)" />
+
+        <rect x="970" y="462" width="226" height="116" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="986" y="486" fill={textMain} fontSize="12" fontWeight="700">HPE Lifecycle &amp; EOSL DB</text>
+        <text x="986" y="504" fill={textSub} fontSize="10.5">AF40 · Serial AF-20260001</text>
+        <text x="986" y="522" fill={accentEmerald} fontSize="10" fontWeight="600">HPE nmsceol-0007en_us</text>
+        <text x="986" y="542" fill={textSub} fontSize="10">Flags 6.0.x EOSS (Jul 2024)</text>
+        <text x="986" y="562" fill={textSub} fontSize="9.5">/software_versions + External DB</text>
+      </svg>
+    );
+  };
+
+  const renderDellPowerVaultMeSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const cardSoft = '#f1f5f9';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.78)';
+    const border = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentSlate = '#334155';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="Dell PowerVault ME5 and ME4 Dual-Controller Architecture"
+      >
+        <defs>
+          <marker id="me5-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+          <marker id="me5-arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentEmerald} />
+          </marker>
+          <marker id="me5-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentCyan} />
+          </marker>
+        </defs>
+
+        <rect width="1240" height="620" rx="12" fill={bg} />
+
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          Dell PowerVault ME5 / ME4 ({view.tier.shortName ?? view.tier.name}) — US SMB SAN Architecture
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11.5">
+          {view.version.label} · PV-ME5-01 (192.0.2.75 / .76 · Tag ME50241) · monitor Role · 512B Block Conversion
+        </text>
+
+        {/* Top Control Plane */}
+        <rect x="24" y="64" width="1192" height="144" rx="10" fill={laneTopBg} stroke={accentIndigo} strokeOpacity="0.35" strokeWidth="1.2" />
+        <text x="40" y="84" fill={accentIndigo} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          MANAGEMENT CONTROL PLANE (HTTPS 443 NATIVE API sessionKey + datatype:json | SSH 22 · monitor ROLE)
+        </text>
+
+        <rect x="44" y="96" width="275" height="96" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.6" />
+        <text x="60" y="120" fill={textMain} fontSize="12.5" fontWeight="700">Collector Script (Python / Bash)</text>
+        <text x="60" y="138" fill={textSub} fontSize="10.5">API: collect_me5_api.py (--pace 0.3s)</text>
+        <text x="60" y="153" fill={textSub} fontSize="10.5">SSH: collect_me5_cli.sh (pager off)</text>
+        <text x="60" y="174" fill={accentEmerald} fontSize="10" fontWeight="600">
+          Mandatory GET /api/exit in finally:
+        </text>
+
+        <line x1="319" y1="144" x2="430" y2="144" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#me5-arrow)" />
+        <rect x="326" y="118" width="98" height="20" rx="4" fill={cardBg} />
+        <text x="375" y="132" textAnchor="middle" fill={accentIndigo} fontSize="9.5" fontWeight="700">HTTPS 443 / SSH</text>
+        <text x="375" y="162" textAnchor="middle" fill={textSub} fontSize="8.5">SHA256 user_pass</text>
+        <text x="375" y="174" textAnchor="middle" fill={textSub} fontSize="8.5">(or --ldap Basic)</text>
+
+        <rect x="438" y="100" width="258" height="88" rx="8" fill={cardBg} stroke={border} strokeWidth="1.4" />
+        <text x="454" y="124" fill={textMain} fontSize="12.5" fontWeight="700">Dual Mgmt Controllers A &amp; B</text>
+        <text x="454" y="142" fill={textSub} fontSize="10.5">Ctl A: 192.0.2.75 · Ctl B: 192.0.2.76</text>
+        <text x="454" y="160" fill={accentCyan} fontSize="10" fontWeight="600">Role: monitor (api,cli,wbi · base 2)</text>
+        <text x="454" y="176" fill={textSub} fontSize="9.5">Single reused sessionKey (KB 000523477)</text>
+
+        <line x1="696" y1="144" x2="762" y2="144" stroke={accentEmerald} strokeWidth="2" markerEnd="url(#me5-arrow-green)" />
+        <text x="729" y="136" textAnchor="middle" fill={accentEmerald} fontSize="9.5" fontWeight="700">datatype:json</text>
+
+        <rect x="770" y="94" width="428" height="100" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.8" />
+        <text x="786" y="116" fill={textMain} fontSize="12.5" fontWeight="700">
+          ME5 Native API Engine (/api/show/* 1:1 with CLI)
+        </text>
+        <rect x="786" y="126" width="256" height="32" rx="6" fill={cardSoft} stroke={border} strokeWidth="1" />
+        <text x="796" y="146" fill={textMain} fontSize="10.5" fontWeight="600">
+          27 GET /api/show/* + Service Tag &amp; Stats
+        </text>
+        <rect x="1052" y="126" width="132" height="32" rx="6" fill="#ecfdf5" stroke={accentEmerald} strokeWidth="1" />
+        <text x="1118" y="140" textAnchor="middle" fill={accentEmerald} fontSize="9.5" fontWeight="700">512-Byte Blocks!</text>
+        <text x="1118" y="152" textAnchor="middle" fill={accentEmerald} fontSize="9.5" fontWeight="700">*-numeric * 512</text>
+        <text x="786" y="180" fill={textSub} fontSize="10">
+          Runtime schema check on live array: GET /api/help &amp; /api/meta
+        </text>
+
+        <line x1="620" y1="208" x2="620" y2="256" stroke={accentIndigo} strokeWidth="1.8" strokeDasharray="5,3" markerEnd="url(#me5-arrow)" />
+
+        {/* Center Dual-Controller Storage Core */}
+        <rect x="24" y="232" width="1192" height="170" rx="10" fill={laneMidBg} stroke={border} strokeWidth="1.2" />
+        <text x="40" y="252" fill={accentSlate} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          DUAL-CONTROLLER STORAGE CORE (CONTROLLERS A/B -&gt; ENCLOSURES &amp; DISKS -&gt; ADAPT/RAID DISK GROUPS -&gt; POOLS &amp; VOLUMES)
+        </text>
+
+        <rect x="44" y="268" width="275" height="118" rx="8" fill={cardBg} stroke={accentSlate} strokeWidth="1.6" />
+        <text x="60" y="292" fill={textMain} fontSize="12" fontWeight="700">Controllers A &amp; B + Enclosures</text>
+        <text x="60" y="310" fill={textSub} fontSize="10.5">Active-Active ULP · 16GB Cache/Ctl</text>
+        <text x="60" y="328" fill={accentIndigo} fontSize="10" fontWeight="600">2U12 / 2U24 / 5U84 + SAS Drives</text>
+        <text x="60" y="346" fill={textSub} fontSize="10">SSD Wear Left % · PSUs · Fans · Sensors</text>
+        <text x="60" y="366" fill={textSub} fontSize="9.5">/controllers · /enclosures · /disks · /frus</text>
+
+        <line x1="319" y1="327" x2="358" y2="327" stroke={accentIndigo} strokeWidth="1.8" markerEnd="url(#me5-arrow)" />
+
+        <rect x="366" y="268" width="390" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="382" y="292" fill={textMain} fontSize="12" fontWeight="700">Disk Groups (ADAPT / RAID) -&gt; Virtual Pools A &amp; B</text>
+        <text x="382" y="310" fill={textSub} fontSize="10.5">dg_ssd_01 (ADAPT · 22 Drives + 2 Global Spares)</text>
+        <text x="382" y="328" fill={accentEmerald} fontSize="10" fontWeight="600">Pool A Owned by Controller A (14.5 TiB Virtual)</text>
+        <text x="382" y="346" fill={textSub} fontSize="10">Never sum Disks + DGs + Pools + Volumes!</text>
+        <text x="382" y="366" fill={textSub} fontSize="9.5">/pools + /disk-groups + /pool-statistics</text>
+
+        <line x1="756" y1="327" x2="796" y2="327" stroke={accentEmerald} strokeWidth="1.8" markerEnd="url(#me5-arrow-green)" />
+
+        <rect x="804" y="268" width="394" height="118" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.5" />
+        <text x="820" y="292" fill={textMain} fontSize="12" fontWeight="700">Thin Volumes &amp; Snapshots</text>
+        <text x="820" y="310" fill={textSub} fontSize="10.5">VOL-VMFS-01 (4.0 TiB) · VOL-SQL-01 (2.0 TiB)</text>
+        <text x="820" y="328" fill={accentEmerald} fontSize="10" fontWeight="600">Filter volume-type != snapshot · WWN 600c0ff...</text>
+        <text x="820" y="346" fill={textSub} fontSize="10">Allocated Pages vs Snapshots + Vol IOPS</text>
+        <text x="820" y="366" fill={textSub} fontSize="9.5">/volumes + /snapshots + /volume-statistics</text>
+
+        <line x1="219" y1="386" x2="219" y2="458" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#me5-arrow-cyan)" />
+        <line x1="1001" y1="386" x2="1001" y2="458" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#me5-arrow-cyan)" />
+
+        {/* Bottom Front-End SAN Plane */}
+        <rect x="24" y="422" width="1192" height="174" rx="10" fill={laneBotBg} stroke={accentCyan} strokeOpacity="0.4" strokeWidth="1.2" />
+        <text x="40" y="444" fill={accentCyan} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          FRONT-END CONNECTIVITY &amp; LIFECYCLE (LUN MAPS -&gt; PORTS A0..B3 -&gt; INITIATORS / HOST GROUPS -&gt; DELL EOL DB)
+        </text>
+
+        <rect x="44" y="462" width="275" height="116" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.5" />
+        <text x="60" y="486" fill={textMain} fontSize="12.5" fontWeight="700">LUN Mappings (maps.json)</text>
+        <text x="60" y="504" fill={textSub} fontSize="10.5">VOL-VMFS-01 -&gt; LUN 0 (RW)</text>
+        <text x="60" y="522" fill={accentCyan} fontSize="10" fontWeight="600">VOL-SQL-01 -&gt; LUN 1 (RW)</text>
+        <text x="60" y="542" fill={textSub} fontSize="10">Bound to Ports A0,A1,B0,B1</text>
+        <text x="60" y="562" fill={textSub} fontSize="9.5">/maps (volume-view[])</text>
+
+        <line x1="319" y1="520" x2="352" y2="520" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#me5-arrow-cyan)" />
+
+        <rect x="360" y="462" width="270" height="116" rx="8" fill={cardBg} stroke={border} strokeWidth="1.4" />
+        <text x="376" y="486" fill={textMain} fontSize="12.5" fontWeight="700">Ports A0–A3 / B0–B3</text>
+        <text x="376" y="504" fill={textSub} fontSize="10.5">FC 32G (207000c0ff620001)</text>
+        <text x="376" y="522" fill={accentIndigo} fontSize="10" fontWeight="600">iSCSI 25G · Direct SAS 12G</text>
+        <text x="376" y="542" fill={textSub} fontSize="10">8,420 IOPS · 310 us avg rsp</text>
+        <text x="376" y="562" fill={textSub} fontSize="9.5">/ports + /host-port-statistics</text>
+
+        <line x1="630" y1="520" x2="664" y2="520" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#me5-arrow-cyan)" />
+
+        <rect x="672" y="462" width="265" height="116" rx="8" fill={cardBg} stroke={border} strokeWidth="1.4" />
+        <text x="688" y="486" fill={textMain} fontSize="12.5" fontWeight="700">Initiators &amp; Host Groups</text>
+        <text x="688" y="504" fill={textSub} fontSize="10.5">Host Group: HG-ESXI-PROD</text>
+        <text x="688" y="522" fill={accentIndigo} fontSize="10" fontWeight="600">WWPN 21000024ff31d001</text>
+        <text x="688" y="542" fill={textSub} fontSize="10">iqn.1998-01.com.vmware:esxi-01</text>
+        <text x="688" y="562" fill={textSub} fontSize="9.5">/initiators + /host-groups</text>
+
+        <line x1="937" y1="520" x2="964" y2="520" stroke={accentIndigo} strokeWidth="1.8" markerEnd="url(#me5-arrow)" />
+
+        <rect x="970" y="462" width="228" height="116" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="986" y="486" fill={textMain} fontSize="12" fontWeight="700">Repl, Alerts &amp; Dell EOL</text>
+        <text x="986" y="504" fill={textSub} fontSize="10.5">RS-SQL-DR + Event #698 DDR</text>
+        <text x="986" y="522" fill={accentEmerald} fontSize="10" fontWeight="600">Service Tag: ME50241</text>
+        <text x="986" y="542" fill={textSub} fontSize="10">External DB: Warranty / EOSL</text>
+        <text x="986" y="562" fill={textSub} fontSize="9.5">/replication-sets + /alerts</text>
       </svg>
     );
   };
@@ -2466,10 +2953,16 @@ export function ArchitecturePage({
               renderWindowsServerSvg()
             ) : view.blueprint.id === 'dell-powerstore' ? (
               renderDellPowerStoreSvg()
+            ) : view.blueprint.id === 'dell-powervault-me' ? (
+              renderDellPowerVaultMeSvg()
             ) : view.blueprint.id === 'netapp-ontap' ? (
               renderNetappOntapSvg()
             ) : view.blueprint.id === 'hpe-alletra-primera' ? (
               renderHpeAlletraPrimeraSvg()
+            ) : view.blueprint.id === 'hpe-nimble-alletra6k' ? (
+              renderHpeNimbleAlletra6kSvg()
+            ) : view.blueprint.id === 'hpe-msa' ? (
+              renderHpeMsaSvg()
             ) : view.blueprint.id === 'enterprise-linux' ? (
               renderEnterpriseLinuxSvg()
             ) : view.blueprint.id === 'server-bmc-redfish' ? (

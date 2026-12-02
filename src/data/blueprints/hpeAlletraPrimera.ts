@@ -82,6 +82,125 @@ Option 3: 1-Minute Verification Test (curl Login -> GET -> DELETE Logout)
     },
   },
 
+  methodRequirements: {
+    hpe_wsapi: {
+      portTitle: 'HTTPS TCP 443 (8080 on 3PAR)',
+      portSub: 'WSAPI v1 listens on TCP 443 on Alletra MP B10000 / 9000 / Primera (TCP 8080 on legacy 3PAR 3.3.x — verify via showwsapi).',
+      authTitle: 'X-HP3PAR-WSAPI-SessionKey + DELETE',
+      authSub: 'POST /api/v1/credentials -> capture .key -> send X-HP3PAR-WSAPI-SessionKey -> mandatory DELETE session key.',
+      setupSummary: 'Provision a browse account (Domain: all), confirm WSAPI HTTPS listener via showwsapi, and verify curl session lifecycle.',
+      setupOptions: [
+        {
+          id: 'hpe_wsapi_cli',
+          tabLabel: 'Storage CLI: Create browse User & Check showwsapi (~2 mins)',
+          kind: 'cli',
+          codeBlockLabel: 'HPE Array CLI (3paradm)',
+          steps: [
+            'Verify the target array is Alletra Storage MP B10000, Alletra 9000, or Primera (Alletra 5000/6000 runs NimbleOS and is excluded).',
+            'Create read-only user collector_ro with role browse across Domain: all.',
+            'Run showwsapi to verify State: Active, HTTPS_State: Enabled, and HTTPS_Port (443 vs 8080 on 3PAR).',
+          ],
+          codeBlock: `# 1. Create read-only local user (Domain: all, Role: browse)
+createuser -c "<StrongPassword>" collector_ro all browse
+
+# 2. Verify browse role & domain
+showuser collector_ro
+
+# 3. Verify WSAPI HTTPS listener & port (443 vs 8080)
+showwsapi`,
+        },
+        {
+          id: 'hpe_wsapi_ui',
+          tabLabel: 'Local UI / DSCC Account Notes',
+          kind: 'gui',
+          steps: [
+            'On Local UI (https://192.0.2.95), open Settings -> Users -> + Create User -> collector_ro, Role = browse, Domain = all.',
+            'Note that physical disks (showpd), cages (showcage), nodes (shownode), licenses, and patches require SSH CLI fallback (shown clearly in Report).',
+          ],
+        },
+      ],
+      verifyTabLabel: '1-Minute WSAPI Session Verification (curl)',
+      verifyProbes: [
+        {
+          label: '1. Create WSAPI session key (POST /api/v1/credentials)',
+          command:
+            'KEY=$(curl -sk -X POST https://192.0.2.95:443/api/v1/credentials -H "Content-Type: application/json" -d \'{"user":"collector_ro","password":"<PASS>"}\' | jq -r \'.key\')',
+        },
+        {
+          label: '2. Query System Summary using X-HP3PAR-WSAPI-SessionKey',
+          command: 'curl -sk -H "X-HP3PAR-WSAPI-SessionKey: $KEY" https://192.0.2.95:443/api/v1/system',
+        },
+        {
+          label: '3. Mandatory Session Cleanup (DELETE /api/v1/credentials/$KEY)',
+          command:
+            'curl -sk -X DELETE -H "X-HP3PAR-WSAPI-SessionKey: $KEY" "https://192.0.2.95:443/api/v1/credentials/$KEY"',
+        },
+      ],
+    },
+    ssh_cli: {
+      portTitle: 'SSH TCP 22',
+      portSub: 'Read-only show* commands (incl. showpd, shownode, showcage, showlicense, showpatch, showalert) using browse role.',
+      authTitle: 'SSH Key / Password (browse)',
+      authSub: 'Local browse account across Domain: all running read-only show* CLI queries (0 unmapped fields across all 10 sheets).',
+      setupSummary: 'Provision a read-only browse SSH user across Domain: all and verify show* output.',
+      setupOptions: [
+        {
+          id: 'hpe_ssh_setup',
+          tabLabel: 'Storage CLI: Create browse SSH Account (~1 min)',
+          kind: 'cli',
+          codeBlockLabel: 'HPE Array CLI (3paradm)',
+          steps: [
+            'SSH into 192.0.2.95 (TCP 22) as 3paradm or super admin (Alletra 5000/6000 NimbleOS is excluded).',
+            'Create collector_ro with Role = browse across Domain: all.',
+            'Verify collector_ro role and SSH login before running collect_hpe_cli.sh.',
+          ],
+          codeBlock: `# Create read-only SSH user across Domain: all
+createuser -c "<StrongPassword>" collector_ro all browse
+
+# Verify role & domain
+showuser collector_ro`,
+        },
+      ],
+      verifyTabLabel: '1-Minute SSH CLI Verification',
+      verifyProbes: [
+        {
+          label: '1. Verify Storage OS release & array identity via SSH',
+          command: 'ssh collector_ro@192.0.2.95 "showversion; showsys -d"',
+        },
+        {
+          label: '2. Verify hardware physical disks & CPG pool read access',
+          command: 'ssh collector_ro@192.0.2.95 "showpd -c; showcpg"',
+        },
+      ],
+    },
+    web_ui: {
+      portTitle: 'HTTPS TCP 443 (DSCC / Local UI)',
+      portSub: 'HPE GreenLake Data Services Cloud Console (DSCC) or array Local UI on HTTPS 443.',
+      authTitle: 'DSCC SSO / Local browse Login',
+      authSub: 'HPE GreenLake SSO read-only role or local browse credentials on https://192.0.2.95.',
+      setupSummary: 'Confirm read-only DSCC or Local UI browser access for manual array inspection & exports.',
+      setupOptions: [
+        {
+          id: 'hpe_webui',
+          tabLabel: 'DSCC / Local Web UI Setup (~2 mins)',
+          kind: 'gui',
+          steps: [
+            'Open HPE GreenLake Data Services Cloud Console (or https://192.0.2.95 Local UI).',
+            'Sign in with read-only / Observer DSCC permissions or local browse account.',
+            'Review Systems, Volumes, Hosts, Ports, and Protection screens manually.',
+          ],
+        },
+      ],
+      verifyTabLabel: '1-Minute Web UI Check',
+      verifyProbes: [
+        {
+          label: 'Confirm Array Local UI HTTPS 443 endpoint responds',
+          command: 'curl -skI https://192.0.2.95/',
+        },
+      ],
+    },
+  },
+
   onboardingGuide: {
     cliFirst: true,
     cliTabLabel: 'Option 1: Storage SSH CLI — Create Read-Only User & Verify WSAPI (~2 mins)',

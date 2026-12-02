@@ -75,6 +75,125 @@ Option 2: Least-Privilege SSH Read-Only Account (Remote Jump Host)
     },
   },
 
+  methodRequirements: {
+    linux_cli: {
+      portTitle: 'Local / SSH TCP 22',
+      portSub: 'Zero inbound port when run locally via sudo; SSH TCP 22 when collecting from an automation jump host.',
+      authTitle: 'Local sudo / SSH Key + Scoped sudoers',
+      authSub: 'Ed25519/RSA key auth to collector_ro with /etc/sudoers.d/collector_ro NOPASSWD allow-list.',
+      setupSummary: 'Prepare local sudo or remote SSH collector_ro with scoped NOPASSWD read-only permissions.',
+      setupOptions: [
+        {
+          id: 'lnx_local_sudo',
+          tabLabel: 'Option 1: Local sudo Execution (~1 min)',
+          kind: 'cli',
+          codeBlockLabel: 'Local Shell (sudo)',
+          steps: [
+            'Copy linux_commands.txt + collect_linux.sh into /tmp/linux_collect/.',
+            'Grant execute permissions (chmod +x) and run --test dry-run first.',
+            'Run sudo /tmp/linux_collect/collect_linux.sh to bundle JSON & sysfs outputs.',
+          ],
+          codeBlock: `mkdir -p /tmp/linux_collect && chmod +x /tmp/linux_collect/collect_linux.sh
+sudo /tmp/linux_collect/collect_linux.sh --test
+sudo /tmp/linux_collect/collect_linux.sh`,
+        },
+        {
+          id: 'lnx_remote_ssh',
+          tabLabel: 'Option 2: Remote SSH + Scoped sudoers (~2 mins)',
+          kind: 'gui',
+          codeBlockLabel: 'Target sudoers + Jump Host',
+          steps: [
+            'Create collector_ro account and install SSH Ed25519 public key into ~collector_ro/.ssh/authorized_keys.',
+            'Restrict /etc/sudoers.d/collector_ro strictly to read-only hardware/storage/network binaries (never collects password hashes).',
+            'Execute ./collect_linux.sh --ssh collector_ro@192.0.2.35 --test from the jump host.',
+          ],
+          codeBlock: `sudo useradd -m -s /bin/bash collector_ro
+cat <<'EOF' | sudo tee /etc/sudoers.d/collector_ro >/dev/null
+Cmnd_Alias INFRA_RO = /usr/sbin/dmidecode, /sbin/multipath, /usr/sbin/multipath, /sbin/pvs, /usr/sbin/pvs, /sbin/vgs, /usr/sbin/vgs, /sbin/lvs, /usr/sbin/lvs, /bin/ss, /usr/sbin/ss, /usr/bin/firewall-cmd, /usr/sbin/ufw, /usr/sbin/nft
+collector_ro ALL=(root) NOPASSWD: INFRA_RO
+EOF
+sudo chmod 440 /etc/sudoers.d/collector_ro`,
+        },
+      ],
+      verifyTabLabel: '1-Minute Linux CLI Verification',
+      verifyProbes: [
+        {
+          label: '1. Verify Distro, Kernel & Passwordless Hardware sudo Read',
+          command: 'cat /etc/os-release && uname -r && sudo -n dmidecode -s system-serial-number',
+        },
+        {
+          label: '2. Confirm Core Native Inventory Binaries Exist in PATH',
+          command: 'command -v lsblk lscpu findmnt ip ss systemctl',
+        },
+        {
+          label: '3. Verify Direct Kernel FC HBA sysfs Nodes Without systool',
+          command: 'for h in /sys/class/fc_host/host*; do [ -d "$h" ] && echo "$h: $(cat "$h/port_name" "$h/port_state")"; done',
+        },
+      ],
+    },
+    sos_bundle: {
+      portTitle: 'Local Root + SCP / SFTP TCP 22',
+      portSub: 'Run sos report (RHEL/Ubuntu) or supportconfig (SLES) locally and copy tarball over SCP/SFTP.',
+      authTitle: 'Interactive Root / Full sudo Session',
+      authSub: 'Full root or sudo session required by sos report / supportconfig diagnostic plugins.',
+      setupSummary: 'Confirm free /var/tmp space (~200 MB+) and run vendor sos report or supportconfig batch archive.',
+      setupOptions: [
+        {
+          id: 'lnx_sos_setup',
+          tabLabel: 'Vendor Archive Runbook (sos / supportconfig)',
+          kind: 'cli',
+          codeBlockLabel: 'RHEL / Ubuntu / SLES Archive Commands',
+          steps: [
+            'Verify at least 250 MB free space under /var/tmp.',
+            'On RHEL/Rocky/Alma/Ubuntu, run sudo sos report --batch --quiet.',
+            'On SUSE Linux Enterprise (SLES), run sudo supportconfig -b.',
+          ],
+          codeBlock: `# Verify /var/tmp free space
+df -h /var/tmp
+
+# RHEL / Rocky / Alma / Ubuntu LTS
+sudo sos report --batch --quiet
+
+# SUSE SLES
+sudo supportconfig -b`,
+        },
+      ],
+      verifyTabLabel: '1-Minute Diagnostic Tool Check',
+      verifyProbes: [
+        {
+          label: 'Check /var/tmp space & installed sos / supportconfig binary',
+          command: 'df -h /var/tmp && (command -v sos || command -v sosreport || command -v supportconfig)',
+        },
+      ],
+    },
+    web_ui: {
+      portTitle: 'HTTPS TCP 9090 (Cockpit)',
+      portSub: 'Red Hat / Ubuntu Cockpit Web Console on TCP 9090 (or SUSE YaST console).',
+      authTitle: 'Cockpit PAM Login + Admin Toggle',
+      authSub: 'Browser login using system account with Administrative access toggle on https://192.0.2.35:9090.',
+      setupSummary: 'Confirm cockpit.socket is enabled and reachable over HTTPS 9090.',
+      setupOptions: [
+        {
+          id: 'lnx_cockpit_ui',
+          tabLabel: 'Cockpit Web Console Setup (~2 mins)',
+          kind: 'gui',
+          steps: [
+            'Confirm cockpit.socket is active on port 9090 (sudo systemctl enable --now cockpit.socket).',
+            'Open https://192.0.2.35:9090 in a browser and log in.',
+            'Toggle Administrative access when inspecting Storage, Networking, and Services panels.',
+          ],
+        },
+      ],
+      verifyTabLabel: '1-Minute Cockpit Port Check',
+      verifyProbes: [
+        {
+          label: 'Verify Cockpit systemd socket state & HTTPS TCP 9090 response',
+          command: 'systemctl is-active cockpit.socket && curl -skI https://192.0.2.35:9090/',
+        },
+      ],
+    },
+  },
+
   onboardingGuide: {
     cliFirst: true,
     cliTabLabel: 'Option 1: Local Execution with sudo (Simplest — ~2 mins)',

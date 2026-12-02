@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Building2,
   Check,
   Cpu,
   Database,
@@ -13,13 +15,18 @@ import {
   Terminal,
   Zap,
 } from 'lucide-react';
-import { DOMAINS, ROADMAP_DEVICES, USE_CASES } from '../data/registry';
+import {
+  DOMAINS,
+  ROADMAP_DEVICES,
+  getBrandDisplayName,
+  getDeviceModelDisplay,
+} from '../data/registry';
 import { METHOD_INFO } from '../utils/methodMeta';
 import type {
   CollectionMethodId,
   DeviceBlueprint,
+  HardwareTier,
   SelectionState,
-  UseCaseId,
 } from '../types/blueprint';
 
 interface WizardViewProps {
@@ -27,6 +34,7 @@ interface WizardViewProps {
   selection: SelectionState;
   blueprint: DeviceBlueprint;
   allBlueprints: DeviceBlueprint[];
+  allStepsUnlocked?: boolean;
   onStepChange: (step: number) => void;
   onChangeSelection: (patch: Partial<SelectionState>) => void;
   onFinish: () => void;
@@ -34,11 +42,11 @@ interface WizardViewProps {
 }
 
 const STEP_LABELS = [
-  '1. Domain',
-  '2. Use Case',
-  '3. Device & Tier',
+  '1. Device Type',
+  '2. Brand',
+  '3. Device Model',
   '4. OS Version',
-  '5. Method',
+  '5. Collection Method',
 ];
 
 const METHOD_ICONS: Record<CollectionMethodId, typeof Globe> = {
@@ -50,6 +58,9 @@ const METHOD_ICONS: Record<CollectionMethodId, typeof Globe> = {
   powerstore_rest: Globe,
   ontap_rest: Globe,
   hpe_wsapi: Globe,
+  me_native_api: Globe,
+  msa_native_api: Globe,
+  nimble_rest: Globe,
   ps_cim: Terminal,
   vcf_powercli: Terminal,
   linux_cli: Terminal,
@@ -69,34 +80,110 @@ const SUPPORT_RANK: Record<'preferred' | 'supported' | 'fallback' | 'unsupported
   unsupported: 3,
 };
 
+function getDefaultTier(bp: DeviceBlueprint): HardwareTier {
+  return (
+    bp.hardwareTiers.find((t) => t.id === 'fa-x' || t.id === 'ps-gen2-t') ??
+    bp.hardwareTiers[0]
+  );
+}
+
+function getPreferredMethodForVersion(
+  bp: DeviceBlueprint,
+  versionId: string,
+): CollectionMethodId {
+  const ver = bp.versions.find((v) => v.id === versionId) ?? bp.versions[0];
+  return (
+    bp.collectionMethods.find((m) => ver?.methodSupport[m.id]?.status === 'preferred')
+      ?.id ??
+    ver?.deltaAlert?.recommendedMethod ??
+    bp.collectionMethods[0]?.id ??
+    'rest_v2'
+  );
+}
+
 export function WizardView({
   step,
   selection,
   blueprint,
   allBlueprints,
+  allStepsUnlocked = false,
   onStepChange,
   onChangeSelection,
   onFinish,
   onSkipToDefault,
 }: WizardViewProps) {
+  const [maxStepReached, setMaxStepReached] = useState<number>(() =>
+    allStepsUnlocked ? 5 : step,
+  );
+
+  useEffect(() => {
+    setMaxStepReached((prev) => (allStepsUnlocked ? 5 : Math.max(prev, step)));
+  }, [step, allStepsUnlocked]);
+
+  const activeDomain =
+    DOMAINS.find((d) => d.id === selection.domainId) ?? DOMAINS[0];
+  const activeTier =
+    blueprint.hardwareTiers.find((t) => t.id === selection.tierId) ??
+    blueprint.hardwareTiers[0];
   const activeVersion =
     blueprint.versions.find((v) => v.id === selection.versionId) ??
     blueprint.versions[0];
+  const activeMethodMeta =
+    blueprint.collectionMethods.find((m) => m.id === selection.method) ??
+    blueprint.collectionMethods[0];
 
-  const domainBlueprints = allBlueprints.filter((b) => b.domainId === selection.domainId);
-  const domainStubs = ROADMAP_DEVICES.filter((d) => d.domainId === selection.domainId);
+  const domainBlueprints = allBlueprints.filter(
+    (b) => b.domainId === selection.domainId,
+  );
+  const domainStubs = ROADMAP_DEVICES.filter(
+    (d) => d.domainId === selection.domainId,
+  );
+
+  // Step 2: Unique Brands in selected Device Type (preserving registry order)
+  const activeBrands: { brandName: string; blueprints: DeviceBlueprint[] }[] = [];
+  const brandIndex = new Map<string, number>();
+  for (const bpItem of domainBlueprints) {
+    const brandName = getBrandDisplayName(bpItem);
+    const existingIdx = brandIndex.get(brandName);
+    if (existingIdx !== undefined) {
+      activeBrands[existingIdx].blueprints.push(bpItem);
+    } else {
+      brandIndex.set(brandName, activeBrands.length);
+      activeBrands.push({ brandName, blueprints: [bpItem] });
+    }
+  }
+
+  const upcomingBrandStubs = domainStubs.filter(
+    (stub) => !brandIndex.has(stub.brand),
+  );
+
+  const selectedBrandName = getBrandDisplayName(blueprint);
+  const brandBlueprints = domainBlueprints.filter(
+    (b) => getBrandDisplayName(b) === selectedBrandName,
+  );
+  const brandModelStubs = domainStubs.filter(
+    (stub) => stub.brand === selectedBrandName,
+  );
+
+  const stepSubLabels = [
+    activeDomain.label,
+    maxStepReached >= 2 ? selectedBrandName : '',
+    maxStepReached >= 3 ? getDeviceModelDisplay(blueprint, activeTier) : '',
+    maxStepReached >= 4 ? activeVersion.shortLabel : '',
+    maxStepReached >= 5 ? activeMethodMeta.shortLabel : '',
+  ];
 
   return (
     <div className="mx-auto max-w-3xl py-6 px-4">
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8">
-        {/* Header + Skip Link */}
+        {/* Header + Quick Skip Link */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-slate-100 dark:border-slate-800">
           <div>
             <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
               Configure Collection Blueprint
             </h2>
             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              Step through 5 quick choices to scope your Pre-Parsing report headers, APIs, and collector scripts.
+              Follow the 5 hardware-first choices to open method-specific Requirements, Reports, APIs, and Collector Scripts.
             </p>
           </div>
           <button
@@ -109,33 +196,48 @@ export function WizardView({
           </button>
         </div>
 
-        {/* 5-Step Progress Indicator */}
+        {/* Clickable 5-Step Breadcrumb Progress Bar */}
         <nav className="my-6" aria-label="Wizard Progress">
-          <ol className="grid grid-cols-5 gap-2">
+          <ol className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {STEP_LABELS.map((label, idx) => {
               const num = idx + 1;
               const isCurrent = step === num;
-              const isDone = step > num;
+              const isReachable = num <= maxStepReached;
+              const isDone = isReachable && step !== num && num < maxStepReached;
+              const chosenSub = stepSubLabels[idx];
+
               return (
                 <li key={label}>
                   <button
                     type="button"
-                    disabled={num > step}
-                    onClick={() => num <= step && onStepChange(num)}
+                    disabled={!isReachable}
+                    onClick={() => isReachable && onStepChange(num)}
                     className={`flex w-full flex-col items-start rounded-lg border px-2.5 py-2 text-left transition-all ${isCurrent
                       ? 'border-indigo-600 bg-indigo-50/90 text-indigo-900 dark:border-indigo-400 dark:bg-indigo-950/60 dark:text-indigo-100'
-                      : isDone
-                        ? 'border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100/70 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300 cursor-pointer'
+                      : isReachable
+                        ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:bg-emerald-100/70 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200 cursor-pointer'
                         : 'border-slate-200 bg-slate-50/60 text-slate-400 cursor-not-allowed dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-600'
                       }`}
                   >
                     <span className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider">
-                      {isDone && <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />}
+                      {(isDone || (isReachable && !isCurrent)) && (
+                        <Check className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                      )}
                       <span>Step {num}</span>
                     </span>
                     <span className="mt-0.5 truncate text-xs font-semibold w-full">
                       {label.replace(/^\d+\.\s*/, '')}
                     </span>
+                    {chosenSub && (
+                      <span
+                        className={`mt-0.5 truncate text-[10px] w-full ${isCurrent
+                          ? 'text-indigo-700/80 dark:text-indigo-300/80'
+                          : 'text-emerald-700/80 dark:text-emerald-300/80'
+                          }`}
+                      >
+                        {chosenSub}
+                      </span>
+                    )}
                   </button>
                 </li>
               );
@@ -143,24 +245,27 @@ export function WizardView({
           </ol>
         </nav>
 
-        {/* Active Step Content (ONLY active step shown) */}
+        {/* Active Step Content (Strictly ONE Step Visible at a Time) */}
         <div className="min-h-[260px]">
+          {/* STEP 1 — DEVICE TYPE */}
           {step === 1 && (
             <div className="space-y-4">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  1. Select Infrastructure Domain
+                  1. Type of Device
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Select an active domain catalog below to configure device tier, OS version, and report scope.
+                  Choose the infrastructure category to narrow down supported hardware brands and models.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {DOMAINS.filter((d) => d.active).map((domain) => {
-                  const firstBp = allBlueprints.find((b) => b.domainId === domain.id) ?? allBlueprints[0];
+                  const bpsInDomain = allBlueprints.filter(
+                    (b) => b.domainId === domain.id,
+                  );
+                  const firstBp = bpsInDomain[0] ?? allBlueprints[0];
                   const selected = selection.domainId === domain.id;
-                  const preferredMethod = firstBp.collectionMethods[0]?.id ?? 'rest_v2';
                   const DomainIcon =
                     domain.id === 'network_san'
                       ? Network
@@ -171,21 +276,32 @@ export function WizardView({
                           : domain.id === 'virtualization'
                             ? Layers
                             : HardDrive;
+                  const brandCount = new Set(
+                    bpsInDomain.map((b) => getBrandDisplayName(b)),
+                  ).size;
+
                   return (
                     <button
                       key={domain.id}
                       type="button"
                       onClick={() => {
-                        const defaultTierObj =
-                          firstBp.hardwareTiers.find((t) => t.id === 'fa-x') ??
-                          firstBp.hardwareTiers[0];
-                        onChangeSelection({
-                          domainId: domain.id,
-                          deviceId: firstBp.id,
-                          tierId: defaultTierObj.id,
-                          versionId: defaultTierObj.requiredVersionId ?? firstBp.versions[0].id,
-                          method: preferredMethod,
-                        });
+                        const sameDomain = selection.domainId === domain.id;
+                        if (!sameDomain) {
+                          const defTier = getDefaultTier(firstBp);
+                          const defVerId =
+                            defTier.requiredVersionId ?? firstBp.versions[0].id;
+                          onChangeSelection({
+                            domainId: domain.id,
+                            deviceId: firstBp.id,
+                            tierId: defTier.id,
+                            versionId: defVerId,
+                            method: getPreferredMethodForVersion(firstBp, defVerId),
+                            reportMode: 'detailed',
+                          });
+                          setMaxStepReached(2);
+                        } else {
+                          setMaxStepReached((prev) => Math.max(prev, 2));
+                        }
                         onStepChange(2);
                       }}
                       className={`group flex w-full items-center justify-between rounded-xl border p-4 text-left transition-all cursor-pointer ${selected
@@ -207,16 +323,9 @@ export function WizardView({
                             <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
                               {domain.label}
                             </span>
-                            {allBlueprints
-                              .filter((b) => b.domainId === domain.id)
-                              .map((bpItem) => (
-                                <span
-                                  key={bpItem.id}
-                                  className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                                >
-                                  {bpItem.brand} {bpItem.deviceFamily} Ready
-                                </span>
-                              ))}
+                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                              {brandCount} {brandCount === 1 ? 'Brand' : 'Brands'}
+                            </span>
                           </div>
                           <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
                             {domain.description}
@@ -229,9 +338,9 @@ export function WizardView({
                 })}
               </div>
 
-              <div className="pt-2">
+              <div className="pt-1">
                 <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Upcoming Blueprint Domains (Drop-In JSON Roadmap)
+                  Upcoming Device Type
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {DOMAINS.filter((d) => !d.active).map((domain) => (
@@ -242,7 +351,7 @@ export function WizardView({
                     >
                       <Lock className="h-2.5 w-2.5" />
                       <span>{domain.shortLabel}</span>
-                      <span className="text-[9px] opacity-75">· Coming Soon</span>
+                      <span className="text-[9px] opacity-75">· Upcoming</span>
                     </span>
                   ))}
                 </div>
@@ -250,191 +359,251 @@ export function WizardView({
             </div>
           )}
 
+          {/* STEP 2 — BRAND */}
           {step === 2 && (
             <div className="space-y-4">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  2. Select Collection Purpose / Use Case
+                  2. Select Brand (Vendor)
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Sets the initial report scope and depth (you can switch General / Detailed / Custom anytime on the blueprint page).
+                  Registered vendors under{' '}
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    {activeDomain.label}
+                  </span>
+                  .
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 gap-3">
-                {USE_CASES.map((uc) => {
-                  const selected = selection.useCase === uc.id;
+              <div
+                className={`grid grid-cols-1 gap-3 ${activeBrands.length >= 2 ? 'sm:grid-cols-2' : ''
+                  }`}
+              >
+                {activeBrands.map(({ brandName, blueprints }) => {
+                  const isSelected = selectedBrandName === brandName;
+                  const targetBp = blueprints[0];
+                  const familyNames = blueprints
+                    .map((b) => b.deviceFamily)
+                    .join(' · ');
+                  const totalTiers = blueprints.reduce(
+                    (sum, b) => sum + b.hardwareTiers.length,
+                    0,
+                  );
+
                   return (
                     <button
-                      key={uc.id}
+                      key={brandName}
                       type="button"
                       onClick={() => {
-                        onChangeSelection({
-                          useCase: uc.id as UseCaseId,
-                          reportMode: uc.id === 'infra' ? 'general' : 'detailed',
-                        });
+                        if (selectedBrandName !== brandName) {
+                          const defTier = getDefaultTier(targetBp);
+                          const defVerId =
+                            defTier.requiredVersionId ?? targetBp.versions[0].id;
+                          onChangeSelection({
+                            deviceId: targetBp.id,
+                            tierId: defTier.id,
+                            versionId: defVerId,
+                            method: getPreferredMethodForVersion(targetBp, defVerId),
+                          });
+                          setMaxStepReached(3);
+                        } else {
+                          setMaxStepReached((prev) => Math.max(prev, 3));
+                        }
                         onStepChange(3);
                       }}
-                      className={`group flex items-center justify-between rounded-xl border p-4 text-left transition-all cursor-pointer ${selected
-                        ? 'border-indigo-600 bg-indigo-50/70 dark:border-indigo-400 dark:bg-indigo-950/50'
+                      className={`group flex items-center justify-between rounded-xl border p-4 text-left transition-all cursor-pointer ${isSelected
+                        ? 'border-2 border-indigo-600 bg-indigo-50/70 dark:border-indigo-400 dark:bg-indigo-950/50'
                         : 'border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800/70'
                         }`}
                     >
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                            {uc.label}
-                          </span>
-                          {uc.id === 'pre_migration' && (
-                            <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                              Recommended Baseline
-                            </span>
-                          )}
+                      <div className="flex items-start gap-3">
+                        <div
+                          className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${isSelected
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                            }`}
+                        >
+                          <Building2 className="h-4 w-4" />
                         </div>
-                        <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-                          {uc.summary}
-                        </p>
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                              {brandName}
+                            </span>
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                              {totalTiers} {totalTiers === 1 ? 'Series' : 'Series'}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                            {familyNames}
+                          </p>
+                        </div>
                       </div>
                       <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-1 transition-all" />
                     </button>
                   );
                 })}
               </div>
+
+              {upcomingBrandStubs.length > 0 && (
+                <div className="pt-1">
+                  <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Upcoming Brands in {activeDomain.shortLabel}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {upcomingBrandStubs.map((stub) => (
+                      <span
+                        key={stub.id}
+                        title={`${stub.brand} ${stub.deviceFamily} (${stub.expectedBlueprintFile})`}
+                        className="inline-flex items-center gap-1 rounded-md border border-dashed border-slate-300 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-400 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-500"
+                      >
+                        <Lock className="h-2.5 w-2.5" />
+                        <span>
+                          {stub.brand} · {stub.deviceFamily}
+                        </span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
+          {/* STEP 3 — DEVICE MODEL / SERIES */}
           {step === 3 && (
             <div className="space-y-4">
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  3. Select Device &amp; Hardware / Deployment Tier
+                  3. Select Device Model / Series
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Choose the {blueprint.brand} {blueprint.deviceFamily} tier (schemas remain unified across tiers).
+                  Choose the{' '}
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    {selectedBrandName}
+                  </span>{' '}
+                  hardware or deployment model under {activeDomain.label}.
                 </p>
               </div>
 
-              {domainBlueprints.length > 1 ? (
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    <span>Choose Device / Platform Blueprint</span>
-                    <span className="font-normal normal-case">
-                      {domainStubs.length > 0
-                        ? `Future: ${domainStubs.map((s) => s.deviceFamily).join(', ')}`
-                        : `All ${domainBlueprints.length} Platforms Active`}
-                    </span>
-                  </div>
-                  <div
-                    className={`grid grid-cols-1 gap-2.5 ${
-                      domainBlueprints.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
-                    }`}
-                  >
-                    {domainBlueprints.map((bpItem) => {
-                      const isActiveDevice = bpItem.id === blueprint.id;
-                      const defaultTier =
-                        bpItem.hardwareTiers.find((t) => t.id === 'fa-x' || t.id === 'ps-gen2-t') ??
-                        bpItem.hardwareTiers[0];
-                      return (
-                        <button
-                          key={bpItem.id}
-                          type="button"
-                          onClick={() =>
-                            onChangeSelection({
-                              deviceId: bpItem.id,
-                              tierId: defaultTier.id,
-                              versionId: defaultTier.requiredVersionId ?? bpItem.versions[0].id,
-                              method: bpItem.collectionMethods[0].id,
-                            })
-                          }
-                          className={`rounded-xl border p-3 text-left transition-all cursor-pointer ${isActiveDevice
-                            ? 'border-2 border-indigo-600 bg-indigo-50/80 dark:border-indigo-400 dark:bg-indigo-950/50'
-                            : 'border-slate-200 bg-slate-50/60 hover:border-indigo-300 hover:bg-white dark:border-slate-800 dark:bg-slate-800/40 dark:hover:bg-slate-800'
-                            }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-100">
-                              <Cpu
-                                className={`h-3.5 w-3.5 ${isActiveDevice
-                                  ? 'text-indigo-600 dark:text-indigo-400'
-                                  : 'text-slate-400'
-                                  }`}
-                              />
-                              <span>
-                                {bpItem.brand} — {bpItem.deviceFamily}
-                              </span>
-                            </span>
-                            {isActiveDevice && (
-                              <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                                Selected
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
-                            {bpItem.hardwareTiers.map((t) => t.shortName ?? t.name).join(' · ')}
-                          </p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : (
-                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-200 flex flex-wrap items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-2">
-                    <Cpu className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-                    <span>
-                      {blueprint.brand} — {blueprint.deviceFamily}
-                    </span>
-                  </span>
-                  <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
-                    Future: {domainStubs.map((s) => s.deviceFamily).join(', ')}
-                  </span>
-                </div>
-              )}
+              <div className="space-y-4">
+                {brandBlueprints.map((bpItem) => (
+                  <div key={bpItem.id} className="space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200">
+                        <Cpu className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                        <span>
+                          {bpItem.brand} — {bpItem.deviceFamily}
+                        </span>
+                      </span>
+                      {bpItem.id === 'hpe-alletra-primera' && (
+                        <span className="rounded bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+                          Excludes Alletra 5000 / 6000 (NimbleOS)
+                        </span>
+                      )}
+                      {bpItem.id === 'hpe-nimble-alletra6k' && (
+                        <span className="rounded bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200">
+                          NimbleOS / Array OS 6.x (REST TCP 5392)
+                        </span>
+                      )}
+                    </div>
 
-              <div
-                className={`grid grid-cols-1 gap-3 ${blueprint.hardwareTiers.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
-                  }`}
-              >
-                {blueprint.hardwareTiers.map((tier) => {
-                  const selected = selection.tierId === tier.id;
-                  return (
-                    <button
-                      key={tier.id}
-                      type="button"
-                      onClick={() => {
-                        onChangeSelection({
-                          deviceId: blueprint.id,
-                          tierId: tier.id,
-                          ...(tier.requiredVersionId ? { versionId: tier.requiredVersionId } : {}),
-                        });
-                        onStepChange(4);
-                      }}
-                      className={`flex flex-col justify-between rounded-xl border p-4 text-left transition-all cursor-pointer ${selected
-                        ? 'border-indigo-600 bg-indigo-50/70 dark:border-indigo-400 dark:bg-indigo-950/50'
-                        : 'border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800/70'
+                    <div
+                      className={`grid grid-cols-1 gap-3 ${bpItem.hardwareTiers.length === 3
+                        ? 'sm:grid-cols-3'
+                        : 'sm:grid-cols-2'
                         }`}
                     >
-                      <div>
-                        <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                          {tier.name}
-                        </div>
-                        <div className="mt-0.5 text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
-                          {tier.tagline}
-                        </div>
-                        <p className="mt-2 text-[11px] text-slate-600 dark:text-slate-300">
-                          {tier.mediaType}
-                        </p>
-                      </div>
-                      <div className="mt-3 border-t border-slate-100 pt-2 font-mono text-[10px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                        {tier.typicalLatency} · {tier.rawCapacityRange}
-                      </div>
-                    </button>
-                  );
-                })}
+                      {bpItem.hardwareTiers.map((tier) => {
+                        const selected =
+                          selection.deviceId === bpItem.id &&
+                          selection.tierId === tier.id;
+                        return (
+                          <button
+                            key={tier.id}
+                            type="button"
+                            onClick={() => {
+                              const targetVersionId =
+                                tier.requiredVersionId ??
+                                (bpItem.id === selection.deviceId
+                                  ? selection.versionId
+                                  : bpItem.versions[0].id);
+                              const targetMethod =
+                                bpItem.id === selection.deviceId
+                                  ? selection.method
+                                  : getPreferredMethodForVersion(
+                                    bpItem,
+                                    targetVersionId,
+                                  );
+                              onChangeSelection({
+                                deviceId: bpItem.id,
+                                tierId: tier.id,
+                                versionId: targetVersionId,
+                                method: targetMethod,
+                              });
+                              setMaxStepReached((prev) => Math.max(prev, 4));
+                              onStepChange(4);
+                            }}
+                            className={`flex flex-col justify-between rounded-xl border p-4 text-left transition-all cursor-pointer ${selected
+                              ? 'border-2 border-indigo-600 bg-indigo-50/70 dark:border-indigo-400 dark:bg-indigo-950/50'
+                              : 'border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800/70'
+                              }`}
+                          >
+                            <div>
+                              <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                                {tier.name}
+                              </div>
+                              <div className="mt-0.5 text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
+                                {tier.tagline}
+                              </div>
+                              {tier.models.length > 0 && (
+                                <div className="mt-2 flex flex-wrap gap-1">
+                                  {tier.models.slice(0, 3).map((m) => (
+                                    <span
+                                      key={m}
+                                      className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                    >
+                                      {m}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                              <p className="mt-2 text-[11px] text-slate-600 dark:text-slate-300">
+                                {tier.mediaType}
+                              </p>
+                            </div>
+                            <div className="mt-3 border-t border-slate-100 pt-2 font-mono text-[10px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                              {tier.typicalLatency} · {tier.rawCapacityRange}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
               </div>
+
+              {brandModelStubs.length > 0 && (
+                <div className="pt-1">
+                  <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Upcoming {selectedBrandName} Series
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {brandModelStubs.map((stub) => (
+                      <span
+                        key={stub.id}
+                        className="inline-flex items-center gap-1 rounded-md border border-dashed border-slate-300 bg-slate-50 px-2.5 py-1 text-[11px] text-slate-400 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-500"
+                      >
+                        <Lock className="h-2.5 w-2.5" />
+                        <span>{stub.deviceFamily}</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
+          {/* STEP 4 — OS / FIRMWARE VERSION */}
           {step === 4 && (
             <div className="space-y-4">
               <div>
@@ -442,7 +611,7 @@ export function WizardView({
                   4. Select Running Software / OS Version
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Version selection drives REST API compatibility checks and field mapping warnings.
+                  Version selection determines API compatibility, lifecycle notices, and unsupported method locks.
                 </p>
               </div>
 
@@ -453,26 +622,29 @@ export function WizardView({
                     (m) => METHOD_INFO[m.id].isRestEndpoint,
                   )?.id;
                   const isRestUnsupported = Boolean(
-                    restMethod && ver.methodSupport[restMethod]?.status === 'unsupported',
+                    restMethod &&
+                    ver.methodSupport[restMethod]?.status === 'unsupported',
                   );
+
                   return (
                     <button
                       key={ver.id}
                       type="button"
                       onClick={() => {
                         const isCurrentUnsupported =
-                          ver.methodSupport[selection.method]?.status === 'unsupported';
-                        const preferredForVer =
-                          blueprint.collectionMethods.find(
-                            (m) => ver.methodSupport[m.id]?.status === 'preferred',
-                          )?.id ??
-                          ver.deltaAlert?.recommendedMethod ??
-                          blueprint.collectionMethods[0]?.id ??
-                          selection.method;
+                          ver.methodSupport[selection.method]?.status ===
+                          'unsupported';
+                        const preferredForVer = getPreferredMethodForVersion(
+                          blueprint,
+                          ver.id,
+                        );
                         onChangeSelection({
                           versionId: ver.id,
-                          method: isCurrentUnsupported ? preferredForVer : selection.method,
+                          method: isCurrentUnsupported
+                            ? preferredForVer
+                            : selection.method,
                         });
+                        setMaxStepReached(5);
                         onStepChange(5);
                       }}
                       className={`group flex items-center justify-between rounded-xl border p-4 text-left transition-all cursor-pointer ${selected
@@ -511,6 +683,7 @@ export function WizardView({
             </div>
           )}
 
+          {/* STEP 5 — COLLECTION METHOD */}
           {step === 5 && (
             <div className="space-y-4">
               <div>
@@ -518,16 +691,21 @@ export function WizardView({
                   5. Select Collection Method
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Ranked by automation readiness and attribute coverage for{' '}
-                  <span className="font-semibold">{activeVersion.label}</span>.
+                  Ranked for{' '}
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    {activeVersion.label}
+                  </span>
+                  . Picking a method opens Requirements tailored strictly to that transport.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 gap-3">
                 {[...blueprint.collectionMethods]
                   .sort((a, b) => {
-                    const sa = activeVersion.methodSupport[a.id]?.status ?? 'supported';
-                    const sb = activeVersion.methodSupport[b.id]?.status ?? 'supported';
+                    const sa =
+                      activeVersion.methodSupport[a.id]?.status ?? 'supported';
+                    const sb =
+                      activeVersion.methodSupport[b.id]?.status ?? 'supported';
                     if (SUPPORT_RANK[sa] !== SUPPORT_RANK[sb]) {
                       return SUPPORT_RANK[sa] - SUPPORT_RANK[sb];
                     }
@@ -541,7 +719,8 @@ export function WizardView({
                     const Icon = METHOD_ICONS[method.id];
                     const isUnsupported = support.status === 'unsupported';
                     const isPreferred = support.status === 'preferred';
-                    const isSelected = selection.method === method.id && !isUnsupported;
+                    const isSelected =
+                      selection.method === method.id && !isUnsupported;
 
                     return (
                       <button
@@ -607,7 +786,8 @@ export function WizardView({
                                 : 'text-slate-600 dark:text-slate-300'
                                 }`}
                             >
-                              {support.reason ?? `${method.outputFormat} · ${method.attributeCoverage}`}
+                              {support.reason ??
+                                `${method.outputFormat} · ${method.attributeCoverage}`}
                             </p>
                           </div>
                         </div>
@@ -641,7 +821,7 @@ export function WizardView({
             onClick={() => (step < 5 ? onStepChange(step + 1) : onFinish())}
             className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 cursor-pointer"
           >
-            <span>{step < 5 ? 'Continue' : 'Open Blueprint Page'}</span>
+            <span>{step < 5 ? 'Continue' : 'Open Requirements Page'}</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         </div>
