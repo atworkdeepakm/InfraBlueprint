@@ -36,7 +36,12 @@ export function resolveBlueprintView(
     effectiveMethodId === 'rest_v3' ||
     effectiveMethodId === 'fos_rest' ||
     effectiveMethodId === 'ps_cim' ||
-    effectiveMethodId === 'vcf_powercli';
+    effectiveMethodId === 'vcf_powercli' ||
+    effectiveMethodId === 'linux_cli' ||
+    effectiveMethodId === 'redfish_rest' ||
+    effectiveMethodId === 'powerstore_rest' ||
+    effectiveMethodId === 'ontap_rest' ||
+    effectiveMethodId === 'hpe_wsapi';
 
   const methodSupport = version.methodSupport[effectiveMethodId] ?? {
     status: 'supported',
@@ -64,7 +69,14 @@ export function resolveBlueprintView(
     let methodPath: string | null | undefined = row.rawFieldPath;
     let methodFile: string = row.fileName;
 
-    if (effectiveMethodId === 'ssh_cli' || effectiveMethodId === 'win_cli' || effectiveMethodId === 'vcenter_rest') {
+    if (
+      effectiveMethodId === 'ssh_cli' ||
+      effectiveMethodId === 'win_cli' ||
+      effectiveMethodId === 'bmc_cli' ||
+      effectiveMethodId === 'pstcli' ||
+      effectiveMethodId === 'vcenter_rest' ||
+      effectiveMethodId === 'sos_bundle'
+    ) {
       methodPath = row.cliFieldPath ?? null;
       methodFile = row.cliFileName ?? row.fileName;
     } else if (effectiveMethodId === 'web_ui' || effectiveMethodId === 'rvtools') {
@@ -107,14 +119,19 @@ export function resolveBlueprintView(
     }
 
     if (!methodPath) {
+      const requiresCli = isRestMethod && Boolean(row.cliFieldPath);
       return {
         ...row,
-        effectiveRawFieldPath: `UNMAPPED (Not exposed via ${methodMeta.shortLabel})`,
+        effectiveRawFieldPath: requiresCli
+          ? 'UNMAPPED (Requires SSH CLI)'
+          : `UNMAPPED (Not exposed via ${methodMeta.shortLabel})`,
         effectiveFileName: methodFile,
         effectiveClickable,
         isUnmapped: true,
         isExternalDb: false,
-        unmappedReason: `${methodMeta.label} output does not expose "${row.columnName}".`,
+        unmappedReason: requiresCli
+          ? `Requires SSH CLI fallback (${row.cliFieldPath}) — not exposed in ${methodMeta.shortLabel}.`
+          : `${methodMeta.label} output does not expose "${row.columnName}".`,
       };
     }
 
@@ -176,11 +193,14 @@ export function resolveBlueprintView(
   for (const row of allResolvedHeaders) {
     if (row.isExternalDb) continue;
     if (isRestMethod) {
-      neededTargetFiles.add(row.fileName);
+      if (row.fileName) neededTargetFiles.add(row.fileName);
     } else if (
       effectiveMethodId === 'ssh_cli' ||
       effectiveMethodId === 'win_cli' ||
-      effectiveMethodId === 'vcenter_rest'
+      effectiveMethodId === 'bmc_cli' ||
+      effectiveMethodId === 'pstcli' ||
+      effectiveMethodId === 'vcenter_rest' ||
+      effectiveMethodId === 'sos_bundle'
     ) {
       neededTargetFiles.add(row.cliFileName ?? row.fileName.replace(/\.json$/, '.csv'));
     } else {
@@ -209,7 +229,11 @@ export function resolveBlueprintView(
     (c) =>
       c.kind === 'data' &&
       (neededTargetFiles.has(c.targetFileName) ||
-        ((effectiveMethodId === 'web_ui' || effectiveMethodId === 'rvtools') &&
+        ((effectiveMethodId === 'web_ui' ||
+          effectiveMethodId === 'rvtools' ||
+          effectiveMethodId === 'bmc_cli' ||
+          effectiveMethodId === 'pstcli' ||
+          effectiveMethodId === 'sos_bundle') &&
           c.feedsTabs.some((t) => activeTabNames.has(t)))),
   );
 
@@ -223,7 +247,12 @@ export function resolveBlueprintView(
       effectiveMethodId === 'fos_rest' ||
       effectiveMethodId === 'ps_cim' ||
       effectiveMethodId === 'vcf_powercli' ||
-      effectiveMethodId === 'vcenter_rest'
+      effectiveMethodId === 'vcenter_rest' ||
+      effectiveMethodId === 'linux_cli' ||
+      effectiveMethodId === 'redfish_rest' ||
+      effectiveMethodId === 'powerstore_rest' ||
+      effectiveMethodId === 'ontap_rest' ||
+      effectiveMethodId === 'hpe_wsapi'
     ) {
       activeCommandTargets.add('collection-date.json');
     }

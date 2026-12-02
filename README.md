@@ -11,9 +11,14 @@ It covers **pre-parsing collection planning** only — zero backend server, zero
 | Domain | Device | Versions | Methods | Blueprint File |
 | --- | --- | --- | --- | --- |
 | **Storage (SAN Block)** | Pure Storage FlashArray (`//XL`, `//X`, `//C`, `//E`) | Purity//FA `6.4–6.7+`, `6.0–6.3`, `5.3` | REST API v2, SSH CLI, Purity UI (Runbook) | `src/data/blueprints/pureFlashArray.json` |
+| **Storage (SAN Block)** | Dell Technologies PowerStore (`Gen 3 Elite`, `Gen 2 T/Q`, `Gen 1`) | PowerStoreOS `5.0–5.1`, `4.3.1 LTS2026`, `4.1.0 LTS2025`, `3.6/3.2.1` | PowerStore REST API (`206` + `metrics/generate` Python), `pstcli` (Runbook), PowerStore Manager UI (Runbook) | `src/data/blueprints/dellPowerStore.ts` |
+| **Storage (SAN Block)** | NetApp ONTAP (`AFF A/C`, `ASA r2`, `FAS Hybrid`) | ONTAP `9.18–9.19+`, `9.16–9.17`, `9.14–9.15`, `9.12–9.13` | ONTAP REST API (`HAL+JSON` Python), ONTAP SSH CLI (`rows 0;` Bash), System Manager (Runbook) | `src/data/blueprints/netappOntap.ts` |
+| **Storage (SAN Block)** | HPE Alletra Storage MP B10000 / Alletra 9000 / Primera *(Excl. NimbleOS 5000/6000)* | Storage OS `10.5–10.6+`, `9.5 / Primera 4.5`, `9.4/4.4 / 3PAR 3.3` | HPE WSAPI v1 (`X-HP3PAR-WSAPI-SessionKey` Python), SSH CLI (`show*` Bash), DSCC / SSMC UI (Runbook) | `src/data/blueprints/hpeAlletraPrimera.ts` |
 | **Backup & Data Protection** | Dell Technologies NetWorker (`NVE`, Linux + DD, Windows) | NetWorker `19.10–19.11+`, `19.7–19.9`, `9.2 / 18.x` | REST API v3 (AUTHC 9090), Native Linux/NVE CLI, NMC / NWUI (Runbook) | `src/data/blueprints/dellNetWorker.json` |
 | **Network & SAN Switches** | Broadcom / Brocade Fibre Channel SAN Switches (`Gen 8`, `Gen 7`, `Gen 6`) | Fabric OS `10.0.x`, `9.2.x`, `8.2.x`, `Pre-8.2` | FOS REST API (Direct Python), SSH CLI (Bash), Web Tools HTML5 (Runbook) | `src/data/blueprints/brocadeSanSwitch.ts` |
 | **Compute / OS** | Microsoft Windows Server (`Bare-Metal`, `VM Guest`, `Cluster Node`) | Windows Server `2025`, `2022`, `2019`, `2016` | PowerShell & CIM (Local / WinRM), Native OS CLI, WAC / Server Manager (Runbook) | `src/data/blueprints/windowsServer.ts` |
+| **Compute / OS** | Enterprise Linux (`RHEL / Rocky / Alma`, `Ubuntu LTS`, `SUSE SLES`) | RHEL `7–10` · Ubuntu `20.04–26.04` · SLES `15–16` | Native Bash CLI (Local / SSH), `sos report` / `supportconfig` (Runbook), Cockpit / YaST (Runbook) | `src/data/blueprints/enterpriseLinux.ts` |
+| **Compute / OS** | Bare-Metal Server BMC (`Dell iDRAC`, `HPE iLO`, `Lenovo XCC`, `OpenBMC`) | Redfish `2023–2026.2`, `2020–2022`, `Older iDRAC8/iLO5` | DMTF Redfish REST API (Python), Vendor BMC CLI (`racadm`/`ilorest` Runbook), BMC Web Console (Runbook) | `src/data/blueprints/serverBmcRedfish.ts` |
 | **Virtualization** | VMware by Broadcom vSphere / ESXi (`vCenter Cluster`, `VCF / vSAN HCI`, `Standalone ESXi`) | vSphere `9.0 / VCF 9`, `8.0 U1–U3`, `7.0 (EoGS)` | VCF PowerCLI, RVTools 4.8.2 (Runbook), vCenter REST API | `src/data/blueprints/vmwareVsphere.ts` |
 
 ---
@@ -32,7 +37,7 @@ npm run dev
 # Run TypeScript type check
 npm run typecheck
 
-# Validate all 5 device blueprints (headers, clickables, JSON payloads & object models)
+# Validate all 10 device blueprints (headers, clickables, JSON payloads & object models)
 npm run validate-blueprints
 
 # Build production static bundle into dist/

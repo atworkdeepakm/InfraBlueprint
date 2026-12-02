@@ -46,10 +46,18 @@ const METHOD_ICONS: Record<CollectionMethodId, typeof Globe> = {
   rest_v3: Globe,
   fos_rest: Globe,
   vcenter_rest: Globe,
+  redfish_rest: Globe,
+  powerstore_rest: Globe,
+  ontap_rest: Globe,
+  hpe_wsapi: Globe,
   ps_cim: Terminal,
   vcf_powercli: Terminal,
+  linux_cli: Terminal,
   ssh_cli: Terminal,
   win_cli: Terminal,
+  bmc_cli: Terminal,
+  pstcli: Terminal,
+  sos_bundle: Layers,
   rvtools: Layers,
   web_ui: Layers,
 };
@@ -199,9 +207,16 @@ export function WizardView({
                             <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
                               {domain.label}
                             </span>
-                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                              {firstBp.brand} {firstBp.deviceFamily} Ready
-                            </span>
+                            {allBlueprints
+                              .filter((b) => b.domainId === domain.id)
+                              .map((bpItem) => (
+                                <span
+                                  key={bpItem.id}
+                                  className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                >
+                                  {bpItem.brand} {bpItem.deviceFamily} Ready
+                                </span>
+                              ))}
                           </div>
                           <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
                             {domain.description}
@@ -299,40 +314,82 @@ export function WizardView({
                 </p>
               </div>
 
-              <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-200 flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-2">
-                  <Cpu className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-                  <span>
-                    {blueprint.brand} — {blueprint.deviceFamily}
+              {domainBlueprints.length > 1 ? (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    <span>Choose Device / Platform Blueprint</span>
+                    <span className="font-normal normal-case">
+                      {domainStubs.length > 0
+                        ? `Future: ${domainStubs.map((s) => s.deviceFamily).join(', ')}`
+                        : `All ${domainBlueprints.length} Platforms Active`}
+                    </span>
+                  </div>
+                  <div
+                    className={`grid grid-cols-1 gap-2.5 ${
+                      domainBlueprints.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+                    }`}
+                  >
+                    {domainBlueprints.map((bpItem) => {
+                      const isActiveDevice = bpItem.id === blueprint.id;
+                      const defaultTier =
+                        bpItem.hardwareTiers.find((t) => t.id === 'fa-x' || t.id === 'ps-gen2-t') ??
+                        bpItem.hardwareTiers[0];
+                      return (
+                        <button
+                          key={bpItem.id}
+                          type="button"
+                          onClick={() =>
+                            onChangeSelection({
+                              deviceId: bpItem.id,
+                              tierId: defaultTier.id,
+                              versionId: defaultTier.requiredVersionId ?? bpItem.versions[0].id,
+                              method: bpItem.collectionMethods[0].id,
+                            })
+                          }
+                          className={`rounded-xl border p-3 text-left transition-all cursor-pointer ${isActiveDevice
+                            ? 'border-2 border-indigo-600 bg-indigo-50/80 dark:border-indigo-400 dark:bg-indigo-950/50'
+                            : 'border-slate-200 bg-slate-50/60 hover:border-indigo-300 hover:bg-white dark:border-slate-800 dark:bg-slate-800/40 dark:hover:bg-slate-800'
+                            }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-slate-100">
+                              <Cpu
+                                className={`h-3.5 w-3.5 ${isActiveDevice
+                                  ? 'text-indigo-600 dark:text-indigo-400'
+                                  : 'text-slate-400'
+                                  }`}
+                              />
+                              <span>
+                                {bpItem.brand} — {bpItem.deviceFamily}
+                              </span>
+                            </span>
+                            {isActiveDevice && (
+                              <span className="rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                Selected
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">
+                            {bpItem.hardwareTiers.map((t) => t.shortName ?? t.name).join(' · ')}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-200 flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2">
+                    <Cpu className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                    <span>
+                      {blueprint.brand} — {blueprint.deviceFamily}
+                    </span>
                   </span>
-                </span>
-                <div className="flex flex-wrap items-center gap-2">
-                  {domainBlueprints.length > 1 &&
-                    domainBlueprints.map((bpItem) => (
-                      <button
-                        key={bpItem.id}
-                        type="button"
-                        onClick={() =>
-                          onChangeSelection({
-                            deviceId: bpItem.id,
-                            tierId: bpItem.hardwareTiers[0].id,
-                            versionId: bpItem.versions[0].id,
-                            method: bpItem.collectionMethods[0].id,
-                          })
-                        }
-                        className={`rounded px-2 py-0.5 text-[11px] font-semibold cursor-pointer ${bpItem.id === blueprint.id
-                          ? 'bg-indigo-600 text-white'
-                          : 'bg-white text-slate-600 dark:bg-slate-900 dark:text-slate-300'
-                          }`}
-                      >
-                        {bpItem.deviceFamily}
-                      </button>
-                    ))}
                   <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
                     Future: {domainStubs.map((s) => s.deviceFamily).join(', ')}
                   </span>
                 </div>
-              </div>
+              )}
 
               <div
                 className={`grid grid-cols-1 gap-3 ${blueprint.hardwareTiers.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'

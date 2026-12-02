@@ -78,12 +78,21 @@ export function CommandsPage({
         .map((c) => `${c.httpMethod ?? 'GET'} ${c.effectiveCommandOrPath}  # -> ${c.targetFileName}`)
         .join('\n');
     }
-    if (selection.method === 'ps_cim' || selection.method === 'vcf_powercli') {
+    if (
+      selection.method === 'ps_cim' ||
+      selection.method === 'vcf_powercli' ||
+      selection.method === 'linux_cli'
+    ) {
       return items
         .map((c) => `${c.effectiveCommandOrPath}  # -> ${c.targetFileName}`)
         .join('\n');
     }
-    if (selection.method === 'ssh_cli' || selection.method === 'win_cli') {
+    if (
+      selection.method === 'ssh_cli' ||
+      selection.method === 'win_cli' ||
+      selection.method === 'bmc_cli' ||
+      selection.method === 'pstcli'
+    ) {
       return items.map((c) => `${c.effectiveCommandOrPath} > ${c.targetFileName}`).join('\n');
     }
     return items.map((c) => `${c.effectiveCommandOrPath}  [${c.targetFileName}]`).join('\n');

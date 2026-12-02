@@ -1272,6 +1272,1020 @@ export function ArchitecturePage({
     );
   };
 
+  const renderEnterpriseLinuxSvg = () => {
+    const isSos = selection.method === 'sos_bundle';
+    const isGui = selection.method === 'web_ui';
+    const collectorLabel = isSos
+      ? 'sos report / supportconfig Archive'
+      : isGui
+        ? 'Cockpit (:9090) / SUSE YaST UI'
+        : 'collect_linux.sh + linux_commands.txt';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="Enterprise Linux Pre-Parsing Data Collection Architecture"
+      >
+        <defs>
+          <marker
+            id="lnx-arrow"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="6"
+            markerHeight="6"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#4f46e5" />
+          </marker>
+          <marker
+            id="lnx-arrow-cyan"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="6"
+            markerHeight="6"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="#0891b2" />
+          </marker>
+        </defs>
+
+        {/* Top Header Banner */}
+        <rect x="20" y="14" width="1200" height="36" rx="8" fill="#1e1b4b" />
+        <text x="36" y="37" fill="#ffffff" fontSize="13" fontWeight="700">
+          Enterprise Linux (RHEL / Ubuntu LTS / SLES) — Single-Host Collection Flow (LNX-APP-01.corp.local · 192.0.2.35)
+        </text>
+        <rect x="860" y="20" width="345" height="24" rx="12" fill="#ecfdf5" />
+        <text x="1032" y="36" textAnchor="middle" fill="#065f46" fontSize="11" fontWeight="700">
+          {isSos
+            ? 'Method: sos report / supportconfig (Runbook)'
+            : isGui
+              ? 'Method: Cockpit HTTPS 9090 / YaST (Manual)'
+              : 'Method: Native Bash CLI (22 Targets · 0 Unmapped)'}
+        </text>
+
+        {/* LAYER 1: CONTROL PLANE & USER SPACE TOOLS */}
+        <text x="24" y="68" fill="#4f46e5" fontSize="11" fontWeight="700">
+          1. CONTROL PLANE &amp; USER-SPACE CLI ENGINE (/etc/os-release AUTO-DETECTION)
+        </text>
+
+        {/* Collector Bash Script */}
+        <rect x="24" y="76" width="320" height="126" rx="10" fill="#eef2ff" stroke="#6366f1" strokeWidth="1.5" />
+        <text x="40" y="98" fill="#1e1b4b" fontSize="12" fontWeight="700">
+          Collector Bash Script (2 Files)
+        </text>
+        <text x="40" y="116" fill="#4338ca" fontSize="10.5" fontWeight="600">
+          {collectorLabel}
+        </text>
+        <text x="40" y="135" fill="#334155" fontSize="10">
+          • Local root/sudo OR Remote SSH TCP 22 (--ssh)
+        </text>
+        <text x="40" y="151" fill="#334155" fontSize="10">
+          • --test dry-run verifies sudo &amp; core binaries
+        </text>
+        <text x="40" y="167" fill="#334155" fontSize="10">
+          • RHEL 8 MOUNTPOINT &amp; RHEL 7 text auto-fallback
+        </text>
+        <text x="40" y="187" fill="#b91c1c" fontSize="9.5" fontWeight="700">
+          Strictly NEVER reads /etc/shadow hashes
+        </text>
+
+        {/* Arrow Collector -> User Space */}
+        <line x1="344" y1="139" x2="404" y2="139" stroke="#4f46e5" strokeWidth="2" markerEnd="url(#lnx-arrow)" />
+        <text x="374" y="129" textAnchor="middle" fill="#4338ca" fontSize="9" fontWeight="600">
+          sudo
+        </text>
+
+        {/* User Space Tools */}
+        <rect x="408" y="76" width="490" height="126" rx="10" fill="#ffffff" stroke="#4f46e5" strokeWidth="1.8" />
+        <text x="424" y="98" fill="#0f172a" fontSize="12" fontWeight="700">
+          User-Space Inspection Tools (Zero Agents / Zero Python Needed)
+        </text>
+        <text x="424" y="118" fill="#334155" fontSize="10">
+          • Hardware &amp; CPU: lscpu -J · dmidecode -t system -t bios -t memory
+        </text>
+        <text x="424" y="135" fill="#334155" fontSize="10">
+          • Storage &amp; FS: lsblk -J -b · pvs/vgs/lvs --reportformat json · df -P -B1 -T
+        </text>
+        <text x="424" y="152" fill="#334155" fontSize="10">
+          • Network &amp; Deps: ip -j addr/link/route · ss -tulnap · firewall-cmd / ufw
+        </text>
+        <text x="424" y="169" fill="#334155" fontSize="10">
+          • OS Stack: rpm -qa (RHEL/SLES) | dpkg-query (Ubuntu) · systemctl · ps · podman
+        </text>
+        <text x="424" y="188" fill="#065f46" fontSize="9.5" fontWeight="600">
+          ✓ Graceful skips when SAN multipath, LVM, or Podman/Docker are absent
+        </text>
+
+        {/* Arrow User Space -> External DB */}
+        <line x1="898" y1="139" x2="942" y2="139" stroke="#4f46e5" strokeWidth="1.8" strokeDasharray="5,3" markerEnd="url(#lnx-arrow)" />
+
+        {/* External Lifecycle / CVE Box */}
+        <rect x="946" y="76" width="270" height="126" rx="10" fill="#fffbeb" stroke="#d97706" strokeWidth="1.6" />
+        <text x="962" y="98" fill="#78350f" fontSize="12" fontWeight="700">
+          External EOL &amp; CVE DB
+        </text>
+        <text x="962" y="118" fill="#92400e" fontSize="10">
+          Join: Distro + Kernel + RPM/DEB
+        </text>
+        <text x="962" y="136" fill="#92400e" fontSize="10">
+          • Red Hat Errata (7/8/9/10)
+        </text>
+        <text x="962" y="152" fill="#92400e" fontSize="10">
+          • Ubuntu Cycle (20.04–26.04)
+        </text>
+        <text x="962" y="168" fill="#92400e" fontSize="10">
+          • SUSE Lifecycle (SP4–SLES 16)
+        </text>
+        <text x="962" y="187" fill="#065f46" fontSize="9.5" fontWeight="600">
+          Offline Join (NOT unmapped)
+        </text>
+
+        {/* LAYER 2: LINUX KERNEL SPACE (/proc, /sys, /etc, SMBIOS) */}
+        <text x="24" y="230" fill="#0f766e" fontSize="11" fontWeight="700">
+          2. LINUX KERNEL VIRTUAL FILESYSTEMS &amp; HARDWARE INTERFACE (LNX-APP-01.corp.local)
+        </text>
+
+        {/* Kernel Frame */}
+        <rect x="24" y="238" width="1192" height="154" rx="10" fill="#ffffff" stroke="#0f766e" strokeWidth="1.8" />
+        <text x="40" y="260" fill="#0f172a" fontSize="12" fontWeight="700">
+          Linux Kernel Space (5.14.0-503.14.1.el9_5.x86_64 · Bare Metal / VMware / KVM)
+        </text>
+
+        {/* /proc card */}
+        <rect x="40" y="274" width="275" height="104" rx="8" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" />
+        <text x="54" y="294" fill="#0f172a" fontSize="11.5" fontWeight="700">
+          /proc Virtual Filesystem
+        </text>
+        <text x="54" y="313" fill="#334155" fontSize="10">
+          • /proc/meminfo -&gt; meminfo.txt
+        </text>
+        <text x="54" y="329" fill="#334155" fontSize="10">
+          • /proc/uptime -&gt; uptime_virt.txt
+        </text>
+        <text x="54" y="346" fill="#b45309" fontSize="9.5" fontWeight="700">
+          ⚠ kB in meminfo = binary KiB (1024)
+        </text>
+        <text x="54" y="364" fill="#475569" fontSize="9.5">
+          536,870,912 KiB = 512 GiB RAM
+        </text>
+
+        {/* /sys card */}
+        <rect x="335" y="274" width="280" height="104" rx="8" fill="#f0fdfa" stroke="#5eead4" strokeWidth="1.2" />
+        <text x="349" y="294" fill="#134e4a" fontSize="11.5" fontWeight="700">
+          /sys Kernel sysfs Bus
+        </text>
+        <text x="349" y="313" fill="#334155" fontSize="10">
+          • /sys/class/fc_host/host*/port_name
+        </text>
+        <text x="349" y="329" fill="#334155" fontSize="10">
+          • /sys/block &amp; /sys/class/net
+        </text>
+        <text x="349" y="346" fill="#0f766e" fontSize="9.5" fontWeight="700">
+          Zero optional systool needed
+        </text>
+        <text x="349" y="364" fill="#475569" fontSize="9.5">
+          Strip 0x -&gt; 21:00:00:24:ff:31:d0:05
+        </text>
+
+        {/* /etc card */}
+        <rect x="635" y="274" width="275" height="104" rx="8" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.2" />
+        <text x="649" y="294" fill="#0f172a" fontSize="11.5" fontWeight="700">
+          /etc Configuration Tree
+        </text>
+        <text x="649" y="313" fill="#334155" fontSize="10">
+          • /etc/os-release + /etc/fstab
+        </text>
+        <text x="649" y="329" fill="#334155" fontSize="10">
+          • /etc/passwd + /etc/group + /etc/resolv.conf
+        </text>
+        <text x="649" y="346" fill="#0f766e" fontSize="9.5" fontWeight="700">
+          ✓ Safe read-only identity &amp; wheel/sudo
+        </text>
+        <text x="649" y="364" fill="#b91c1c" fontSize="9.5" fontWeight="700">
+          ✕ /etc/shadow hashes strictly excluded
+        </text>
+
+        {/* SMBIOS / DMI card */}
+        <rect x="930" y="274" width="270" height="104" rx="8" fill="#eef2ff" stroke="#a5b4fc" strokeWidth="1.2" />
+        <text x="944" y="294" fill="#1e1b4b" fontSize="11.5" fontWeight="700">
+          SMBIOS / DMI Firmware
+        </text>
+        <text x="944" y="313" fill="#334155" fontSize="10">
+          • Dell Inc. PowerEdge R760
+        </text>
+        <text x="944" y="329" fill="#334155" fontSize="10">
+          • Serial: SVCTAG-LNX01 · 2x32 Cores
+        </text>
+        <text x="944" y="346" fill="#4338ca" fontSize="9.5" fontWeight="600">
+          dmi_hardware.txt + dmi_memory.txt
+        </text>
+        <text x="944" y="364" fill="#475569" fontSize="9.5">
+          DIMM A1 (64G DDR5) / A2 (Empty)
+        </text>
+
+        {/* Arrows User Space -> Kernel */}
+        <line x1="640" y1="202" x2="640" y2="236" stroke="#4f46e5" strokeWidth="1.8" markerEnd="url(#lnx-arrow)" />
+
+        {/* LAYER 3: 4-LAYER STORAGE + FC HBA + NETWORK & SOCKET DEPS */}
+        <text x="24" y="422" fill="#0891b2" fontSize="11" fontWeight="700">
+          3. 4-LAYER STORAGE HIERARCHY (ISOLATED BY LAYER), FC SAN &amp; SOCKET DEPENDENCIES
+        </text>
+
+        {/* 4-Layer Storage Pipeline */}
+        <rect x="24" y="432" width="520" height="164" rx="10" fill="#f0fdfa" stroke="#0891b2" strokeWidth="1.6" />
+        <text x="40" y="454" fill="#164e63" fontSize="12" fontWeight="700">
+          4-Layer Storage Pipeline (Disk -&gt; mpath -&gt; LVM -&gt; Filesystem)
+        </text>
+        <text x="40" y="473" fill="#0e7490" fontSize="10">
+          lsblk.json · multipath.txt · lvm_pvs/vgs/lvs.json · filesystems.txt (df -P -B1 -T)
+        </text>
+        <text x="40" y="494" fill="#334155" fontSize="10">
+          [1] Disk (sda · 2.0T)  -&gt;  [2] DM-Multipath (mpatha · 3624a9370a1b2c3d4e5f6000100010022)
+        </text>
+        <text x="40" y="512" fill="#334155" fontSize="10">
+          -&gt; [3] LVM VG/LV (vg_data/lv_app · 2199014866944 B)  -&gt;  [4] XFS (/data/app · 64%)
+        </text>
+        <text x="40" y="532" fill="#334155" fontSize="10">
+          + NFSv4 fstab Mount: 192.0.2.90:/exports/app_backup -&gt; /mnt/nfs_backup
+        </text>
+        <text x="40" y="576" fill="#b45309" fontSize="10" fontWeight="700">
+          ⚠ TRAP: NEVER sum raw disks + LVM + df or storage doubles/triples!
+        </text>
+
+        {/* FC HBAs -> SAN Fabric */}
+        <rect x="565" y="432" width="275" height="164" rx="10" fill="#ffffff" stroke="#059669" strokeWidth="1.6" />
+        <text x="581" y="454" fill="#064e3b" fontSize="12" fontWeight="700">
+          FC HBAs -&gt; SAN Fabric
+        </text>
+        <text x="581" y="473" fill="#047857" fontSize="10">
+          fc_hba.txt (/sys/class/fc_host)
+        </text>
+        <text x="581" y="494" fill="#334155" fontSize="10">
+          • host1: 0x21000024ff31d005 (32G)
+        </text>
+        <text x="581" y="512" fill="#334155" fontSize="10">
+          • host2: 0x21000024ff31d006 (32G)
+        </text>
+        <text x="581" y="530" fill="#334155" fontSize="10">
+          • 4 Active Ready Multipath Paths
+        </text>
+        <text x="581" y="576" fill="#065f46" fontSize="9.5" fontWeight="700">
+          ✓ Joins Brocade SAN &amp; Pure Arrays
+        </text>
+
+        {/* NICs -> Firewall -> Sockets (ss PID) */}
+        <rect x="860" y="432" width="356" height="164" rx="10" fill="#f8fafc" stroke="#4f46e5" strokeWidth="1.6" />
+        <text x="876" y="454" fill="#1e1b4b" fontSize="12" fontWeight="700">
+          NICs (ip -j) -&gt; Firewall -&gt; Sockets (ss PID)
+        </text>
+        <text x="876" y="473" fill="#4338ca" fontSize="10">
+          ip_addr.json · ip_route.json · sockets.txt · processes.txt
+        </text>
+        <text x="876" y="494" fill="#334155" fontSize="10">
+          • ens3f0np0: 192.0.2.35/24 (MTU 1500 · GW .1)
+        </text>
+        <text x="876" y="512" fill="#334155" fontSize="10">
+          • firewalld: ssh, 5432/tcp (SELinux Enforcing)
+        </text>
+        <text x="876" y="530" fill="#334155" fontSize="10">
+          • ss -tulnap: :5432 &lt;-&gt; 192.0.2.101 (PID 2415 postgres)
+        </text>
+        <text x="876" y="576" fill="#0f766e" fontSize="9.5" fontWeight="700">
+          ✓ Modern iproute2 JSON (zero net-tools)
+        </text>
+
+        {/* Connecting Arrows from Kernel Layer */}
+        <line x1="280" y1="392" x2="280" y2="429" stroke="#0891b2" strokeWidth="1.8" markerEnd="url(#lnx-arrow-cyan)" />
+        <line x1="475" y1="378" x2="640" y2="429" stroke="#059669" strokeWidth="1.8" markerEnd="url(#lnx-arrow-cyan)" />
+        <line x1="565" y1="514" x2="547" y2="514" stroke="#059669" strokeWidth="1.8" strokeDasharray="4,3" markerEnd="url(#lnx-arrow-cyan)" />
+        <line x1="1035" y1="392" x2="1035" y2="429" stroke="#4f46e5" strokeWidth="1.8" markerEnd="url(#lnx-arrow)" />
+      </svg>
+    );
+  };
+
+  const renderServerBmcRedfishSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const cardSoft = '#f1f5f9';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.78)';
+    const border = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentSlate = '#334155';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="Out-of-Band Bare-Metal Server BMC (DMTF Redfish) Architecture"
+      >
+        <defs>
+          <marker id="bmc-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+          <marker id="bmc-arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentEmerald} />
+          </marker>
+          <marker id="bmc-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentCyan} />
+          </marker>
+        </defs>
+
+        <rect width="1240" height="620" rx="12" fill={bg} />
+
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          {view.blueprint.brand} ({view.tier.shortName ?? view.tier.name}) — Out-of-Band Redfish Architecture
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11.5">
+          {view.version.label} · Dynamic @odata.id Crawl over HTTPS 443 · Works Even When Host OS Is Powered Off
+        </text>
+
+        {/* Top Out-of-Band Plane */}
+        <rect x="24" y="64" width="1192" height="148" rx="10" fill={laneTopBg} stroke={accentIndigo} strokeOpacity="0.35" strokeWidth="1.2" />
+        <text x="40" y="84" fill={accentIndigo} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          OUT-OF-BAND MANAGEMENT PLANE (COLLECTOR -&gt; DEDICATED BMC VLAN -&gt; EMBEDDED CONTROLLER)
+        </text>
+
+        {/* Collector Script Box */}
+        <rect x="44" y="98" width="275" height="96" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.6" />
+        <text x="60" y="122" fill={textMain} fontSize="12.5" fontWeight="700">Collector Script (Python Redfish)</text>
+        <text x="60" y="140" fill={textSub} fontSize="10.5">2 Files: redfish_resources.txt</text>
+        <text x="60" y="155" fill={textSub} fontSize="10.5">+ collect_redfish_bmc.py (--test)</text>
+        <text x="60" y="176" fill={accentEmerald} fontSize="10" fontWeight="600">
+          Crawls @odata.id · DELETE session in finally:
+        </text>
+
+        {/* Arrow Collector -> OOB VLAN */}
+        <line x1="319" y1="146" x2="432" y2="146" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#bmc-arrow)" />
+        <rect x="330" y="120" width="94" height="20" rx="4" fill={cardBg} />
+        <text x="377" y="134" textAnchor="middle" fill={accentIndigo} fontSize="9.5" fontWeight="700">HTTPS 443</text>
+        <text x="377" y="164" textAnchor="middle" fill={textSub} fontSize="9.5">X-Auth-Token</text>
+
+        {/* OOB VLAN Box */}
+        <rect x="440" y="102" width="250" height="88" rx="8" fill={cardBg} stroke={border} strokeWidth="1.4" />
+        <text x="456" y="126" fill={textMain} fontSize="12.5" fontWeight="700">Dedicated OOB Mgmt VLAN</text>
+        <text x="456" y="144" fill={textSub} fontSize="10.5">192.0.2.60 (idrac-srv-01.oob.local)</text>
+        <text x="456" y="162" fill={accentCyan} fontSize="10" fontWeight="600">ReadOnly · Independent of OS IP</text>
+        <text x="456" y="178" fill={textSub} fontSize="9.5">VLAN 108 · Zero OS Agent Required</text>
+
+        {/* Arrow VLAN -> Embedded BMC */}
+        <line x1="690" y1="146" x2="770" y2="146" stroke={accentEmerald} strokeWidth="2" markerEnd="url(#bmc-arrow-green)" />
+        <text x="730" y="138" textAnchor="middle" fill={accentEmerald} fontSize="9.5" fontWeight="700">GET</text>
+
+        {/* Embedded BMC Chip Box */}
+        <rect x="778" y="96" width="420" height="100" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.8" />
+        <text x="794" y="118" fill={textMain} fontSize="13" fontWeight="700">
+          Embedded BMC Chip (iDRAC / iLO / XCC)
+        </text>
+        <rect x="794" y="128" width="256" height="32" rx="6" fill={cardSoft} stroke={border} strokeWidth="1" />
+        <text x="804" y="148" fill={textMain} fontSize="10.5" fontWeight="600">
+          Redfish REST Engine (/redfish/v1/) + SEL
+        </text>
+        <rect x="1060" y="128" width="124" height="32" rx="6" fill="#ecfdf5" stroke={accentEmerald} strokeWidth="1" />
+        <text x="1122" y="142" textAnchor="middle" fill={accentEmerald} fontSize="9.5" fontWeight="700">Works When</text>
+        <text x="1122" y="154" textAnchor="middle" fill={accentEmerald} fontSize="9.5" fontWeight="700">OS Powered Off</text>
+        <text x="794" y="182" fill={textSub} fontSize="10">
+          Dynamic IDs: Systems/{'{sys_id}'} · Chassis/{'{chassis_id}'} · Managers/{'{mgr_id}'}
+        </text>
+
+        {/* Internal BMC -> Hardware Bus Arrow */}
+        <line x1="988" y1="196" x2="988" y2="254" stroke={accentIndigo} strokeWidth="1.8" strokeDasharray="5,3" markerEnd="url(#bmc-arrow)" />
+        <text x="1086" y="228" fill={textSub} fontSize="9.5" fontWeight="600">Hardware Telemetry &amp; I2C / MCTP</text>
+
+        {/* Center Physical Server Hardware Plane */}
+        <rect x="24" y="232" width="1192" height="170" rx="10" fill={laneMidBg} stroke={border} strokeWidth="1.2" />
+        <text x="40" y="252" fill={accentSlate} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          PHYSICAL SERVER COMPUTE, MEMORY &amp; I/O PLANE (INVENTORIED OUT-OF-BAND)
+        </text>
+
+        {/* Motherboard & UEFI BIOS Hub */}
+        <rect x="44" y="268" width="250" height="118" rx="8" fill={cardBg} stroke={accentSlate} strokeWidth="1.6" />
+        <text x="60" y="292" fill={textMain} fontSize="12.5" fontWeight="700">Motherboard &amp; UEFI BIOS</text>
+        <text x="60" y="310" fill={textSub} fontSize="10.5">Model: PowerEdge R760</text>
+        <text x="60" y="326" fill={textSub} fontSize="10.5">UUID · SKU SN-BM-20260001</text>
+        <text x="60" y="344" fill={accentIndigo} fontSize="10" fontWeight="600">BIOS 2.3.5 · Boot: UEFI · SecureBoot</text>
+        <text x="60" y="364" fill={textSub} fontSize="9.5">/Systems/{'{sys_id}'} + /Bios</text>
+
+        {/* Connector arrows from Motherboard to subsystems */}
+        <line x1="294" y1="327" x2="344" y2="327" stroke={accentIndigo} strokeWidth="1.8" markerEnd="url(#bmc-arrow)" />
+
+        {/* CPUs & DIMMs Box */}
+        <rect x="352" y="268" width="265" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="368" y="292" fill={textMain} fontSize="12.5" fontWeight="700">Physical CPUs &amp; DIMM Slots</text>
+        <text x="368" y="310" fill={textSub} fontSize="10.5">2x Xeon Sockets (64 Cores / 128 Thr)</text>
+        <text x="368" y="328" fill={accentEmerald} fontSize="10" fontWeight="600">Enabled + Absent Empty Slot Audit</text>
+        <text x="368" y="346" fill={textSub} fontSize="10">CapacityMiB (/ 1024 = GiB) · DDR5 4800</text>
+        <text x="368" y="366" fill={textSub} fontSize="9.5">/Processors + /Memory?$expand=*</text>
+
+        <line x1="617" y1="327" x2="652" y2="327" stroke={accentIndigo} strokeWidth="1.6" strokeDasharray="4,3" />
+
+        {/* PCIe Bus Box */}
+        <rect x="652" y="268" width="260" height="118" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.5" />
+        <text x="668" y="292" fill={textMain} fontSize="12.5" fontWeight="700">PCIe Bus &amp; Network / HBAs</text>
+        <text x="668" y="310" fill={textSub} fontSize="10.5">NICs (MAC a4:bf:01:20:30:40 · 25G)</text>
+        <text x="668" y="328" fill={accentCyan} fontSize="10" fontWeight="600">FC HBA WWPN 21:00:00:24:ff:31:d0:11</text>
+        <text x="668" y="346" fill={textSub} fontSize="10">GPUs / SmartNICs (PCIe x16 Lanes)</text>
+        <text x="668" y="366" fill={textSub} fontSize="9.5">/NetworkAdapters + /PCIeDevices</text>
+
+        <line x1="912" y1="327" x2="946" y2="327" stroke={accentEmerald} strokeWidth="1.8" markerEnd="url(#bmc-arrow-green)" />
+
+        {/* RAID Controller -> Physical Drives Box */}
+        <rect x="954" y="268" width="244" height="118" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.5" />
+        <text x="970" y="292" fill={textMain} fontSize="12.5" fontWeight="700">Hardware RAID &amp; Drives</text>
+        <text x="970" y="310" fill={textSub} fontSize="10.5">PERC / SmartArray -&gt; NVMe / SAS</text>
+        <text x="970" y="328" fill={accentEmerald} fontSize="10" fontWeight="600">CapacityBytes &amp; SSD Endurance % Left</text>
+        <text x="970" y="346" fill={textSub} fontSize="10">Hardware RAID Volumes (RAID1/5/10)</text>
+        <text x="970" y="366" fill={textSub} fontSize="9.5">/Storage/{'{id}'}/Drives &amp; /Volumes</text>
+
+        {/* Motherboard -> Chassis Vertical Link */}
+        <line x1="169" y1="386" x2="169" y2="458" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#bmc-arrow-cyan)" />
+
+        {/* Bottom Enclosure & Facilities Plane */}
+        <rect x="24" y="422" width="1192" height="174" rx="10" fill={laneBotBg} stroke={accentCyan} strokeOpacity="0.4" strokeWidth="1.2" />
+        <text x="40" y="444" fill={accentCyan} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          ENCLOSURE, FACILITIES, FIRMWARE INVENTORY &amp; EXTERNAL HARDWARE EOL PLANE
+        </text>
+
+        {/* Chassis Enclosure */}
+        <rect x="44" y="462" width="250" height="116" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.5" />
+        <text x="60" y="486" fill={textMain} fontSize="12.5" fontWeight="700">Chassis Enclosure</text>
+        <text x="60" y="504" fill={textSub} fontSize="10.5">RackMount · Service Tag / Serial</text>
+        <text x="60" y="522" fill={accentCyan} fontSize="10" fontWeight="600">GET /Chassis/{'{chassis_id}'}</text>
+        <text x="60" y="542" fill={textSub} fontSize="10">AssetTag · PowerState · HealthRollup</text>
+        <text x="60" y="562" fill={textSub} fontSize="9.5">Parent of Power &amp; Thermal Subsystems</text>
+
+        <line x1="294" y1="520" x2="344" y2="520" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#bmc-arrow-cyan)" />
+
+        {/* Redundant PSUs */}
+        <rect x="352" y="462" width="265" height="116" rx="8" fill={cardBg} stroke={border} strokeWidth="1.4" />
+        <text x="368" y="486" fill={textMain} fontSize="12.5" fontWeight="700">Redundant PSUs (Watts)</text>
+        <text x="368" y="504" fill={textSub} fontSize="10.5">PS1 &amp; PS2 · 1400W · 208V Input</text>
+        <text x="368" y="522" fill={accentIndigo} fontSize="10" fontWeight="600">PowerSubsystem/PowerSupplies</text>
+        <text x="368" y="542" fill={textSub} fontSize="10">Fallback: /Power on iDRAC8 / iLO 5</text>
+        <text x="368" y="562" fill={textSub} fontSize="9.5">Redundancy &amp; Consumption Health</text>
+
+        <line x1="617" y1="520" x2="646" y2="520" stroke={accentCyan} strokeWidth="1.6" strokeDasharray="4,3" />
+
+        {/* Fans & Temp Sensors */}
+        <rect x="652" y="462" width="260" height="116" rx="8" fill={cardBg} stroke={border} strokeWidth="1.4" />
+        <text x="668" y="486" fill={textMain} fontSize="12.5" fontWeight="700">Fans &amp; Temp Sensors (C)</text>
+        <text x="668" y="504" fill={textSub} fontSize="10.5">Fan1A (34% / 6120 RPM) · Inlet 22.0 C</text>
+        <text x="668" y="522" fill={accentCyan} fontSize="10" fontWeight="600">ThermalSubsystem + ThermalMetrics</text>
+        <text x="668" y="542" fill={textSub} fontSize="10">Fallback: /Thermal on iDRAC8 / iLO 5</text>
+        <text x="668" y="562" fill={textSub} fontSize="9.5">Cooling Health &amp; Ambient Thresholds</text>
+
+        <line x1="912" y1="520" x2="948" y2="520" stroke={accentIndigo} strokeWidth="1.8" markerEnd="url(#bmc-arrow)" />
+
+        {/* Firmware Inventory + EOL */}
+        <rect x="954" y="462" width="244" height="116" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="970" y="486" fill={textMain} fontSize="12.5" fontWeight="700">Firmware &amp; External EOL DB</text>
+        <text x="970" y="504" fill={textSub} fontSize="10.5">UpdateService/FirmwareInventory</text>
+        <text x="970" y="522" fill={accentEmerald} fontSize="10" fontWeight="600">BIOS · iDRAC/iLO · NIC · RAID · NVMe</text>
+        <text x="970" y="542" fill={textSub} fontSize="10">External DB: HW EOS &amp; Firmware CVEs</text>
+        <text x="970" y="562" fill={textSub} fontSize="9.5">Joined on Model + Firmware Versions</text>
+      </svg>
+    );
+  };
+
+  const renderDellPowerStoreSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const cardSoft = '#f1f5f9';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.78)';
+    const border = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentSlate = '#334155';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="Dell PowerStore Unified SAN Block and File Architecture"
+      >
+        <defs>
+          <marker id="ps-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+          <marker id="ps-arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentEmerald} />
+          </marker>
+          <marker id="ps-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentCyan} />
+          </marker>
+        </defs>
+
+        <rect width="1240" height="620" rx="12" fill={bg} />
+
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          {view.blueprint.brand} {view.blueprint.deviceFamily} ({view.tier.shortName ?? view.tier.name}) — Single-Cluster Architecture
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11.5">
+          {view.version.label} · Cluster VIP 192.0.2.70 (PS-CLU-01) · HTTPS 443 · Role: Operator
+        </text>
+
+        {/* Top Control Plane */}
+        <rect x="24" y="64" width="1192" height="146" rx="10" fill={laneTopBg} stroke={accentIndigo} strokeOpacity="0.35" strokeWidth="1.2" />
+        <text x="40" y="84" fill={accentIndigo} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          CONTROL PLANE (CLUSTER MANAGEMENT VIP · HTTPS 443 · OPERATOR READ-ONLY)
+        </text>
+
+        {/* Collector Script Box */}
+        <rect x="44" y="98" width="280" height="96" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.6" />
+        <text x="60" y="122" fill={textMain} fontSize="12.5" fontWeight="700">Collector Script (Python REST — 2 Files)</text>
+        <text x="60" y="140" fill={textSub} fontSize="10.5">powerstore_endpoints.txt +</text>
+        <text x="60" y="155" fill={textSub} fontSize="10.5">collect_powerstore_api.py (--test)</text>
+        <text x="60" y="176" fill={accentEmerald} fontSize="10" fontWeight="600">
+          200/206 Content-Range · POST /logout
+        </text>
+
+        {/* Arrow Collector -> VIP */}
+        <line x1="324" y1="146" x2="432" y2="146" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#ps-arrow)" />
+        <rect x="330" y="120" width="96" height="20" rx="4" fill={cardBg} />
+        <text x="378" y="134" textAnchor="middle" fill={accentIndigo} fontSize="9.5" fontWeight="700">HTTPS 443</text>
+        <text x="378" y="164" textAnchor="middle" fill={textSub} fontSize="9">DELL-EMC-TOKEN</text>
+        <text x="378" y="177" textAnchor="middle" fill={textSub} fontSize="9">+ auth_cookie</text>
+
+        {/* Cluster Management VIP */}
+        <rect x="440" y="102" width="245" height="88" rx="8" fill={cardBg} stroke={border} strokeWidth="1.4" />
+        <text x="456" y="126" fill={textMain} fontSize="12.5" fontWeight="700">Cluster Management VIP</text>
+        <text x="456" y="144" fill={textSub} fontSize="10.5">PS-CLU-01 · 192.0.2.70</text>
+        <text x="456" y="162" fill={accentCyan} fontSize="10" fontWeight="600">Covers 1–4 Appliances</text>
+        <text x="456" y="178" fill={textSub} fontSize="9.5">GET /login_session (Role: Operator)</text>
+
+        {/* Arrow VIP -> Microservices */}
+        <line x1="685" y1="146" x2="762" y2="146" stroke={accentEmerald} strokeWidth="2" markerEnd="url(#ps-arrow-green)" />
+        <text x="723" y="138" textAnchor="middle" fill={accentEmerald} fontSize="9.5" fontWeight="700">?select=*</text>
+
+        {/* PowerStoreOS Containerized Microservices */}
+        <rect x="770" y="96" width="428" height="100" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.8" />
+        <text x="786" y="118" fill={textMain} fontSize="12.5" fontWeight="700">
+          PowerStoreOS Containerized Microservices
+        </text>
+        <rect x="786" y="128" width="256" height="32" rx="6" fill={cardSoft} stroke={border} strokeWidth="1" />
+        <text x="796" y="148" fill={textMain} fontSize="10.5" fontWeight="600">
+          REST /api/rest/ + Metrics Engine
+        </text>
+        <rect x="1052" y="128" width="132" height="32" rx="6" fill="#ecfdf5" stroke={accentEmerald} strokeWidth="1" />
+        <text x="1118" y="142" textAnchor="middle" fill={accentEmerald} fontSize="9.5" fontWeight="700">Built-In Swagger</text>
+        <text x="1118" y="154" textAnchor="middle" fill={accentEmerald} fontSize="9.5" fontWeight="700">/swaggerui/</text>
+        <text x="786" y="182" fill={textSub} fontSize="10">
+          18 GET endpoints (?select=*) + 4 POST /metrics/generate telemetry queries
+        </text>
+
+        {/* Internal Microservices -> Appliance Link */}
+        <line x1="984" y1="196" x2="984" y2="256" stroke={accentIndigo} strokeWidth="1.8" strokeDasharray="5,3" markerEnd="url(#ps-arrow)" />
+        <text x="1086" y="226" fill={textSub} fontSize="9.5" fontWeight="600">Control &amp; Telemetry Bus</text>
+
+        {/* Center Scale-Out Appliance Hardware */}
+        <rect x="24" y="232" width="1192" height="170" rx="10" fill={laneMidBg} stroke={border} strokeWidth="1.2" />
+        <text x="40" y="252" fill={accentSlate} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          APPLIANCE HARDWARE PLANE (1–4 SCALE-OUT APPLIANCES · PS-APP-A1 · SERVICE TAG PS52001)
+        </text>
+
+        {/* Primary Appliance A1 */}
+        <rect x="44" y="268" width="350" height="118" rx="8" fill={cardBg} stroke={accentSlate} strokeWidth="1.6" />
+        <text x="60" y="292" fill={textMain} fontSize="12.5" fontWeight="700">Primary Appliance A1 (PowerStore 5200T)</text>
+        <text x="60" y="310" fill={textSub} fontSize="10.5">Active/Active Node A &amp; Node B HA Architecture</text>
+        <text x="60" y="328" fill={accentIndigo} fontSize="10" fontWeight="600">Service Tag PS52001 · Express 33952001001</text>
+        <text x="60" y="346" fill={textSub} fontSize="10">FRUs: Nodes, IO Modules, PSUs, Fans, SFPs</text>
+        <text x="60" y="366" fill={textSub} fontSize="9.5">/appliance + /hardware?select=*</text>
+
+        <line x1="394" y1="327" x2="444" y2="327" stroke={accentIndigo} strokeWidth="1.8" markerEnd="url(#ps-arrow)" />
+
+        {/* Dynamic Resiliency Engine + Inline DRR */}
+        <rect x="452" y="268" width="350" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="468" y="292" fill={textMain} fontSize="12.5" fontWeight="700">Dynamic Resiliency Engine (DRE) &amp; DRR</text>
+        <text x="468" y="310" fill={textSub} fontSize="10.5">Always-On Inline Dedup &amp; Compression (4.44:1 DRR)</text>
+        <text x="468" y="328" fill={accentEmerald} fontSize="10" fontWeight="600">Single / Double Drive Failure Tolerance</text>
+        <text x="468" y="346" fill={textSub} fontSize="10">POST /metrics/generate: space &amp; perf telemetry</text>
+        <text x="468" y="366" fill={textSub} fontSize="9.5">space_metrics_by_cluster &amp; appliance</text>
+
+        <line x1="802" y1="327" x2="848" y2="327" stroke={accentEmerald} strokeWidth="1.8" markerEnd="url(#ps-arrow-green)" />
+
+        {/* Direct NVMe TLC / QLC Drives */}
+        <rect x="856" y="268" width="342" height="118" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.5" />
+        <text x="872" y="292" fill={textMain} fontSize="12.5" fontWeight="700">Direct NVMe TLC / QLC Drives</text>
+        <text x="872" y="310" fill={textSub} fontSize="10.5">Gen 3 Elite · Gen 2 T/Q · Gen 1 TLC NVMe</text>
+        <text x="872" y="328" fill={accentEmerald} fontSize="10" fontWeight="600">Daily Wear: wear_metrics_by_drive_daily (97%)</text>
+        <text x="872" y="346" fill={textSub} fontSize="10">Raw Capacity Bytes · Slot &amp; Lifecycle Health</text>
+        <text x="872" y="366" fill={textSub} fontSize="9.5">/hardware?type=Drive + /metrics/generate</text>
+
+        {/* Bottom Vertical Feed Arrow */}
+        <line x1="219" y1="386" x2="219" y2="458" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#ps-arrow-cyan)" />
+        <line x1="940" y1="386" x2="940" y2="458" stroke={accentCyan} strokeWidth="1.8" strokeDasharray="4,3" markerEnd="url(#ps-arrow-cyan)" />
+
+        {/* Bottom Unified Data Plane */}
+        <rect x="24" y="422" width="1192" height="174" rx="10" fill={laneBotBg} stroke={accentCyan} strokeOpacity="0.4" strokeWidth="1.2" />
+        <text x="40" y="444" fill={accentCyan} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          UNIFIED DATA PLANE (SAN BLOCK TARGETS &amp; LUNS · UNIFIED NAS FILE SYSTEMS · REPLICATION &amp; EOL)
+        </text>
+
+        {/* Block Front-End */}
+        <rect x="44" y="462" width="350" height="116" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.5" />
+        <text x="60" y="486" fill={textMain} fontSize="12.5" fontWeight="700">Block Front-End (FC / NVMe-oF / iSCSI)</text>
+        <text x="60" y="504" fill={textSub} fontSize="10.5">Target WWPN 58:cc:f0:93:48:a0:00:01 (32Gb)</text>
+        <text x="60" y="522" fill={accentCyan} fontSize="10" fontWeight="600">Eth MAC · Storage IP 198.51.100.71 (MTU 9000)</text>
+        <text x="60" y="542" fill={textSub} fontSize="10">/fc_port + /eth_port + /ip_pool_address</text>
+        <text x="60" y="562" fill={textSub} fontSize="9.5">Cross-joins cleanly to SAN Fabric &amp; Hosts</text>
+
+        <line x1="394" y1="520" x2="438" y2="520" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#ps-arrow-cyan)" />
+
+        {/* SAN Fabric / Hosts / Volumes / LUN Mappings */}
+        <rect x="446" y="462" width="360" height="116" rx="8" fill={cardBg} stroke={border} strokeWidth="1.4" />
+        <text x="462" y="486" fill={textMain} fontSize="12.5" fontWeight="700">Volumes, Snapshots &amp; Host LUN Maps</text>
+        <text x="462" y="504" fill={textSub} fontSize="10.5">Primary Only Filter (type == Primary · WWN)</text>
+        <text x="462" y="522" fill={accentIndigo} fontSize="10" fontWeight="600">VOL-SQL-DATA-01 (LUN 10) · VOL-VMFS-01 (LUN 11)</text>
+        <text x="462" y="542" fill={textSub} fontSize="10">Hosts: ESXI-PROD-01 / SQL-PROD-01 + HG</text>
+        <text x="462" y="562" fill={textSub} fontSize="9.5">/volume + /volume_group + /host_volume_mapping</text>
+
+        <line x1="806" y1="520" x2="844" y2="520" stroke={accentCyan} strokeWidth="1.6" strokeDasharray="4,3" />
+
+        {/* Unified File + Replication + External EOL */}
+        <rect x="850" y="462" width="348" height="116" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="866" y="486" fill={textMain} fontSize="12.5" fontWeight="700">Unified File (NAS), Replication &amp; EOL</text>
+        <text x="866" y="504" fill={textSub} fontSize="10.5">NAS-CORP-FILES-01 -&gt; SMB/NFS ([] on Block-Only)</text>
+        <text x="866" y="522" fill={accentEmerald} fontSize="10" fontWeight="600">Remote Systems · Replication Sessions · Alerts</text>
+        <text x="866" y="542" fill={textSub} fontSize="10">External DB: Hardware EOSL + PowerStoreOS CVEs</text>
+        <text x="866" y="562" fill={textSub} fontSize="9.5">/nas_server + /file_system + /replication_session</text>
+      </svg>
+    );
+  };
+
+  const renderNetappOntapSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const cardSoft = '#f1f5f9';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.78)';
+    const border = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentSlate = '#334155';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="NetApp ONTAP Cluster-Mode WAFL and Multi-Tenant Architecture"
+      >
+        <defs>
+          <marker id="ntap-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+          <marker id="ntap-arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentEmerald} />
+          </marker>
+          <marker id="ntap-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentCyan} />
+          </marker>
+        </defs>
+
+        <rect width="1240" height="620" rx="12" fill={bg} />
+
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          {view.blueprint.brand} {view.blueprint.deviceFamily} ({view.tier.shortName ?? view.tier.name}) — Single-Cluster WAFL Architecture
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11.5">
+          {view.version.label} · Cluster Mgmt LIF 192.0.2.90 (NTAP-CLU-01) · readonly (-application http / ssh)
+        </text>
+
+        {/* Top Control Plane */}
+        <rect x="24" y="64" width="1192" height="144" rx="10" fill={laneTopBg} stroke={accentIndigo} strokeOpacity="0.35" strokeWidth="1.2" />
+        <text x="40" y="84" fill={accentIndigo} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          CLUSTER CONTROL PLANE (HTTPS 443 HAL+JSON · SSH 22 ROWS 0; · CLUSTER ADMIN SVM READONLY)
+        </text>
+
+        {/* Collector Script Box */}
+        <rect x="44" y="96" width="275" height="96" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.6" />
+        <text x="60" y="120" fill={textMain} fontSize="12.5" fontWeight="700">Collector Script (Python / Bash)</text>
+        <text x="60" y="138" fill={textSub} fontSize="10.5">REST: collect_ontap_api.py (--test)</text>
+        <text x="60" y="153" fill={textSub} fontSize="10.5">SSH: collect_ontap_cli.sh (rows 0;)</text>
+        <text x="60" y="174" fill={accentEmerald} fontSize="10" fontWeight="600">
+          ?fields=* · _links.next.href Pagination
+        </text>
+
+        {/* Arrow Collector -> Cluster LIF */}
+        <line x1="319" y1="144" x2="430" y2="144" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#ntap-arrow)" />
+        <rect x="327" y="118" width="96" height="20" rx="4" fill={cardBg} />
+        <text x="375" y="132" textAnchor="middle" fill={accentIndigo} fontSize="9.5" fontWeight="700">HTTPS 443 / SSH</text>
+        <text x="375" y="162" textAnchor="middle" fill={textSub} fontSize="9">HAL+JSON</text>
+        <text x="375" y="175" textAnchor="middle" fill={textSub} fontSize="9">-application http</text>
+
+        {/* Cluster Management LIF */}
+        <rect x="438" y="100" width="248" height="88" rx="8" fill={cardBg} stroke={border} strokeWidth="1.4" />
+        <text x="454" y="124" fill={textMain} fontSize="12.5" fontWeight="700">Cluster Management LIF</text>
+        <text x="454" y="142" fill={textSub} fontSize="10.5">NTAP-CLU-01 · 192.0.2.90</text>
+        <text x="454" y="160" fill={accentCyan} fontSize="10" fontWeight="600">Covers All HA Nodes &amp; SVMs</text>
+        <text x="454" y="176" fill={textSub} fontSize="9.5">Interactive Swagger: /docs/api</text>
+
+        {/* Arrow Cluster LIF -> ONTAP 9 Plane */}
+        <line x1="686" y1="144" x2="762" y2="144" stroke={accentEmerald} strokeWidth="2" markerEnd="url(#ntap-arrow-green)" />
+        <text x="724" y="136" textAnchor="middle" fill={accentEmerald} fontSize="9.5" fontWeight="700">GET</text>
+
+        {/* ONTAP 9 Cluster Control Plane */}
+        <rect x="770" y="94" width="428" height="100" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.8" />
+        <text x="786" y="116" fill={textMain} fontSize="12.5" fontWeight="700">
+          ONTAP 9 Cluster Control Plane (Nodes + HA + Licenses)
+        </text>
+        <rect x="786" y="126" width="258" height="32" rx="6" fill={cardSoft} stroke={border} strokeWidth="1" />
+        <text x="796" y="146" fill={textMain} fontSize="10.5" fontWeight="600">
+          Nodes ntap-01a / 01b (AFF-A50 HA)
+        </text>
+        <rect x="1054" y="126" width="130" height="32" rx="6" fill="#ecfdf5" stroke={accentEmerald} strokeWidth="1" />
+        <text x="1119" y="140" textAnchor="middle" fill={accentEmerald} fontSize="9.5" fontWeight="700">23 REST URIs</text>
+        <text x="1119" y="152" textAnchor="middle" fill={accentEmerald} fontSize="9.5" fontWeight="700">0 Unmapped</text>
+        <text x="786" y="180" fill={textSub} fontSize="10">
+          /api/cluster · /cluster/nodes · /licensing/licenses · EMS Alerts
+        </text>
+
+        {/* Arrow Plane 1 -> Plane 2 */}
+        <line x1="620" y1="208" x2="620" y2="256" stroke={accentIndigo} strokeWidth="1.8" strokeDasharray="5,3" markerEnd="url(#ntap-arrow)" />
+
+        {/* Center WAFL Storage & Multi-Tenant Layer */}
+        <rect x="24" y="232" width="1192" height="170" rx="10" fill={laneMidBg} stroke={border} strokeWidth="1.2" />
+        <text x="40" y="252" fill={accentSlate} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          4-LAYER WAFL HIERARCHY &amp; MULTI-TENANT SVMs (NEVER SUM CAPACITY ACROSS LAYERS!)
+        </text>
+
+        {/* Physical Disk Shelves */}
+        <rect x="44" y="268" width="255" height="118" rx="8" fill={cardBg} stroke={accentSlate} strokeWidth="1.6" />
+        <text x="60" y="292" fill={textMain} fontSize="12" fontWeight="700">1. Disk Shelves &amp; Drives</text>
+        <text x="60" y="310" fill={textSub} fontSize="10.5">NS224 NVMe Shelves (24 Disks)</text>
+        <text x="60" y="328" fill={accentIndigo} fontSize="10" fontWeight="600">NVMe / SSD / SAS + Spares</text>
+        <text x="60" y="346" fill={textSub} fontSize="10">usable_size &amp; physical_size Bytes</text>
+        <text x="60" y="366" fill={textSub} fontSize="9.5">/storage/shelves + /storage/disks</text>
+
+        <line x1="299" y1="327" x2="340" y2="327" stroke={accentIndigo} strokeWidth="1.8" markerEnd="url(#ntap-arrow)" />
+
+        {/* Aggregates */}
+        <rect x="348" y="268" width="265" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="364" y="292" fill={textMain} fontSize="12" fontWeight="700">2. Aggregates (WAFL Pools)</text>
+        <text x="364" y="310" fill={textSub} fontSize="10.5">aggr1_nvme_01 (RAID-DP / RAID-TEC)</text>
+        <text x="364" y="328" fill={accentEmerald} fontSize="10" fontWeight="600">Physical Pool Efficiency 3.4:1</text>
+        <text x="364" y="346" fill={textSub} fontSize="10">Encrypted Pool Size / Used / Avail</text>
+        <text x="364" y="366" fill={textSub} fontSize="9.5">/storage/aggregates?fields=*</text>
+
+        <line x1="613" y1="327" x2="650" y2="327" stroke={accentIndigo} strokeWidth="1.6" strokeDasharray="4,3" />
+
+        {/* SVMs */}
+        <rect x="658" y="268" width="250" height="118" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.5" />
+        <text x="674" y="292" fill={textMain} fontSize="12" fontWeight="700">3. SVMs (Storage VMs)</text>
+        <text x="674" y="310" fill={textSub} fontSize="10.5">svm_san_prod · svm_nas_corp</text>
+        <text x="674" y="328" fill={accentCyan} fontSize="10" fontWeight="600">SAN (FC/iSCSI/NVMe) + NAS (SMB/NFS)</text>
+        <text x="674" y="346" fill={textSub} fontSize="10">Isolated Multi-Tenant Namespaces</text>
+        <text x="674" y="366" fill={textSub} fontSize="9.5">/svm/svms?fields=*</text>
+
+        <line x1="908" y1="327" x2="942" y2="327" stroke={accentEmerald} strokeWidth="1.8" markerEnd="url(#ntap-arrow-green)" />
+
+        {/* FlexVol / FlexGroup Volumes + Snapshots */}
+        <rect x="950" y="268" width="248" height="118" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.5" />
+        <text x="966" y="292" fill={textMain} fontSize="12" fontWeight="700">4. FlexVol / FlexGroup + Snaps</text>
+        <text x="966" y="310" fill={textSub} fontSize="10.5">vol_sql_data_01 · vol_corp_shares_01</text>
+        <text x="966" y="328" fill={accentEmerald} fontSize="10" fontWeight="600">Per-Volume UUID Snapshot Crawl</text>
+        <text x="966" y="346" fill={textSub} fontSize="10">Dedupe / Compression · Encryption</text>
+        <text x="966" y="366" fill={textSub} fontSize="9.5">/storage/volumes + /snapshots</text>
+
+        {/* Vertical arrows -> Bottom Unified Protocol Plane */}
+        <line x1="219" y1="386" x2="219" y2="458" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#ntap-arrow-cyan)" />
+        <line x1="1074" y1="386" x2="1074" y2="458" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#ntap-arrow-cyan)" />
+
+        {/* Bottom Unified Protocol Plane */}
+        <rect x="24" y="422" width="1192" height="174" rx="10" fill={laneBotBg} stroke={accentCyan} strokeOpacity="0.4" strokeWidth="1.2" />
+        <text x="40" y="444" fill={accentCyan} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          UNIFIED PROTOCOL PLANE (BLOCK SAN -&gt; SAN FABRIC · FILE NAS -&gt; LAN · SNAPMIRROR DR &amp; EXTERNAL EOL)
+        </text>
+
+        {/* Block SAN */}
+        <rect x="44" y="462" width="370" height="116" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.5" />
+        <text x="60" y="486" fill={textMain} fontSize="12.5" fontWeight="700">Block SAN: LUNs + igroups + lun-maps</text>
+        <text x="60" y="504" fill={textSub} fontSize="10.5">/vol/vol_sql_data_01/lun_sql_01 -&gt; ig_esxi_prod (LUN 0)</text>
+        <text x="60" y="522" fill={accentCyan} fontSize="10" fontWeight="600">FC/iSCSI/NVMe LIFs (Target WWPN 20:00:00:a0:98:10:00:01)</text>
+        <text x="60" y="542" fill={textSub} fontSize="10">Host WWPNs · iSCSI Sessions · NVMe Subsystems -&gt; SAN</text>
+        <text x="60" y="562" fill={textSub} fontSize="9.5">/storage/luns + /protocols/san/* + /network/fc/*</text>
+
+        <line x1="414" y1="520" x2="454" y2="520" stroke={accentCyan} strokeWidth="1.8" strokeDasharray="4,3" />
+
+        {/* Unified NAS */}
+        <rect x="462" y="462" width="370" height="116" rx="8" fill={cardBg} stroke={border} strokeWidth="1.4" />
+        <text x="478" y="486" fill={textMain} fontSize="12.5" fontWeight="700">Unified NAS: SMB / NFS + IP LIFs -&gt; LAN</text>
+        <text x="478" y="504" fill={textSub} fontSize="10.5">CIFS Shares + NFS Export Policies + Qtrees ([] on ASA r2)</text>
+        <text x="478" y="522" fill={accentIndigo} fontSize="10" fontWeight="600">Failover Check: location.node != location.home_node</text>
+        <text x="478" y="542" fill={textSub} fontSize="10">Ethernet Ports (MAC · Speed · MTU 9000) -&gt; LAN</text>
+        <text x="478" y="562" fill={textSub} fontSize="9.5">/protocols/cifs|nfs + /network/ip/interfaces</text>
+
+        <line x1="832" y1="520" x2="866" y2="520" stroke={accentIndigo} strokeWidth="1.8" markerEnd="url(#ntap-arrow)" />
+
+        {/* SnapMirror & External EOL */}
+        <rect x="874" y="462" width="324" height="116" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="890" y="486" fill={textMain} fontSize="12.5" fontWeight="700">SnapMirror DR &amp; External EOL DB</text>
+        <text x="890" y="504" fill={textSub} fontSize="10.5">SnapMirror Source -&gt; Dest (Lag PT15M · Async)</text>
+        <text x="890" y="522" fill={accentEmerald} fontSize="10" fontWeight="600">EMS Emergency / Alert / Error Logs</text>
+        <text x="890" y="542" fill={textSub} fontSize="10">External DB: Hardware EOS &amp; ONTAP EoFS</text>
+        <text x="890" y="562" fill={textSub} fontSize="9.5">9.14.1 EoFS Jan 2027 · NetApp CVE Advisories</text>
+      </svg>
+    );
+  };
+
+  const renderHpeAlletraPrimeraSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const cardSoft = '#f1f5f9';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.78)';
+    const border = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentSlate = '#334155';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="HPE Alletra Storage MP B10000, Alletra 9000, and Primera Architecture"
+      >
+        <defs>
+          <marker id="hpe-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+          <marker id="hpe-arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentEmerald} />
+          </marker>
+          <marker id="hpe-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentCyan} />
+          </marker>
+        </defs>
+
+        <rect width="1240" height="620" rx="12" fill={bg} />
+
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          {view.blueprint.brand} {view.blueprint.deviceFamily} ({view.tier.shortName ?? view.tier.name}) — Storage OS Architecture
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11.5">
+          {view.version.label} · Array VIP 192.0.2.95 (HPE-ALMP-01) · Role: browse (Domain: all) · Excludes NimbleOS Alletra 5000/6000
+        </text>
+
+        {/* Top Control Plane */}
+        <rect x="24" y="64" width="1192" height="144" rx="10" fill={laneTopBg} stroke={accentIndigo} strokeOpacity="0.35" strokeWidth="1.2" />
+        <text x="40" y="84" fill={accentIndigo} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          MANAGEMENT CONTROL PLANE (HTTPS 443 WSAPI SESSION KEY · SSH 22 HARDWARE CLI · ROLE: BROWSE)
+        </text>
+
+        {/* Collector Script Box */}
+        <rect x="44" y="96" width="275" height="96" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.6" />
+        <text x="60" y="120" fill={textMain} fontSize="12.5" fontWeight="700">Collector Script (Python / Bash)</text>
+        <text x="60" y="138" fill={textSub} fontSize="10.5">WSAPI: collect_hpe_wsapi.py (--port)</text>
+        <text x="60" y="153" fill={textSub} fontSize="10.5">SSH: collect_hpe_cli.sh (show*)</text>
+        <text x="60" y="174" fill={accentEmerald} fontSize="10" fontWeight="600">
+          DELETE /credentials/&#123;key&#125; in finally:
+        </text>
+
+        {/* Arrow Collector -> Array VIP */}
+        <line x1="319" y1="144" x2="430" y2="144" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#hpe-arrow)" />
+        <rect x="326" y="118" width="98" height="20" rx="4" fill={cardBg} />
+        <text x="375" y="132" textAnchor="middle" fill={accentIndigo} fontSize="9.5" fontWeight="700">HTTPS 443 / SSH</text>
+        <text x="375" y="162" textAnchor="middle" fill={textSub} fontSize="8.5">X-HP3PAR-WSAPI-</text>
+        <text x="375" y="174" textAnchor="middle" fill={textSub} fontSize="8.5">SessionKey (8080 3PAR)</text>
+
+        {/* Array Mgmt VIP */}
+        <rect x="438" y="100" width="248" height="88" rx="8" fill={cardBg} stroke={border} strokeWidth="1.4" />
+        <text x="454" y="124" fill={textMain} fontSize="12.5" fontWeight="700">Array Mgmt VIP (showwsapi)</text>
+        <text x="454" y="142" fill={textSub} fontSize="10.5">HPE-ALMP-01 · 192.0.2.95</text>
+        <text x="454" y="160" fill={accentCyan} fontSize="10" fontWeight="600">Role: browse (Domain: all)</text>
+        <text x="454" y="176" fill={textSub} fontSize="9.5">POST /api/v1/credentials</text>
+
+        {/* Arrow VIP -> Alletra / Primera OS */}
+        <line x1="686" y1="144" x2="762" y2="144" stroke={accentEmerald} strokeWidth="2" markerEnd="url(#hpe-arrow-green)" />
+        <text x="724" y="136" textAnchor="middle" fill={accentEmerald} fontSize="9.5" fontWeight="700">/api/v1</text>
+
+        {/* Alletra Storage OS / Primera OS */}
+        <rect x="770" y="94" width="428" height="100" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.8" />
+        <text x="786" y="116" fill={textMain} fontSize="12.5" fontWeight="700">
+          Alletra Storage OS / Primera OS (WSAPI + System Reporter)
+        </text>
+        <rect x="786" y="126" width="256" height="32" rx="6" fill={cardSoft} stroke={border} strokeWidth="1" />
+        <text x="796" y="146" fill={textMain} fontSize="10.5" fontWeight="600">
+          16 WSAPI GETs + System Reporter Hires
+        </text>
+        <rect x="1052" y="126" width="132" height="32" rx="6" fill="#ecfdf5" stroke={accentEmerald} strokeWidth="1" />
+        <text x="1118" y="140" textAnchor="middle" fill={accentEmerald} fontSize="9.5" fontWeight="700">Capacity in MiB</text>
+        <text x="1118" y="152" textAnchor="middle" fill={accentEmerald} fontSize="9.5" fontWeight="700">22 SSH show* CLI</text>
+        <text x="786" y="180" fill={textSub} fontSize="10">
+          Hardware PD / Node / Cage / License / Patch collected via SSH CLI show*
+        </text>
+
+        <line x1="620" y1="208" x2="620" y2="256" stroke={accentIndigo} strokeWidth="1.8" strokeDasharray="5,3" markerEnd="url(#hpe-arrow)" />
+
+        {/* Center Disaggregated / Multi-Node Core */}
+        <rect x="24" y="232" width="1192" height="170" rx="10" fill={laneMidBg} stroke={border} strokeWidth="1.2" />
+        <text x="40" y="252" fill={accentSlate} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          DISAGGREGATED / MULTI-NODE CORE (CONTROLLER NODES -&gt; PDs -&gt; CHUNKLETS -&gt; CPGs -&gt; VIRTUAL VOLUMES)
+        </text>
+
+        {/* Active-Active Nodes */}
+        <rect x="44" y="268" width="275" height="118" rx="8" fill={cardBg} stroke={accentSlate} strokeWidth="1.6" />
+        <text x="60" y="292" fill={textMain} fontSize="12" fontWeight="700">Active-Active Controller Nodes</text>
+        <text x="60" y="310" fill={textSub} fontSize="10.5">Mesh / Switched NVMe Backplane</text>
+        <text x="60" y="328" fill={accentIndigo} fontSize="10" fontWeight="600">Node 0 (Master) &amp; Node 1 Online</text>
+        <text x="60" y="346" fill={textSub} fontSize="10">Node CPU % (SR Hires) + Cache</text>
+        <text x="60" y="366" fill={textSub} fontSize="9.5">/system · shownode -d · statcpu</text>
+
+        <line x1="319" y1="327" x2="358" y2="327" stroke={accentIndigo} strokeWidth="1.8" markerEnd="url(#hpe-arrow)" />
+
+        {/* PDs -> Chunklets -> CPGs */}
+        <rect x="366" y="268" width="390" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="382" y="292" fill={textMain} fontSize="12" fontWeight="700">Physical Disks (PDs) -&gt; Chunklets -&gt; CPGs</text>
+        <text x="382" y="310" fill={textSub} fontSize="10.5">CPG_NVME_R6 (RAIDType=3 / HA=2 · MiB Space)</text>
+        <text x="382" y="328" fill={accentEmerald} fontSize="10" fontWeight="600">Wide-Striped NVMe Chunklets (3.8:1 Compaction)</text>
+        <text x="382" y="346" fill={textSub} fontSize="10">UsrUsage / SAUsage / SDUsage (MiB) + Drive Cages</text>
+        <text x="382" y="366" fill={textSub} fontSize="9.5">/cpgs + /systemreporter/attime/cpgspace/daily · showpd -d</text>
+
+        <line x1="756" y1="327" x2="796" y2="327" stroke={accentEmerald} strokeWidth="1.8" markerEnd="url(#hpe-arrow-green)" />
+
+        {/* Virtual Volumes + Snapshots */}
+        <rect x="804" y="268" width="394" height="118" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.5" />
+        <text x="820" y="292" fill={textMain} fontSize="12" fontWeight="700">Virtual Volumes (VVs) + Virtual Copies</text>
+        <text x="820" y="310" fill={textSub} fontSize="10.5">VV_SQL_DATA_01 · VV_VMFS_01 (WWN 60002AC...)</text>
+        <text x="820" y="328" fill={accentEmerald} fontSize="10" fontWeight="600">Filter copyType == 1 (Base VVs vs [2,3] Copies)</text>
+        <text x="820" y="346" fill={textSub} fontSize="10">Thin / Dedup / Compression + VVSets · All MiB</text>
+        <text x="820" y="366" fill={textSub} fontSize="9.5">/volumes + /volumesets · showvv -d / showvvset</text>
+
+        <line x1="219" y1="386" x2="219" y2="458" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#hpe-arrow-cyan)" />
+        <line x1="1001" y1="386" x2="1001" y2="458" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#hpe-arrow-cyan)" />
+
+        {/* Bottom Front-End SAN Plane */}
+        <rect x="24" y="422" width="1192" height="174" rx="10" fill={laneBotBg} stroke={accentCyan} strokeOpacity="0.4" strokeWidth="1.2" />
+        <text x="40" y="444" fill={accentCyan} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          FRONT-END SAN PLANE (VLUN EXPORTS -&gt; TARGET PORTS -&gt; SAN FABRIC -&gt; HOSTS · REMOTE COPY &amp; EOL)
+        </text>
+
+        {/* VLUN Exports */}
+        <rect x="44" y="462" width="275" height="116" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.5" />
+        <text x="60" y="486" fill={textMain} fontSize="12.5" fontWeight="700">VLUN Exports</text>
+        <text x="60" y="504" fill={textSub} fontSize="10.5">Active Paths (active == true)</text>
+        <text x="60" y="522" fill={accentCyan} fontSize="10" fontWeight="600">vs. Static Templates (false)</text>
+        <text x="60" y="542" fill={textSub} fontSize="10">LUN 0 -&gt; SQL-PROD-01 @ 0:1:1</text>
+        <text x="60" y="562" fill={textSub} fontSize="9.5">/vluns + /sr/vlunstatistics</text>
+
+        <line x1="319" y1="520" x2="352" y2="520" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#hpe-arrow-cyan)" />
+
+        {/* Target Ports */}
+        <rect x="360" y="462" width="270" height="116" rx="8" fill={cardBg} stroke={border} strokeWidth="1.4" />
+        <text x="376" y="486" fill={textMain} fontSize="12.5" fontWeight="700">Target Ports (node:slot:port)</text>
+        <text x="376" y="504" fill={textSub} fontSize="10.5">0:1:1 · Mode=2 · LinkState=4</text>
+        <text x="376" y="522" fill={accentIndigo} fontSize="10" fontWeight="600">Target WWN 20110002AC020001</text>
+        <text x="376" y="542" fill={textSub} fontSize="10">FC / NVMe-oF / iSCSI · 32Gbps</text>
+        <text x="376" y="562" fill={textSub} fontSize="9.5">/ports + /sr/portstatistics</text>
+
+        <line x1="630" y1="520" x2="664" y2="520" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#hpe-arrow-cyan)" />
+
+        {/* SAN Fabric -> Hosts & Host Sets */}
+        <rect x="672" y="462" width="265" height="116" rx="8" fill={cardBg} stroke={border} strokeWidth="1.4" />
+        <text x="688" y="486" fill={textMain} fontSize="12.5" fontWeight="700">SAN Fabric -&gt; Hosts &amp; Sets</text>
+        <text x="688" y="504" fill={textSub} fontSize="10.5">SQL-PROD-01 · ESXI-PROD-01</text>
+        <text x="688" y="522" fill={accentIndigo} fontSize="10" fontWeight="600">Persona Enums + FC WWPN / IQN</text>
+        <text x="688" y="542" fill={textSub} fontSize="10">HostSet HS_ESXI_CLUSTER</text>
+        <text x="688" y="562" fill={textSub} fontSize="9.5">/hosts + /hostsets · showhost</text>
+
+        <line x1="937" y1="520" x2="964" y2="520" stroke={accentIndigo} strokeWidth="1.8" markerEnd="url(#hpe-arrow)" />
+
+        {/* Remote Copy / APP & EOL */}
+        <rect x="970" y="462" width="228" height="116" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="986" y="486" fill={textMain} fontSize="12" fontWeight="700">Remote Copy, QoS &amp; EOL</text>
+        <text x="986" y="504" fill={textSub} fontSize="10.5">RCG_SQL_DR · Peer Persistence</text>
+        <text x="986" y="522" fill={accentEmerald} fontSize="10" fontWeight="600">QoS Limits + Alerts / Patches</text>
+        <text x="986" y="542" fill={textSub} fontSize="10">External DB: Hardware EOSL</text>
+        <text x="986" y="562" fill={textSub} fontSize="9.5">/remotecopygroups + /qos</text>
+      </svg>
+    );
+  };
+
   return (
     <div className="space-y-3" data-page="architecture">
       {/* Compact Top Toggle & Object Model Editor Toolbar */}
@@ -1450,6 +2464,16 @@ export function ArchitecturePage({
           <div className="rounded-lg bg-slate-50/70 dark:bg-slate-950 overflow-hidden">
             {view.blueprint.id === 'windows-server' ? (
               renderWindowsServerSvg()
+            ) : view.blueprint.id === 'dell-powerstore' ? (
+              renderDellPowerStoreSvg()
+            ) : view.blueprint.id === 'netapp-ontap' ? (
+              renderNetappOntapSvg()
+            ) : view.blueprint.id === 'hpe-alletra-primera' ? (
+              renderHpeAlletraPrimeraSvg()
+            ) : view.blueprint.id === 'enterprise-linux' ? (
+              renderEnterpriseLinuxSvg()
+            ) : view.blueprint.id === 'server-bmc-redfish' ? (
+              renderServerBmcRedfishSvg()
             ) : view.blueprint.id === 'vmware-vsphere' ? (
               renderVmwareVsphereSvg()
             ) : view.blueprint.id === 'brocade-san-switch' ? (

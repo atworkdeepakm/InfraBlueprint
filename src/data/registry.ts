@@ -1,7 +1,12 @@
 import pureFlashArrayJson from './blueprints/pureFlashArray.json';
+import dellPowerStoreBlueprint from './blueprints/dellPowerStore';
+import netappOntapBlueprint from './blueprints/netappOntap';
+import hpeAlletraPrimeraBlueprint from './blueprints/hpeAlletraPrimera';
 import dellNetWorkerJson from './blueprints/dellNetWorker.json';
 import brocadeSanSwitchBlueprint from './blueprints/brocadeSanSwitch';
 import windowsServerBlueprint from './blueprints/windowsServer';
+import enterpriseLinuxBlueprint from './blueprints/enterpriseLinux';
+import serverBmcRedfishBlueprint from './blueprints/serverBmcRedfish';
 import vmwareVsphereBlueprint from './blueprints/vmwareVsphere';
 import type {
   DeviceBlueprint,
@@ -18,16 +23,27 @@ export const DOMAINS: DomainMeta[] = [
     label: 'Storage (SAN Block)',
     shortLabel: 'Storage (SAN)',
     active: true,
-    description: 'Enterprise Fibre Channel, iSCSI, and NVMe-oF block storage arrays.',
-    plannedDevices: ['Pure Storage FlashArray (Pilot #1)', 'Dell PowerStore', 'NetApp ONTAP', 'HPE Alletra'],
+    description: 'Enterprise Unified SAN Block & NAS storage arrays (FC, iSCSI, NVMe-oF, SMB/NFS).',
+    plannedDevices: [
+      'Pure Storage FlashArray (Device #1)',
+      'Dell PowerStore (Device #8)',
+      'NetApp ONTAP — AFF / ASA r2 / FAS (Device #9)',
+      'HPE Alletra Storage MP / 9000 / Primera (Device #10)',
+    ],
   },
   {
     id: 'compute_os',
     label: 'Compute / OS',
     shortLabel: 'Compute / OS',
     active: true,
-    description: 'Single-host & Failover Cluster OS, compute, block disk/MPIO, network socket dependencies, and Registry inventory.',
-    plannedDevices: ['Microsoft Windows Server (Device #4)', 'RHEL / Linux Hosts', 'Cisco UCS', 'HPE iLO / Dell iDRAC'],
+    description:
+      'Single-host & Failover Cluster OS, compute, block disk/MPIO, network socket dependencies, and package/Registry inventory.',
+    plannedDevices: [
+      'Microsoft Windows Server (Device #4)',
+      'Enterprise Linux — RHEL / Ubuntu / SLES (Device #6)',
+      'Bare-Metal Server BMC — DMTF Redfish (Device #7)',
+      'Cisco UCS',
+    ],
   },
   {
     id: 'virtualization',
@@ -104,21 +120,18 @@ export function isUseCaseIncluded(minUseCase: UseCaseId, activeUseCase: UseCaseI
 // Drop-in blueprint catalog: add Device #2..#35 imports here with zero UI changes.
 export const BLUEPRINTS: DeviceBlueprint[] = [
   pureFlashArrayJson as DeviceBlueprint,
+  dellPowerStoreBlueprint,
+  netappOntapBlueprint,
+  hpeAlletraPrimeraBlueprint,
   dellNetWorkerJson as DeviceBlueprint,
   brocadeSanSwitchBlueprint,
   windowsServerBlueprint,
+  enterpriseLinuxBlueprint,
+  serverBmcRedfishBlueprint,
   vmwareVsphereBlueprint,
 ];
 
 export const ROADMAP_DEVICES: RoadmapDeviceStub[] = [
-  {
-    id: 'rhel-linux',
-    domainId: 'compute_os',
-    brand: 'Red Hat / Linux',
-    deviceFamily: 'RHEL / Rocky / Ubuntu Linux',
-    status: 'coming_soon',
-    expectedBlueprintFile: 'src/data/blueprints/linuxServer.ts',
-  },
   {
     id: 'cisco-ucs',
     domainId: 'compute_os',
@@ -126,14 +139,6 @@ export const ROADMAP_DEVICES: RoadmapDeviceStub[] = [
     deviceFamily: 'UCS Manager / Intersight',
     status: 'coming_soon',
     expectedBlueprintFile: 'src/data/blueprints/ciscoUcs.ts',
-  },
-  {
-    id: 'dell-idrac-hpe-ilo',
-    domainId: 'compute_os',
-    brand: 'Dell / HPE',
-    deviceFamily: 'PowerEdge iDRAC / ProLiant iLO',
-    status: 'coming_soon',
-    expectedBlueprintFile: 'src/data/blueprints/bmcServers.ts',
   },
   {
     id: 'cisco-mds-nxos',
@@ -150,30 +155,6 @@ export const ROADMAP_DEVICES: RoadmapDeviceStub[] = [
     deviceFamily: 'Nexus / Arista EOS',
     status: 'coming_soon',
     expectedBlueprintFile: 'src/data/blueprints/ethernetSwitches.ts',
-  },
-  {
-    id: 'dell-powerstore',
-    domainId: 'storage_san',
-    brand: 'Dell Technologies',
-    deviceFamily: 'PowerStore',
-    status: 'coming_soon',
-    expectedBlueprintFile: 'src/data/blueprints/dellPowerStore.json',
-  },
-  {
-    id: 'netapp-ontap',
-    domainId: 'storage_san',
-    brand: 'NetApp',
-    deviceFamily: 'ONTAP AFF / FAS',
-    status: 'coming_soon',
-    expectedBlueprintFile: 'src/data/blueprints/netappOntap.json',
-  },
-  {
-    id: 'hpe-alletra',
-    domainId: 'storage_san',
-    brand: 'HPE',
-    deviceFamily: 'Alletra 9000 / 6000',
-    status: 'coming_soon',
-    expectedBlueprintFile: 'src/data/blueprints/hpeAlletra.json',
   },
   {
     id: 'dell-powerprotect-dd',

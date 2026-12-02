@@ -62,14 +62,14 @@ export function RequirementsPage({
             Collection Prerequisites
           </h2>
           <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${isUnsupported
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${isUnsupported || delta?.severity === 'critical'
               ? 'bg-red-100 text-red-800 dark:bg-red-950/70 dark:text-red-300'
               : delta?.severity === 'warning'
                 ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
                 : 'bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
               }`}
           >
-            {isUnsupported ? (
+            {isUnsupported || delta?.severity === 'critical' ? (
               <AlertTriangle className="h-3 w-3" />
             ) : (
               <CheckCircle2 className="h-3 w-3" />
@@ -175,6 +175,13 @@ export function RequirementsPage({
           <div>
             <span className="font-semibold">{delta.title}: </span>
             <span>{delta.summary}</span>
+            {delta.bullets && delta.bullets.length > 0 && (
+              <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[11px] opacity-90">
+                {delta.bullets.map((b, idx) => (
+                  <li key={idx}>{b}</li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
       )}

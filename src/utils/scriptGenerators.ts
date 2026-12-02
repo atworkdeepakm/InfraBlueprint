@@ -61,6 +61,52 @@ const WIN_PS_EXECUTABLES: Record<string, string> = {
     '@{ HotFixes = @(Get-HotFix | Select-Object HotFixID,Description,InstalledOn); Cluster = if (Get-Module -ListAvailable FailoverClusters) { @{ Cluster=(Get-Cluster -ErrorAction SilentlyContinue); Nodes=@(Get-ClusterNode -ErrorAction SilentlyContinue); ClusterGroups=@(Get-ClusterGroup -ErrorAction SilentlyContinue); ClusterSharedVolumes=@(Get-ClusterSharedVolume -ErrorAction SilentlyContinue) } } else { $null } }',
 };
 
+const LINUX_COMMAND_KEYS: Record<string, string> = {
+  'os_release.txt': 'os_release',
+  'uptime_virt.txt': 'uptime_virt',
+  'dmi_hardware.txt': 'dmi_hardware',
+  'dmi_memory.txt': 'dmi_memory',
+  'lscpu.json': 'lscpu_json',
+  'meminfo.txt': 'meminfo',
+  'lsblk.json': 'lsblk_json',
+  'lvm_pvs.json': 'lvm_pvs_json',
+  'lvm_vgs.json': 'lvm_vgs_json',
+  'lvm_lvs.json': 'lvm_lvs_json',
+  'filesystems.txt': 'filesystems',
+  'fstab_mounts.txt': 'fstab_mounts',
+  'fc_hba.txt': 'fc_hba',
+  'multipath.txt': 'multipath',
+  'ip_addr.json': 'ip_addr_json',
+  'ip_route.json': 'ip_route_json',
+  'sockets.txt': 'sockets',
+  'services.txt': 'services',
+  'processes.txt': 'processes',
+  'packages.csv': 'packages_csv',
+  'users_groups.txt': 'users_groups',
+  'security_containers.txt': 'security_containers',
+};
+
+const REDFISH_RESOURCE_KEYS: Record<string, string> = {
+  'service_root.json': 'service_root',
+  'system.json': 'system',
+  'processors.json': 'processors',
+  'memory.json': 'memory',
+  'storage_controllers.json': 'storage_controllers',
+  'storage_drives.json': 'storage_drives',
+  'storage_volumes.json': 'storage_volumes',
+  'network_interfaces.json': 'network_interfaces',
+  'chassis.json': 'chassis',
+  'network_adapters.json': 'network_adapters',
+  'pcie_devices.json': 'pcie_devices',
+  'power_subsystem.json': 'power_subsystem',
+  'thermal_subsystem.json': 'thermal_subsystem',
+  'manager.json': 'manager',
+  'manager_network.json': 'manager_network',
+  'firmware_inventory.json': 'firmware_inventory',
+  'system_event_log.json': 'system_event_log',
+  'bios_settings.json': 'bios_settings',
+};
+
 function buildCommandsFileContent(
   view: ResolvedBlueprintView,
   selection: SelectionState,
@@ -73,14 +119,49 @@ function buildCommandsFileContent(
     effectiveMethod === 'rest_v3' ||
     effectiveMethod === 'fos_rest' ||
     effectiveMethod === 'ps_cim' ||
-    effectiveMethod === 'vcf_powercli';
+    effectiveMethod === 'vcf_powercli' ||
+    effectiveMethod === 'linux_cli' ||
+    effectiveMethod === 'redfish_rest' ||
+    effectiveMethod === 'powerstore_rest' ||
+    effectiveMethod === 'ontap_rest' ||
+    effectiveMethod === 'hpe_wsapi';
   const isNw = preset === 'nw_rest_v3' || preset === 'nw_ssh_cli';
   const isBrocade = preset === 'brocade_fos_rest' || preset === 'brocade_ssh_cli';
   const isWin = preset === 'win_ps_cim' || preset === 'win_native_cli';
+  const isLinux = preset === 'linux_bash_cli';
+  const isRedfish = preset === 'bmc_redfish_rest';
+  const isPowerStore = preset === 'powerstore_rest_py';
+  const isOntap = preset === 'ontap_rest_py' || preset === 'ontap_ssh_cli';
+  const isHpe = preset === 'hpe_wsapi_py' || preset === 'hpe_ssh_cli';
   const isVsphere = preset === 'vsphere_powercli' || preset === 'vsphere_rest';
   let lines: string[] = [];
 
   const formatLine = (cmd: CollectionCommand, pathStr: string) => {
+    if (effectiveMethod === 'hpe_wsapi') {
+      const suffix = cmd.apiPathSuffix ?? pathStr.replace(/^\/api\/v1\//, '');
+      return `${cmd.targetFileName}|${suffix}`;
+    }
+    if (effectiveMethod === 'ontap_rest') {
+      const scope = cmd.restScope ?? 'cluster';
+      const suffix = cmd.apiPathSuffix ?? pathStr.replace(/^\/api\//, '');
+      return `${scope}|${cmd.targetFileName}|${suffix}`;
+    }
+    if (effectiveMethod === 'powerstore_rest') {
+      if (cmd.httpMethod === 'POST') {
+        const spec = cmd.apiPathSuffix ?? 'space_metrics_by_cluster|Five_Minutes';
+        return `METRICS|${cmd.targetFileName}|${spec}`;
+      }
+      const suffix = cmd.apiPathSuffix ?? pathStr.replace(/^\/api\/rest\//, '');
+      return `GET|${cmd.targetFileName}|${suffix}`;
+    }
+    if (effectiveMethod === 'redfish_rest') {
+      const key = REDFISH_RESOURCE_KEYS[cmd.targetFileName] ?? cmd.targetFileName.replace(/\W+/g, '_');
+      return `${cmd.targetFileName}|${key}`;
+    }
+    if (effectiveMethod === 'linux_cli') {
+      const key = LINUX_COMMAND_KEYS[cmd.targetFileName] ?? cmd.targetFileName.replace(/\W+/g, '_');
+      return `${cmd.targetFileName}|${key}`;
+    }
     if (effectiveMethod === 'ps_cim') {
       const expr = WIN_PS_EXECUTABLES[cmd.targetFileName] ?? pathStr;
       return `${cmd.targetFileName}|${expr}`;
@@ -114,11 +195,11 @@ function buildCommandsFileContent(
     for (const row of view.allResolvedHeaders) {
       if (row.isExternalDb || row.fileName === 'collection-date.json') continue;
       if (effectiveMethod === 'vcenter_rest' && row.cliFieldPath === null) continue;
-      activeFiles.add(
-        isRest
-          ? row.fileName
-          : row.cliFileName ?? row.fileName.replace(/\.json$/, '.csv'),
-      );
+      const targetName = isRest
+        ? row.fileName
+        : row.cliFileName ?? (row.fileName ? row.fileName.replace(/\.json$/, '.csv') : '');
+      if (!targetName) continue;
+      activeFiles.add(targetName);
     }
     const matchingCmds: CollectionCommand[] = bp.commands.filter(
       (c) => c.method === effectiveMethod && c.kind === 'data' && activeFiles.has(c.targetFileName),
@@ -126,44 +207,72 @@ function buildCommandsFileContent(
     lines = matchingCmds.map((cmd) => formatLine(cmd, cmd.commandOrPath));
   }
 
-  const fileName = isVsphere
-    ? effectiveMethod === 'vcf_powercli'
-      ? 'vsphere_powercli_commands.txt'
-      : 'vsphere_rest_endpoints.txt'
-    : isWin
-      ? effectiveMethod === 'ps_cim'
-        ? 'win_commands.txt'
-        : 'win_cli_commands.txt'
-      : isBrocade
-        ? effectiveMethod === 'fos_rest'
-          ? 'brocade_endpoints.txt'
-          : 'brocade_cli_commands.txt'
-        : isNw
-          ? effectiveMethod === 'rest_v3'
-            ? 'nw_endpoints.txt'
-            : 'nw_cli_commands.txt'
-          : effectiveMethod === 'rest_v2'
-            ? 'pure_endpoints.txt'
-            : 'pure_cli_commands.txt';
+  const fileName = isHpe
+    ? effectiveMethod === 'hpe_wsapi'
+      ? 'hpe_wsapi_endpoints.txt'
+      : 'hpe_cli_commands.txt'
+    : isOntap
+    ? effectiveMethod === 'ontap_rest'
+      ? 'ontap_endpoints.txt'
+      : 'ontap_cli_commands.txt'
+    : isPowerStore
+      ? 'powerstore_endpoints.txt'
+    : isRedfish
+      ? 'redfish_resources.txt'
+      : isLinux
+      ? 'linux_commands.txt'
+      : isVsphere
+        ? effectiveMethod === 'vcf_powercli'
+          ? 'vsphere_powercli_commands.txt'
+          : 'vsphere_rest_endpoints.txt'
+        : isWin
+          ? effectiveMethod === 'ps_cim'
+            ? 'win_commands.txt'
+            : 'win_cli_commands.txt'
+          : isBrocade
+            ? effectiveMethod === 'fos_rest'
+              ? 'brocade_endpoints.txt'
+              : 'brocade_cli_commands.txt'
+            : isNw
+              ? effectiveMethod === 'rest_v3'
+                ? 'nw_endpoints.txt'
+                : 'nw_cli_commands.txt'
+              : effectiveMethod === 'rest_v2'
+                ? 'pure_endpoints.txt'
+                : 'pure_cli_commands.txt';
 
   const formatDesc =
-    effectiveMethod === 'vcf_powercli'
-      ? 'output_filename|powercli_expression'
-      : effectiveMethod === 'vcenter_rest'
-        ? 'output_filename|vcenter_rest_api_uri'
-        : effectiveMethod === 'ps_cim'
-          ? 'output_filename|powershell_expression'
-          : effectiveMethod === 'win_cli'
-            ? 'output_filename|native_cli_command'
-            : effectiveMethod === 'fos_rest'
-              ? 'scope|output_filename|rest_running_uri'
-              : effectiveMethod === 'rest_v2'
-                ? 'output_filename|rest_v2_endpoint_suffix'
-                : effectiveMethod === 'rest_v3'
-                  ? 'output_filename|nwrestapi_v3_global_suffix'
-                  : isBrocade
-                    ? 'output_filename|fos_command'
-                    : 'output_filename|cli_command';
+    effectiveMethod === 'hpe_wsapi'
+      ? 'output_filename|wsapi_v1_path'
+      : isHpe
+        ? 'output_filename|hpe_show_command'
+        : effectiveMethod === 'ontap_rest'
+      ? 'scope|output_filename|api_path'
+      : isOntap
+        ? 'output_filename|ontap_cli_command'
+        : effectiveMethod === 'powerstore_rest'
+          ? 'method|output_filename|target_spec'
+      : effectiveMethod === 'redfish_rest'
+        ? 'output_filename|resource_key'
+      : effectiveMethod === 'linux_cli'
+        ? 'output_filename|command_key'
+        : effectiveMethod === 'vcf_powercli'
+        ? 'output_filename|powercli_expression'
+        : effectiveMethod === 'vcenter_rest'
+          ? 'output_filename|vcenter_rest_api_uri'
+          : effectiveMethod === 'ps_cim'
+            ? 'output_filename|powershell_expression'
+            : effectiveMethod === 'win_cli'
+              ? 'output_filename|native_cli_command'
+              : effectiveMethod === 'fos_rest'
+                ? 'scope|output_filename|rest_running_uri'
+                : effectiveMethod === 'rest_v2'
+                  ? 'output_filename|rest_v2_endpoint_suffix'
+                  : effectiveMethod === 'rest_v3'
+                    ? 'output_filename|nwrestapi_v3_global_suffix'
+                    : isBrocade
+                      ? 'output_filename|fos_command'
+                      : 'output_filename|cli_command';
 
   const header = [
     `# InfraBlueprint — ${bp.brand} ${bp.deviceFamily} (${view.tier.name})`,
@@ -1550,6 +1659,1392 @@ if __name__ == "__main__":
   };
 }
 
+function getEnterpriseLinuxCliRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_linux.sh',
+    content: `#!/usr/bin/env bash
+# InfraBlueprint — Enterprise Linux (RHEL / Ubuntu LTS / SLES) Read-Only Collector
+# Reads active targets dynamically from linux_commands.txt (output_filename|command_key).
+# Strictly read-only: NEVER accesses /etc/shadow password hashes; auto-adapts distro & legacy CLI deltas.
+#
+# Quick Usage:
+#   chmod +x collect_linux.sh
+#   sudo ./collect_linux.sh --test
+#   sudo ./collect_linux.sh
+#   ./collect_linux.sh --ssh collector_ro@192.0.2.35 --test
+
+set -u
+
+SCRIPT_DIR="$(cd "$(dirname "\${BASH_SOURCE[0]}")" && pwd)"
+COMMANDS_FILE="\${SCRIPT_DIR}/linux_commands.txt"
+TEST_ONLY=0
+SSH_TARGET=""
+STDIN_MODE=0
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --test)
+      TEST_ONLY=1
+      shift
+      ;;
+    --ssh)
+      SSH_TARGET="\${2:-}"
+      shift 2
+      ;;
+    --stdin-commands)
+      STDIN_MODE=1
+      shift
+      ;;
+    -h|--help)
+      echo "Usage: sudo $0 [--test] [--ssh user@host]"
+      exit 0
+      ;;
+    *)
+      echo "[ERROR] Unknown argument: $1" >&2
+      exit 1
+      ;;
+  esac
+done
+
+if [ -n "$SSH_TARGET" ]; then
+  if [ ! -f "$COMMANDS_FILE" ]; then
+    echo "[ERROR] Missing commands file: $COMMANDS_FILE" >&2
+    exit 1
+  fi
+  echo "[*] Forwarding collect_linux.sh + linux_commands.txt over SSH to $SSH_TARGET ..."
+  REMOTE_ARGS="--stdin-commands"
+  [ "$TEST_ONLY" -eq 1 ] && REMOTE_ARGS="$REMOTE_ARGS --test"
+  # Send script and command list cleanly over SSH without leaving files behind
+  B64_CMDS="$(base64 -w0 "$COMMANDS_FILE" 2>/dev/null || base64 "$COMMANDS_FILE" | tr -d '\\n')"
+  ssh -o BatchMode=yes -o ConnectTimeout=15 "$SSH_TARGET" \\
+    "INFRA_CMDS_B64='$B64_CMDS' bash -s -- $REMOTE_ARGS" < "$SCRIPT_DIR/collect_linux.sh"
+  exit $?
+fi
+
+if [ "$STDIN_MODE" -eq 1 ] && [ -n "\${INFRA_CMDS_B64:-}" ]; then
+  COMMANDS_FILE="$(mktemp)"
+  printf '%s' "$INFRA_CMDS_B64" | base64 -d > "$COMMANDS_FILE"
+  trap 'rm -f "$COMMANDS_FILE"' EXIT
+fi
+
+if [ ! -f "$COMMANDS_FILE" ]; then
+  echo "[ERROR] Missing commands file: $COMMANDS_FILE" >&2
+  exit 1
+fi
+
+run_priv() {
+  if [ "$(id -u)" -eq 0 ]; then
+    "$@"
+  elif sudo -n true 2>/dev/null; then
+    sudo -n "$@"
+  else
+    return 126
+  fi
+}
+
+DISTRO_ID="unknown"
+DISTRO_VER="unknown"
+if [ -r /etc/os-release ]; then
+  # shellcheck disable=SC1091
+  . /etc/os-release
+  DISTRO_ID="\${ID:-unknown}"
+  DISTRO_VER="\${VERSION_ID:-unknown}"
+fi
+
+# Detect lsblk MOUNTPOINTS (modern util-linux >=2.37) vs singular MOUNTPOINT (RHEL 8 util-linux 2.32) vs POSIX (RHEL 7)
+LSBLK_MOUNT_COL="MOUNTPOINTS"
+LSBLK_JSON_OK=1
+if ! lsblk -J -b -o NAME,MOUNTPOINTS >/dev/null 2>&1; then
+  LSBLK_MOUNT_COL="MOUNTPOINT"
+  if ! lsblk -J -b -o NAME,MOUNTPOINT >/dev/null 2>&1; then
+    LSBLK_JSON_OK=0
+  fi
+fi
+
+echo "[*] Host: $(hostname -f 2>/dev/null || hostname) | Distro: $DISTRO_ID $DISTRO_VER | Kernel: $(uname -r)"
+if [ "$(id -u)" -ne 0 ] && ! sudo -n true 2>/dev/null; then
+  echo "[WARN] Running unprivileged without passwordless sudo — dmidecode, LVM, multipath & ss PIDs may be partial."
+fi
+
+if [ "$TEST_ONLY" -eq 1 ]; then
+  for bin in lsblk lscpu findmnt ip ss systemctl ps; do
+    if command -v "$bin" >/dev/null 2>&1; then
+      echo "  [OK] binary found: $bin ($(command -v "$bin"))"
+    else
+      echo "  [MISSING] binary missing: $bin"
+    fi
+  done
+  echo "  [OK] lsblk mount column mode: $LSBLK_MOUNT_COL (json_ok=$LSBLK_JSON_OK)"
+  if run_priv dmidecode -s system-serial-number >/dev/null 2>&1; then
+    echo "  [OK] dmidecode sudo read verified"
+  else
+    echo "  [WARN] dmidecode requires root/sudo NOPASSWD"
+  fi
+  echo "[TEST] Pre-flight check finished cleanly."
+  exit 0
+fi
+
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+SAFE_HOST="$(hostname -s 2>/dev/null || echo linux-host | tr -cd 'A-Za-z0-9._-')"
+OUT_DIR="/tmp/linux_raw_\${SAFE_HOST}_\${STAMP}"
+mkdir -p "$OUT_DIR"
+
+cat > "\${OUT_DIR}/collection-date.json" <<EOF
+{
+  "collected_at_utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+  "hostname": "$(hostname -f 2>/dev/null || hostname)",
+  "distro_id": "$DISTRO_ID",
+  "distro_version": "$DISTRO_VER",
+  "kernel": "$(uname -r)",
+  "lsblk_mount_col": "$LSBLK_MOUNT_COL",
+  "method": "linux_cli"
+}
+EOF
+
+collect_key() {
+  local key="$1"
+  local out="$2"
+  case "$key" in
+    os_release)
+      {
+        cat /etc/os-release 2>/dev/null || true
+        echo ""
+        uname -a
+        hostnamectl 2>/dev/null || hostname -f 2>/dev/null || hostname
+      } > "$out"
+      ;;
+    uptime_virt)
+      {
+        uptime -s 2>/dev/null || date
+        cat /proc/uptime 2>/dev/null || true
+        systemd-detect-virt 2>/dev/null || echo "unknown"
+      } > "$out"
+      ;;
+    dmi_hardware)
+      if ! run_priv dmidecode -t system -t bios -t processor > "$out" 2>&1; then
+        echo "[WARN] dmidecode skipped (requires root or sudo NOPASSWD)" > "$out"
+      fi
+      ;;
+    dmi_memory)
+      if ! run_priv dmidecode -t memory > "$out" 2>&1; then
+        echo "[WARN] dmidecode -t memory skipped (requires root or sudo NOPASSWD)" > "$out"
+      fi
+      ;;
+    lscpu_json)
+      if ! lscpu -J > "$out" 2>/dev/null; then
+        lscpu > "$out" 2>&1 || true
+      fi
+      ;;
+    meminfo)
+      cat /proc/meminfo > "$out" 2>&1 || true
+      ;;
+    lsblk_json)
+      if [ "$LSBLK_JSON_OK" -eq 1 ]; then
+        lsblk -J -b -o "NAME,KNAME,TYPE,SIZE,MODEL,SERIAL,WWN,TRAN,FSTYPE,UUID,\${LSBLK_MOUNT_COL},PKNAME,ROTA,STATE" > "$out" 2>&1 || true
+      else
+        lsblk -P -b -o "NAME,KNAME,TYPE,SIZE,MODEL,SERIAL,WWN,TRAN,FSTYPE,UUID,\${LSBLK_MOUNT_COL},PKNAME,ROTA,STATE" > "$out" 2>&1 || true
+      fi
+      ;;
+    lvm_pvs_json)
+      if command -v pvs >/dev/null 2>&1; then
+        run_priv pvs --units b --nosuffix --reportformat json > "$out" 2>&1 || echo '{"report":[{"pv":[]}]}' > "$out"
+      else
+        echo '{"report":[{"pv":[]}]}' > "$out"
+      fi
+      ;;
+    lvm_vgs_json)
+      if command -v vgs >/dev/null 2>&1; then
+        run_priv vgs --units b --nosuffix --reportformat json > "$out" 2>&1 || echo '{"report":[{"vg":[]}]}' > "$out"
+      else
+        echo '{"report":[{"vg":[]}]}' > "$out"
+      fi
+      ;;
+    lvm_lvs_json)
+      if command -v lvs >/dev/null 2>&1; then
+        run_priv lvs --units b --nosuffix --reportformat json > "$out" 2>&1 || echo '{"report":[{"lv":[]}]}' > "$out"
+      else
+        echo '{"report":[{"lv":[]}]}' > "$out"
+      fi
+      ;;
+    filesystems)
+      {
+        df -P -B1 -T 2>/dev/null || df -P -k -T
+        echo ""
+        findmnt -J -b 2>/dev/null || findmnt -P 2>/dev/null || cat /proc/mounts
+      } > "$out"
+      ;;
+    fstab_mounts)
+      cat /etc/fstab > "$out" 2>&1 || true
+      ;;
+    fc_hba)
+      : > "$out"
+      if ls -d /sys/class/fc_host/host* >/dev/null 2>&1; then
+        for h in /sys/class/fc_host/host*; do
+          [ -d "$h" ] || continue
+          printf '%s|%s|%s|%s|%s|%s|%s|%s\\n' \\
+            "$(basename "$h")" \\
+            "$(cat "$h/port_name" 2>/dev/null || echo '')" \\
+            "$(cat "$h/node_name" 2>/dev/null || echo '')" \\
+            "$(cat "$h/port_state" 2>/dev/null || echo '')" \\
+            "$(cat "$h/speed" 2>/dev/null || echo '')" \\
+            "$(cat "$h/port_type" 2>/dev/null || echo '')" \\
+            "$(cat "$h/fabric_name" 2>/dev/null || echo '')" \\
+            "$(cat "$h/symbolic_name" 2>/dev/null || echo '')" >> "$out"
+        done
+      else
+        echo "# No /sys/class/fc_host adapters present" > "$out"
+      fi
+      ;;
+    multipath)
+      if command -v multipath >/dev/null 2>&1; then
+        run_priv multipath -ll > "$out" 2>&1 || echo "# multipath unavailable or requires sudo" > "$out"
+      else
+        echo "# device-mapper-multipath not installed" > "$out"
+      fi
+      ;;
+    ip_addr_json)
+      if ip -j addr show >/dev/null 2>&1; then
+        ip -j addr show > "$out" 2>&1
+      else
+        { ip -o addr show; ip -o -s link show; } > "$out" 2>&1 || true
+      fi
+      ;;
+    ip_route_json)
+      {
+        ip -j route show 2>/dev/null || ip route show
+        echo "---RESOLV---"
+        cat /etc/resolv.conf 2>/dev/null || true
+        echo "---NTP---"
+        chronyc sources 2>/dev/null || timedatectl status 2>/dev/null || true
+      } > "$out"
+      ;;
+    sockets)
+      run_priv ss -tulnap > "$out" 2>&1 || ss -tulna > "$out" 2>&1 || true
+      ;;
+    services)
+      {
+        systemctl list-units --type=service --all --plain --no-legend 2>/dev/null || true
+        echo "---UNIT_FILES---"
+        systemctl list-unit-files --type=service --plain --no-legend 2>/dev/null || true
+      } > "$out"
+      ;;
+    processes)
+      ps -eo pid,ppid,user:20,stat,%cpu,%mem,rss,comm,args --no-headers > "$out" 2>&1 || true
+      ;;
+    packages_csv)
+      echo "PackageName|VersionRelease|Arch|VendorMaintainer|InstallTimestamp" > "$out"
+      if command -v rpm >/dev/null 2>&1 && { [ "$DISTRO_ID" = "rhel" ] || [ "$DISTRO_ID" = "rocky" ] || [ "$DISTRO_ID" = "almalinux" ] || [ "$DISTRO_ID" = "ol" ] || [ "$DISTRO_ID" = "sles" ] || [ "$DISTRO_ID" = "opensuse-leap" ] || ! command -v dpkg-query >/dev/null 2>&1; }; then
+        rpm -qa --qf '%{NAME}|%{VERSION}-%{RELEASE}|%{ARCH}|%{VENDOR}|%{INSTALLTIME}\\n' >> "$out" 2>/dev/null || true
+      elif command -v dpkg-query >/dev/null 2>&1; then
+        dpkg-query -W -f='\${Package}|\${Version}|\${Architecture}|\${Maintainer}|\${Status}\\n' >> "$out" 2>/dev/null || true
+      fi
+      ;;
+    users_groups)
+      {
+        cat /etc/passwd 2>/dev/null || true
+        echo "---GROUPS---"
+        cat /etc/group 2>/dev/null || true
+        echo "---PRIV---"
+        getent group wheel sudo 2>/dev/null || true
+      } > "$out"
+      ;;
+    security_containers)
+      {
+        echo "---MAC---"
+        getenforce 2>/dev/null || aa-status --summary 2>/dev/null || echo "none"
+        echo "---FIREWALL---"
+        run_priv firewall-cmd --list-all 2>/dev/null || run_priv ufw status verbose 2>/dev/null || run_priv nft list ruleset 2>/dev/null || echo "unavailable"
+        echo "---CONTAINERS---"
+        if command -v podman >/dev/null 2>&1; then
+          podman ps -a --format json 2>/dev/null || echo "[]"
+        elif command -v docker >/dev/null 2>&1; then
+          docker ps -a --format '{{json .}}' 2>/dev/null || echo "[]"
+        else
+          echo "none"
+        fi
+      } > "$out"
+      ;;
+    *)
+      echo "[WARN] Unrecognized command_key: $key" > "$out"
+      ;;
+  esac
+}
+
+while IFS= read -r raw_line || [ -n "$raw_line" ]; do
+  line="$(printf '%s' "$raw_line" | tr -d '\\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+  [ -z "$line" ] && continue
+  case "$line" in \#*) continue ;; esac
+  out_file="\${line%%|*}"
+  cmd_key="\${line#*|}"
+  collect_key "$cmd_key" "\${OUT_DIR}/\${out_file}"
+  echo "[OK] \${out_file} (\${cmd_key})"
+done < "$COMMANDS_FILE"
+
+TAR_PATH="\${OUT_DIR}.tar.gz"
+tar -czf "$TAR_PATH" -C "$(dirname "$OUT_DIR")" "$(basename "$OUT_DIR")"
+echo "[DONE] Archive ready: $TAR_PATH"
+`,
+  };
+}
+
+function getRedfishBmcRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_redfish_bmc.py',
+    content: `#!/usr/bin/env python3
+"""
+InfraBlueprint — Bare-Metal Server BMC (DMTF Redfish) Read-Only Collector
+Zero dependencies (Python 3 stdlib only: urllib, ssl, json, zipfile).
+- Dynamically crawls @odata.id links from /redfish/v1/ (zero hardcoded Dell vs HPE/Lenovo IDs).
+- Follows @odata.nextLink pagination and expands Members[] automatically.
+- Probes PowerSubsystem/ThermalSubsystem first and falls back to legacy /Power & /Thermal.
+- Always sends DELETE to the session Location URI inside finally: to prevent table exhaustion.
+"""
+
+import argparse
+import datetime
+import getpass
+import json
+import os
+import ssl
+import sys
+import urllib.error
+import urllib.request
+import zipfile
+
+
+def make_opener(insecure: bool) -> urllib.request.OpenerDirector:
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    # Redfish spec forbids HTTP cookies; keep handler stack free of HTTPCookieProcessor
+    return urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx))
+
+
+def http_json(opener, base_url: str, path_or_url: str, method: str = "GET", headers=None, payload=None):
+    url = path_or_url if path_or_url.startswith("http") else base_url.rstrip("/") + "/" + path_or_url.lstrip("/")
+    req_headers = {"Accept": "application/json", "OData-Version": "4.0"}
+    if headers:
+        req_headers.update(headers)
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    if data is not None:
+        req_headers.setdefault("Content-Type", "application/json")
+    req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
+    with opener.open(req, timeout=30) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        body = json.loads(raw) if raw.strip() else {}
+        return resp.status, dict(resp.headers), body
+
+
+def try_get_json(opener, base_url: str, path: str, headers: dict):
+    try:
+        _, _, body = http_json(opener, base_url, path, method="GET", headers=headers)
+        return body
+    except urllib.error.HTTPError as exc:
+        if exc.code in (400, 404, 405, 501):
+            return None
+        raise
+
+
+def expand_collection(opener, base_url: str, col_path: str, headers: dict, max_pages: int = 25):
+    sep = "&" if "?" in col_path else "?"
+    expanded = try_get_json(opener, base_url, f"{col_path}{sep}$expand=*($levels=1)", headers)
+    if expanded is not None and isinstance(expanded.get("Members"), list):
+        members = list(expanded["Members"])
+        if not members or any(len(m) > 2 for m in members if isinstance(m, dict)):
+            return expanded
+
+    doc = try_get_json(opener, base_url, col_path, headers)
+    if doc is None:
+        return {}
+    collected = []
+    page_count = 0
+    cur = doc
+    while cur and page_count < max_pages:
+        page_count += 1
+        for item in cur.get("Members", []):
+            if isinstance(item, dict) and "@odata.id" in item and len(item) <= 2:
+                detail = try_get_json(opener, base_url, item["@odata.id"], headers)
+                collected.append(detail if detail is not None else item)
+            else:
+                collected.append(item)
+        next_link = cur.get("@odata.nextLink")
+        cur = try_get_json(opener, base_url, next_link, headers) if next_link else None
+    doc["Members"] = collected
+    return doc
+
+
+def discover_roots(opener, base_url: str, headers: dict):
+    root = try_get_json(opener, base_url, "/redfish/v1/", headers) or {}
+    roots = {"service_root": root, "system": None, "chassis": None, "manager": None}
+    for key, coll_key in [("system", "Systems"), ("chassis", "Chassis"), ("manager", "Managers")]:
+        coll_ref = (root.get(coll_key) or {}).get("@odata.id", f"/redfish/v1/{coll_key}")
+        coll = try_get_json(opener, base_url, coll_ref, headers) or {}
+        members = coll.get("Members") or []
+        if members and isinstance(members[0], dict) and "@odata.id" in members[0]:
+            roots[key] = members[0]["@odata.id"]
+    return roots
+
+
+def collect_resource(opener, base_url: str, headers: dict, roots: dict, key: str):
+    sys_uri = roots["system"] or ""
+    ch_uri = roots["chassis"] or ""
+    mgr_uri = roots["manager"] or ""
+
+    if key == "service_root":
+        return roots["service_root"]
+    if key == "system" and sys_uri:
+        return try_get_json(opener, base_url, sys_uri, headers) or {}
+    if key == "processors" and sys_uri:
+        return expand_collection(opener, base_url, f"{sys_uri}/Processors", headers)
+    if key == "memory" and sys_uri:
+        return expand_collection(opener, base_url, f"{sys_uri}/Memory", headers)
+    if key == "storage_controllers" and sys_uri:
+        return expand_collection(opener, base_url, f"{sys_uri}/Storage", headers)
+    if key == "storage_drives" and sys_uri:
+        stg = expand_collection(opener, base_url, f"{sys_uri}/Storage", headers)
+        drives = []
+        for ctrl in stg.get("Members", []):
+            for dref in ctrl.get("Drives", []):
+                uri = dref.get("@odata.id") if isinstance(dref, dict) else None
+                if uri:
+                    d_obj = try_get_json(opener, base_url, uri, headers)
+                    if d_obj:
+                        drives.append(d_obj)
+        return {"Members": drives}
+    if key == "storage_volumes" and sys_uri:
+        stg = try_get_json(opener, base_url, f"{sys_uri}/Storage", headers) or {}
+        vols = []
+        for ctrl_ref in stg.get("Members", []):
+            ctrl_uri = ctrl_ref.get("@odata.id")
+            if ctrl_uri:
+                ctrl_doc = try_get_json(opener, base_url, ctrl_uri, headers) or {}
+                vol_uri = (ctrl_doc.get("Volumes") or {}).get("@odata.id")
+                if vol_uri:
+                    v_doc = expand_collection(opener, base_url, vol_uri, headers)
+                    vols.extend(v_doc.get("Members", []))
+        return {"Members": vols}
+    if key == "network_interfaces" and sys_uri:
+        return expand_collection(opener, base_url, f"{sys_uri}/EthernetInterfaces", headers)
+    if key == "chassis" and ch_uri:
+        return try_get_json(opener, base_url, ch_uri, headers) or {}
+    if key == "network_adapters" and ch_uri:
+        adapters = expand_collection(opener, base_url, f"{ch_uri}/NetworkAdapters", headers)
+        for ad in adapters.get("Members", []):
+            ports_link = ad.get("Ports") or ad.get("NetworkPorts")
+            if isinstance(ports_link, dict) and "@odata.id" in ports_link:
+                p_doc = expand_collection(opener, base_url, ports_link["@odata.id"], headers)
+                ad["Ports"] = p_doc.get("Members", [])
+        return adapters
+    if key == "pcie_devices" and ch_uri:
+        return expand_collection(opener, base_url, f"{ch_uri}/PCIeDevices", headers)
+    if key == "power_subsystem" and ch_uri:
+        modern = try_get_json(opener, base_url, f"{ch_uri}/PowerSubsystem", headers)
+        if modern is not None:
+            psu_uri = (modern.get("PowerSupplies") or {}).get("@odata.id")
+            psus = expand_collection(opener, base_url, psu_uri, headers) if psu_uri else {}
+            modern["Members"] = psus.get("Members", [])
+            return modern
+        return try_get_json(opener, base_url, f"{ch_uri}/Power", headers) or {"fallback": "legacy /Power unavailable"}
+    if key == "thermal_subsystem" and ch_uri:
+        modern = try_get_json(opener, base_url, f"{ch_uri}/ThermalSubsystem", headers)
+        if modern is not None:
+            fans_uri = (modern.get("Fans") or {}).get("@odata.id")
+            metrics_uri = (modern.get("ThermalMetrics") or {}).get("@odata.id")
+            modern["Fans"] = expand_collection(opener, base_url, fans_uri, headers).get("Members", []) if fans_uri else []
+            modern["ThermalMetrics"] = try_get_json(opener, base_url, metrics_uri, headers) if metrics_uri else {}
+            return modern
+        return try_get_json(opener, base_url, f"{ch_uri}/Thermal", headers) or {"fallback": "legacy /Thermal unavailable"}
+    if key == "manager" and mgr_uri:
+        return try_get_json(opener, base_url, mgr_uri, headers) or {}
+    if key == "manager_network" and mgr_uri:
+        eth = expand_collection(opener, base_url, f"{mgr_uri}/EthernetInterfaces", headers)
+        proto = try_get_json(opener, base_url, f"{mgr_uri}/NetworkProtocol", headers) or {}
+        return {"EthernetInterfaces": eth.get("Members", []), "NetworkProtocol": proto}
+    if key == "firmware_inventory":
+        return expand_collection(opener, base_url, "/redfish/v1/UpdateService/FirmwareInventory", headers)
+    if key == "system_event_log" and mgr_uri:
+        logs = try_get_json(opener, base_url, f"{mgr_uri}/LogServices", headers) or {}
+        sel_uri = None
+        for m in logs.get("Members", []):
+            oid = m.get("@odata.id", "")
+            if any(tag in oid.lower() for tag in ("sel", "iel", "activelog", "log1")):
+                sel_uri = oid
+                break
+        if not sel_uri and logs.get("Members"):
+            sel_uri = logs["Members"][0].get("@odata.id")
+        return expand_collection(opener, base_url, f"{sel_uri}/Entries", headers, max_pages=10) if sel_uri else {}
+    if key == "bios_settings" and sys_uri:
+        return try_get_json(opener, base_url, f"{sys_uri}/Bios", headers) or {}
+    return {"warning": f"Unknown resource key or missing root URI: {key}"}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="InfraBlueprint DMTF Redfish Read-Only Collector")
+    parser.add_argument("--host", default=os.environ.get("REDFISH_HOST", ""), help="Out-of-Band BMC IP or FQDN")
+    parser.add_argument("--user", default=os.environ.get("REDFISH_USER", "collector_ro"), help="ReadOnly BMC username")
+    parser.add_argument("--password", default=os.environ.get("REDFISH_PASSWORD", ""), help="ReadOnly password")
+    parser.add_argument("--manifest", default="redfish_resources.txt", help="Manifest of output_filename|resource_key")
+    parser.add_argument("--insecure", action="store_true", help="Skip TLS certificate verification for self-signed BMCs")
+    parser.add_argument("--test", action="store_true", help="Dry-run probe: /redfish/v1/, session login, /Systems, session DELETE")
+    args = parser.parse_args()
+
+    host = args.host or input("BMC IP or FQDN [e.g. 192.0.2.60]: ").strip()
+    if not host:
+        print("[ERROR] BMC host is required.", file=sys.stderr)
+        return 1
+    password = args.password or getpass.getpass(f"Password for {args.user}@{host}: ")
+    base_url = f"https://{host}"
+    opener = make_opener(args.insecure)
+
+    # 1. Unauthenticated Service Root probe (distinguishes disabled Redfish HTTP 404 vs bad auth 401)
+    try:
+        _, _, root_probe = http_json(opener, base_url, "/redfish/v1/")
+        print(f"[OK] Service Root reachable: RedfishVersion={root_probe.get('RedfishVersion')} Product={root_probe.get('Product')}")
+    except urllib.error.HTTPError as exc:
+        print(f"[ERROR] GET /redfish/v1/ returned HTTP {exc.code}. Ensure Redfish is enabled on BMC.", file=sys.stderr)
+        return 1
+
+    sessions_uri = (
+        ((root_probe.get("Links") or {}).get("Sessions") or {}).get("@odata.id")
+        or "/redfish/v1/SessionService/Sessions"
+    )
+
+    session_location = None
+    auth_token = None
+    try:
+        _, resp_headers, _ = http_json(
+            opener,
+            base_url,
+            sessions_uri,
+            method="POST",
+            payload={"UserName": args.user, "Password": password},
+        )
+        lower_hdrs = {k.lower(): v for k, v in resp_headers.items()}
+        auth_token = lower_hdrs.get("x-auth-token")
+        session_location = lower_hdrs.get("location")
+        if not auth_token:
+            raise RuntimeError("Session POST succeeded but X-Auth-Token header was missing.")
+        headers = {"X-Auth-Token": auth_token}
+        print(f"[OK] Session created (Location={session_location})")
+
+        roots = discover_roots(opener, base_url, headers)
+        print(f"[OK] Discovered dynamic @odata.id roots: {json.dumps(roots['system'] or 'none')} | {json.dumps(roots['chassis'] or 'none')} | {json.dumps(roots['manager'] or 'none')}")
+
+        if args.test:
+            print("[DRY-RUN] --test succeeded cleanly; session will be deleted next.")
+            return 0
+
+        if not os.path.exists(args.manifest):
+            raise FileNotFoundError(f"Manifest not found: {args.manifest}")
+
+        ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        safe_host = host.replace(":", "_")
+        out_dir = f"redfish_raw_{safe_host}_{ts}"
+        os.makedirs(out_dir, exist_ok=True)
+
+        meta = {
+            "collected_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
+            "bmc_target": host,
+            "redfish_version": root_probe.get("RedfishVersion"),
+            "discovered_roots": {k: v for k, v in roots.items() if k != "service_root"},
+        }
+        with open(os.path.join(out_dir, "collection-date.json"), "w", encoding="utf-8") as fh:
+            json.dump(meta, fh, indent=2)
+
+        with open(args.manifest, "r", encoding="utf-8") as mfh:
+            for raw_line in mfh:
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "|" not in line:
+                    continue
+                out_file, key = [part.strip() for part in line.split("|", 1)]
+                data = collect_resource(opener, base_url, headers, roots, key)
+                with open(os.path.join(out_dir, out_file), "w", encoding="utf-8") as out_fh:
+                    json.dump(data, out_fh, indent=2)
+                print(f"[OK] {out_file} ({key})")
+
+        zip_path = f"{out_dir}.zip"
+        with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zfh:
+            for fname in sorted(os.listdir(out_dir)):
+                zfh.write(os.path.join(out_dir, fname), arcname=os.path.join(out_dir, fname))
+        print(f"[DONE] Zip bundle ready: {zip_path}")
+        return 0
+    finally:
+        # Mandatory DELETE session cleanup inside finally: to avoid BMC session exhaustion
+        if session_location and auth_token:
+            try:
+                http_json(opener, base_url, session_location, method="DELETE", headers={"X-Auth-Token": auth_token})
+                print(f"[OK] Redfish session deleted: {session_location}")
+            except Exception as cleanup_err:
+                print(f"[WARN] Failed to DELETE session {session_location}: {cleanup_err}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+`,
+  };
+}
+
+function getPowerStoreRestRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_powerstore_api.py',
+    content: `#!/usr/bin/env python3
+"""
+InfraBlueprint — Dell PowerStore Read-Only REST API Collector (HTTPS 443)
+Zero dependencies (Python 3 stdlib only: urllib, http.cookiejar, ssl, json, zipfile).
+- Authenticates via GET /api/rest/login_session (Basic Auth) retaining auth_cookie + DELL-EMC-TOKEN.
+- Appends ?select=* cleanly and paginates BOTH HTTP 200 and HTTP 206 Partial Content via Content-Range.
+- Queries Cluster Space, Appliance Space, Performance & Drive Wear via POST /api/rest/metrics/generate.
+- Gracefully skips HTTP 403 endpoints (expected for Operator on /local_user & /audit_event).
+- Always sends POST /api/rest/logout inside finally:, writes UTC collection-date.json & zips bundle.
+"""
+
+import argparse
+import base64
+import datetime
+import getpass
+import http.cookiejar
+import json
+import os
+import re
+import ssl
+import sys
+import urllib.error
+import urllib.request
+import zipfile
+
+
+CONTENT_RANGE_RE = re.compile(r"^(?:items\\s+)?(\\d+)-(\\d+)/(\\d+|\\*)", re.IGNORECASE)
+
+
+def make_opener(insecure: bool):
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    cj = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(
+        urllib.request.HTTPSHandler(context=ctx),
+        urllib.request.HTTPCookieProcessor(cj),
+    )
+    return opener, cj
+
+
+def http_json(opener, base_url: str, path: str, method: str = "GET", headers=None, payload=None):
+    url = base_url.rstrip("/") + "/" + path.lstrip("/")
+    req_headers = {"Accept": "application/json"}
+    if headers:
+        req_headers.update(headers)
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    if data is not None:
+        req_headers.setdefault("Content-Type", "application/json")
+    req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
+    with opener.open(req, timeout=45) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        body = json.loads(raw) if raw.strip() else []
+        return resp.status, dict(resp.headers), body
+
+
+def fetch_paginated_get(opener, base_url: str, token: str, suffix: str, limit: int = 1000):
+    results = []
+    offset = 0
+    sep = "&" if "?" in suffix else "?"
+    while True:
+        paged_path = f"/api/rest/{suffix}{sep}limit={limit}&offset={offset}"
+        try:
+            status, hdrs, body = http_json(
+                opener,
+                base_url,
+                paged_path,
+                method="GET",
+                headers={"DELL-EMC-TOKEN": token},
+            )
+        except urllib.error.HTTPError as exc:
+            if exc.code == 403:
+                print(f"[SKIP HTTP 403] Operator role lacks permission on {suffix}; skipping cleanly.")
+                return results
+            raise
+
+        batch = body if isinstance(body, list) else ([body] if body else [])
+        results.extend(batch)
+
+        if status != 206:
+            break
+
+        lower_hdrs = {k.lower(): v for k, v in hdrs.items()}
+        cr = lower_hdrs.get("content-range", "")
+        match = CONTENT_RANGE_RE.match(cr.strip())
+        if not match or not batch:
+            if len(batch) < limit:
+                break
+            offset += len(batch)
+            continue
+
+        end_idx = int(match.group(2))
+        total_raw = match.group(3)
+        if total_raw != "*" and (end_idx + 1) >= int(total_raw):
+            break
+        offset = end_idx + 1
+    return results
+
+
+def post_metrics(opener, base_url: str, token: str, entity: str, entity_id: str, interval: str):
+    payload = {"entity": entity, "entity_id": entity_id}
+    if interval and interval != "Best_Available":
+        payload["interval"] = interval
+    try:
+        _, _, body = http_json(
+            opener,
+            base_url,
+            "/api/rest/metrics/generate",
+            method="POST",
+            headers={"DELL-EMC-TOKEN": token},
+            payload=payload,
+        )
+        return body if isinstance(body, list) else ([body] if body else [])
+    except urllib.error.HTTPError as exc:
+        if exc.code in (400, 403, 404):
+            print(f"[WARN] metrics/generate {entity} ({entity_id}) returned HTTP {exc.code}; skipping.")
+            return []
+        raise
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="InfraBlueprint Dell PowerStore Read-Only REST Collector")
+    parser.add_argument("--cluster", default=os.environ.get("POWERSTORE_IP", ""), help="PowerStore Cluster VIP / FQDN")
+    parser.add_argument("--user", default=os.environ.get("POWERSTORE_USER", "collector_ro"), help="Operator username")
+    parser.add_argument("--password", default=os.environ.get("POWERSTORE_PASSWORD", ""), help="Operator password")
+    parser.add_argument("--manifest", default="powerstore_endpoints.txt", help="Manifest file (method|output_filename|target_spec)")
+    parser.add_argument("--insecure", action="store_true", help="Skip TLS verification for self-signed cluster certs")
+    parser.add_argument("--test", action="store_true", help="Dry-run: login_session, GET cluster?select=*, POST logout")
+    args = parser.parse_args()
+
+    cluster = args.cluster or input("PowerStore Cluster VIP / FQDN [e.g. 192.0.2.70]: ").strip()
+    if not cluster:
+        print("[ERROR] Cluster IP/FQDN is required.", file=sys.stderr)
+        return 1
+    password = args.password or getpass.getpass(f"Password for {args.user}@{cluster}: ")
+    base_url = f"https://{cluster}"
+    opener, _ = make_opener(args.insecure)
+
+    basic_token = base64.b64encode(f"{args.user}:{password}".encode("utf-8")).decode("ascii")
+    dell_token = None
+    try:
+        _, login_hdrs, _ = http_json(
+            opener,
+            base_url,
+            "/api/rest/login_session",
+            method="GET",
+            headers={"Authorization": f"Basic {basic_token}"},
+        )
+        lower_hdrs = {k.lower(): v for k, v in login_hdrs.items()}
+        dell_token = lower_hdrs.get("dell-emc-token")
+        if not dell_token:
+            raise RuntimeError("Login succeeded but DELL-EMC-TOKEN header was missing.")
+        print("[OK] Authenticated (DELL-EMC-TOKEN + auth_cookie captured)")
+
+        if args.test:
+            clu_data = fetch_paginated_get(opener, base_url, dell_token, "cluster?select=*")
+            print(f"[DRY-RUN] cluster?select=* returned {len(clu_data)} cluster record(s); closing session.")
+            return 0
+
+        if not os.path.exists(args.manifest):
+            raise FileNotFoundError(f"Manifest not found: {args.manifest}")
+
+        # Pre-discover appliances & physical drives for dynamic /metrics/generate entity IDs
+        appliances = fetch_paginated_get(opener, base_url, dell_token, "appliance?select=*")
+        appliance_ids = [a.get("id") for a in appliances if isinstance(a, dict) and a.get("id")] or ["A1"]
+
+        hardware = fetch_paginated_get(opener, base_url, dell_token, "hardware?select=*")
+        drive_ids = [
+            h.get("id")
+            for h in hardware
+            if isinstance(h, dict) and h.get("type") == "Drive" and h.get("id")
+        ]
+
+        ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        safe_host = cluster.replace(":", "_")
+        out_dir = f"powerstore_raw_{safe_host}_{ts}"
+        os.makedirs(out_dir, exist_ok=True)
+
+        meta = {
+            "collected_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
+            "cluster_target": cluster,
+            "discovered_appliances": appliance_ids,
+            "discovered_drives": len(drive_ids),
+            "auth_role": "Operator",
+        }
+        with open(os.path.join(out_dir, "collection-date.json"), "w", encoding="utf-8") as fh:
+            json.dump(meta, fh, indent=2)
+
+        with open(args.manifest, "r", encoding="utf-8") as mfh:
+            for raw_line in mfh:
+                line = raw_line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                parts = [p.strip() for p in line.split("|")]
+                if len(parts) < 3:
+                    continue
+                mode = parts[0].upper()
+                out_file = parts[1]
+
+                if mode == "GET":
+                    target_suffix = parts[2]
+                    if out_file == "appliances.json":
+                        data = appliances
+                    elif out_file == "hardware.json":
+                        data = hardware
+                    else:
+                        data = fetch_paginated_get(opener, base_url, dell_token, target_suffix)
+                elif mode == "METRICS":
+                    entity = parts[2]
+                    interval = parts[3] if len(parts) > 3 else "Five_Minutes"
+                    data = []
+                    if entity == "space_metrics_by_cluster":
+                        data = post_metrics(opener, base_url, dell_token, entity, "0", interval)
+                    elif entity == "wear_metrics_by_drive_daily":
+                        for did in drive_ids:
+                            rows = post_metrics(opener, base_url, dell_token, entity, did, interval)
+                            for r in rows:
+                                if isinstance(r, dict):
+                                    r.setdefault("entity_id", did)
+                            data.extend(rows)
+                    else:
+                        for aid in appliance_ids:
+                            rows = post_metrics(opener, base_url, dell_token, entity, aid, interval)
+                            for r in rows:
+                                if isinstance(r, dict):
+                                    r.setdefault("appliance_id", aid)
+                            data.extend(rows)
+                else:
+                    continue
+
+                with open(os.path.join(out_dir, out_file), "w", encoding="utf-8") as out_fh:
+                    json.dump(data, out_fh, indent=2)
+                print(f"[OK] {out_file} ({len(data) if isinstance(data, list) else 1} records)")
+
+        zip_path = f"{out_dir}.zip"
+        with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zfh:
+            for fname in sorted(os.listdir(out_dir)):
+                zfh.write(os.path.join(out_dir, fname), arcname=os.path.join(out_dir, fname))
+        print(f"[DONE] Zip bundle ready: {zip_path}")
+        return 0
+    finally:
+        # Mandatory POST /api/rest/logout inside finally:
+        if dell_token:
+            try:
+                http_json(
+                    opener,
+                    base_url,
+                    "/api/rest/logout",
+                    method="POST",
+                    headers={"DELL-EMC-TOKEN": dell_token},
+                )
+                print("[OK] PowerStore session logged out cleanly")
+            except Exception as logout_err:
+                print(f"[WARN] Failed to logout PowerStore session: {logout_err}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+`,
+  };
+}
+
+function getOntapRestRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_ontap_api.py',
+    content: `#!/usr/bin/env python3
+"""
+InfraBlueprint — NetApp ONTAP Read-Only REST API Collector (HTTPS 443 · HAL+JSON)
+Zero dependencies (Python 3 stdlib only: urllib, ssl, base64, json, zipfile).
+- Authenticates via HTTPS Basic Auth (-application http, Cluster Admin SVM role: readonly).
+- Always sends Accept: application/hal+json and ?fields=*&max_records=500&return_timeout=30.
+- Follows _links.next.href pagination until complete (retries with smaller page size on KB CONTAP-677909 timeouts).
+- Resolves per_volume snapshots dynamically using volume.uuid entries discovered from volumes.json.
+- Writes UTC collection-date.json and bundles all outputs into ontap_raw_<cluster_ip>_<timestamp>.zip.
+"""
+
+import argparse
+import base64
+import datetime
+import getpass
+import json
+import os
+import ssl
+import sys
+import urllib.error
+import urllib.request
+import zipfile
+
+
+def make_opener(insecure: bool) -> urllib.request.OpenerDirector:
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx))
+
+
+def http_hal_get(opener, base_url: str, path_or_href: str, auth_header: str):
+    url = (
+        path_or_href
+        if path_or_href.startswith("http")
+        else base_url.rstrip("/") + "/" + path_or_href.lstrip("/")
+    )
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Accept": "application/hal+json",
+            "Authorization": auth_header,
+        },
+        method="GET",
+    )
+    with opener.open(req, timeout=45) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        return json.loads(raw) if raw.strip() else {}
+
+
+def build_query_path(api_suffix: str, page_size: int = 500) -> str:
+    clean = api_suffix.lstrip("/")
+    if not clean.startswith("api/"):
+        clean = "api/" + clean
+    if clean == "api/cluster":
+        return "/" + clean
+    sep = "&" if "?" in clean else "?"
+    params = []
+    if "fields=" not in clean:
+        params.append("fields=*")
+    if "max_records=" not in clean:
+        params.append(f"max_records={page_size}")
+    if "return_timeout=" not in clean:
+        params.append("return_timeout=30")
+    return "/" + clean + (sep + "&".join(params) if params else "")
+
+
+def fetch_hal_collection(opener, base_url: str, auth_header: str, api_suffix: str):
+    initial_path = build_query_path(api_suffix, page_size=500)
+    try:
+        first_doc = http_hal_get(opener, base_url, initial_path, auth_header)
+    except urllib.error.HTTPError as exc:
+        if exc.code in (403, 404):
+            print(f"[SKIP HTTP {exc.code}] Endpoint unavailable or not licensed: {api_suffix}")
+            return {"num_records": 0, "records": [], "skipped_http_status": exc.code}
+        raise
+
+    if "records" not in first_doc:
+        return first_doc
+
+    # KB CONTAP-677909: retry with smaller max_records=100 if timeout yields empty records
+    if len(first_doc.get("records", [])) == 0 and first_doc.get("num_records", 0) > 0:
+        smaller_path = build_query_path(api_suffix, page_size=100)
+        first_doc = http_hal_get(opener, base_url, smaller_path, auth_header)
+
+    all_records = list(first_doc.get("records", []))
+    next_href = ((first_doc.get("_links") or {}).get("next") or {}).get("href")
+    pages = 1
+    while next_href and pages < 200:
+        pages += 1
+        page_doc = http_hal_get(opener, base_url, next_href, auth_header)
+        all_records.extend(page_doc.get("records", []))
+        next_href = ((page_doc.get("_links") or {}).get("next") or {}).get("href")
+
+    return {"num_records": len(all_records), "records": all_records}
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="InfraBlueprint NetApp ONTAP HAL+JSON REST Collector")
+    parser.add_argument("--cluster", default=os.environ.get("ONTAP_IP", ""), help="Cluster Mgmt LIF IP / FQDN")
+    parser.add_argument("--user", default=os.environ.get("ONTAP_USER", "collector_ro"), help="Read-only ONTAP user (-application http)")
+    parser.add_argument("--password", default=os.environ.get("ONTAP_PASSWORD", ""), help="ONTAP password")
+    parser.add_argument("--manifest", default="ontap_endpoints.txt", help="Manifest file (scope|output_filename|api_path)")
+    parser.add_argument("--max-snap-volumes", type=int, default=200, help="Max FlexVol/FlexGroup UUIDs to query snapshots for")
+    parser.add_argument("--insecure", action="store_true", help="Skip TLS verification for self-signed cluster certificates")
+    parser.add_argument("--test", action="store_true", help="Dry-run test against GET /api/cluster (Accept: application/hal+json)")
+    args = parser.parse_args()
+
+    cluster = args.cluster or input("Cluster Mgmt LIF IP / FQDN [e.g. 192.0.2.90]: ").strip()
+    if not cluster:
+        print("[ERROR] Cluster IP / FQDN is required.", file=sys.stderr)
+        return 1
+    password = args.password or getpass.getpass(f"Password for {args.user}@{cluster}: ")
+    basic_b64 = base64.b64encode(f"{args.user}:{password}".encode("utf-8")).decode("ascii")
+    auth_header = f"Basic {basic_b64}"
+    base_url = f"https://{cluster}"
+    opener = make_opener(args.insecure)
+
+    cluster_info = http_hal_get(opener, base_url, "/api/cluster", auth_header)
+    version_full = ((cluster_info.get("version") or {}).get("full")) or "unknown"
+    print(f"[OK] Connected to ONTAP cluster {cluster_info.get('name')} ({version_full})")
+
+    if args.test:
+        print("[DRY-RUN] --test passed with Accept: application/hal+json and readonly (-application http).")
+        return 0
+
+    if not os.path.exists(args.manifest):
+        raise FileNotFoundError(f"Manifest not found: {args.manifest}")
+
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    safe_host = cluster.replace(":", "_")
+    out_dir = f"ontap_raw_{safe_host}_{ts}"
+    os.makedirs(out_dir, exist_ok=True)
+
+    discovered_vol_uuids = []
+    entries = []
+    with open(args.manifest, "r", encoding="utf-8") as mfh:
+        for raw_line in mfh:
+            line = raw_line.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = [p.strip() for p in line.split("|", 2)]
+            if len(parts) == 3:
+                entries.append(parts)
+
+    for scope, out_file, api_path in entries:
+        if scope != "cluster":
+            continue
+        data = cluster_info if out_file == "cluster.json" else fetch_hal_collection(opener, base_url, auth_header, api_path)
+        if out_file == "volumes.json":
+            discovered_vol_uuids = [v.get("uuid") for v in data.get("records", []) if isinstance(v, dict) and v.get("uuid")]
+        with open(os.path.join(out_dir, out_file), "w", encoding="utf-8") as out_fh:
+            json.dump(data, out_fh, indent=2)
+        print(f"[OK] {out_file} ({data.get('num_records', 1)} records)")
+
+    for scope, out_file, api_template in entries:
+        if scope != "per_volume":
+            continue
+        if not discovered_vol_uuids:
+            vol_doc = fetch_hal_collection(opener, base_url, auth_header, "storage/volumes?fields=uuid,name")
+            discovered_vol_uuids = [v.get("uuid") for v in vol_doc.get("records", []) if isinstance(v, dict) and v.get("uuid")]
+        combined = []
+        for vol_uuid in discovered_vol_uuids[: args.max_snap_volumes]:
+            per_vol_path = api_template.replace("{volume.uuid}", vol_uuid)
+            snap_doc = fetch_hal_collection(opener, base_url, auth_header, per_vol_path)
+            combined.extend(snap_doc.get("records", []))
+        with open(os.path.join(out_dir, out_file), "w", encoding="utf-8") as out_fh:
+            json.dump({"num_records": len(combined), "records": combined}, out_fh, indent=2)
+        print(f"[OK] {out_file} ({len(combined)} per-volume records)")
+
+    meta = {
+        "collected_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
+        "cluster_target": cluster,
+        "ontap_version": version_full,
+        "volumes_inspected": min(len(discovered_vol_uuids), args.max_snap_volumes),
+    }
+    with open(os.path.join(out_dir, "collection-date.json"), "w", encoding="utf-8") as fh:
+        json.dump(meta, fh, indent=2)
+
+    zip_path = f"{out_dir}.zip"
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zfh:
+        for fname in sorted(os.listdir(out_dir)):
+            zfh.write(os.path.join(out_dir, fname), arcname=os.path.join(out_dir, fname))
+    print(f"[DONE] Zip bundle ready: {zip_path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+`,
+  };
+}
+
+function getOntapCliRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_ontap_cli.sh',
+    content: `#!/usr/bin/env bash
+set -euo pipefail
+
+# InfraBlueprint — NetApp ONTAP Read-Only SSH CLI Collector
+# Always prepends "rows 0;" so interactive ONTAP paging never pauses collection scripts.
+
+CLUSTER_IP="\${ONTAP_IP:-192.0.2.90}"
+CLUSTER_USER="\${ONTAP_USER:-collector_ro}"
+SSH_KEY="\${ONTAP_SSH_KEY:-}"
+MANIFEST="\${1:-ontap_cli_commands.txt}"
+TEST_ONLY=0
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --cluster) CLUSTER_IP="$2"; shift 2 ;;
+    --user) CLUSTER_USER="$2"; shift 2 ;;
+    --key) SSH_KEY="$2"; shift 2 ;;
+    --manifest) MANIFEST="$2"; shift 2 ;;
+    --test) TEST_ONLY=1; shift ;;
+    *) shift ;;
+  esac
+done
+
+SSH_OPTS="-o StrictHostKeyChecking=accept-new -o BatchMode=no"
+if [ -n "$SSH_KEY" ]; then
+  SSH_OPTS="$SSH_OPTS -i $SSH_KEY"
+fi
+
+if [ "$TEST_ONLY" -eq 1 ]; then
+  echo "[TEST] Verifying read-only SSH access (-application ssh) to $CLUSTER_USER@$CLUSTER_IP..."
+  ssh $SSH_OPTS "$CLUSTER_USER@$CLUSTER_IP" "rows 0; version"
+  echo "[OK] ONTAP SSH CLI test succeeded cleanly."
+  exit 0
+fi
+
+TS="$(date -u +%Y%m%dT%H%M%SZ)"
+OUT_DIR="ontap_cli_\${CLUSTER_IP}_\${TS}"
+mkdir -p "$OUT_DIR"
+
+printf '{"collected_at_utc":"%s","cluster_target":"%s","method":"ontap_ssh_cli"}\\n' \\
+  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$CLUSTER_IP" > "\${OUT_DIR}/collection-date.json"
+
+while IFS= read -r raw_line || [ -n "$raw_line" ]; do
+  line="$(printf '%s' "$raw_line" | tr -d '\\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+  [ -z "$line" ] && continue
+  case "$line" in \\#*) continue ;; esac
+  out_file="\${line%%|*}"
+  cli_cmd="\${line#*|}"
+  case "$cli_cmd" in
+    "rows 0;"*) full_cmd="$cli_cmd" ;;
+    *) full_cmd="rows 0; $cli_cmd" ;;
+  esac
+  ssh $SSH_OPTS "$CLUSTER_USER@$CLUSTER_IP" "$full_cmd" > "\${OUT_DIR}/\${out_file}"
+  echo "[OK] \${out_file}"
+done < "$MANIFEST"
+
+if command -v zip >/dev/null 2>&1; then
+  zip -r "\${OUT_DIR}.zip" "$OUT_DIR" >/dev/null
+  echo "[DONE] Archive ready: \${OUT_DIR}.zip"
+else
+  tar -czf "\${OUT_DIR}.tar.gz" "$OUT_DIR"
+  echo "[DONE] Archive ready: \${OUT_DIR}.tar.gz"
+fi
+`,
+  };
+}
+
+function getHpeWsapiRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_hpe_wsapi.py',
+    content: `#!/usr/bin/env python3
+"""
+InfraBlueprint — HPE Alletra Storage MP B10000 / Alletra 9000 / Primera WSAPI v1 Collector
+Zero dependencies (Python 3 stdlib only: urllib, ssl, json, zipfile).
+Note: Strictly for Alletra Storage MP / Alletra 9000 / Primera / 3PAR WSAPI (NOT NimbleOS 5000/6000).
+- Authenticates via POST /api/v1/credentials -> X-HP3PAR-WSAPI-SessionKey header.
+- Supports configurable --port (default 443; pass --port 8080 for legacy 3PAR 3.3.x).
+- Handles optional systemreporter/* HTTP 403/404/503 responses gracefully without failing the run.
+- Always deletes session key via DELETE /api/v1/credentials/<key> inside finally:.
+- Writes UTC collection-date.json and bundles outputs into hpe_wsapi_raw_<host>_<timestamp>.zip.
+"""
+
+import argparse
+import datetime
+import getpass
+import json
+import os
+import ssl
+import sys
+import urllib.error
+import urllib.request
+import zipfile
+
+
+def make_opener(insecure: bool) -> urllib.request.OpenerDirector:
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx))
+
+
+def wsapi_request(
+    opener: urllib.request.OpenerDirector,
+    base_url: str,
+    method: str,
+    path: str,
+    session_key: str = "",
+    payload=None,
+):
+    url = base_url.rstrip("/") + "/" + path.lstrip("/")
+    headers = {"Accept": "application/json"}
+    data = None
+    if session_key:
+        headers["X-HP3PAR-WSAPI-SessionKey"] = session_key
+    if payload is not None:
+        headers["Content-Type"] = "application/json"
+        data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    with opener.open(req, timeout=45) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        return json.loads(raw) if raw.strip() else {}
+
+
+def fetch_wsapi_get(opener, base_url: str, session_key: str, api_suffix: str):
+    clean = api_suffix.lstrip("/")
+    if not clean.startswith("api/v1/"):
+        clean = "api/v1/" + clean
+    try:
+        return wsapi_request(opener, base_url, "GET", "/" + clean, session_key=session_key)
+    except urllib.error.HTTPError as exc:
+        if exc.code in (403, 404, 503):
+            print(f"[SKIP HTTP {exc.code}] Endpoint unavailable or disabled on array: /{clean}")
+            return {"total": 0, "members": [], "skipped_http_status": exc.code, "endpoint": "/" + clean}
+        raise
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="InfraBlueprint HPE WSAPI v1 Read-Only Collector")
+    parser.add_argument("--host", default=os.environ.get("HPE_WSAPI_HOST", "192.0.2.95"), help="Array management IP/FQDN")
+    parser.add_argument("--port", type=int, default=int(os.environ.get("HPE_WSAPI_PORT", "443")), help="WSAPI HTTPS port (443 or 8080 on legacy 3PAR)")
+    parser.add_argument("--user", default=os.environ.get("HPE_WSAPI_USER", "collector_ro"), help="Read-only browse account")
+    parser.add_argument("--password", default=os.environ.get("HPE_WSAPI_PASSWORD", ""), help="Password (prompted if omitted)")
+    parser.add_argument("--manifest", default="hpe_wsapi_endpoints.txt", help="Endpoint manifest from InfraBlueprint")
+    parser.add_argument("--insecure", action="store_true", help="Skip TLS certificate verification for self-signed array certs")
+    parser.add_argument("--test", action="store_true", help="Verify WSAPI login, GET /api/v1/system, DELETE session & exit")
+    args = parser.parse_args()
+
+    password = args.password or getpass.getpass(f"WSAPI password for {args.user}@{args.host}: ")
+    base_url = f"https://{args.host}:{args.port}"
+    opener = make_opener(args.insecure)
+    session_key = ""
+
+    try:
+        cred_doc = wsapi_request(
+            opener,
+            base_url,
+            "POST",
+            "/api/v1/credentials",
+            payload={"user": args.user, "password": password},
+        )
+        session_key = cred_doc.get("key", "")
+        if not session_key:
+            raise RuntimeError("WSAPI /api/v1/credentials response omitted session 'key'.")
+
+        sys_doc = fetch_wsapi_get(opener, base_url, session_key, "system")
+        print(
+            f"[AUTH OK] {sys_doc.get('name', args.host)} | Model: {sys_doc.get('model', 'HPE Storage')} "
+            f"| OS: {sys_doc.get('systemVersion', 'unknown')} | Serial: {sys_doc.get('serialNumber', 'n/a')}"
+        )
+        if args.test:
+            print("[OK] HPE WSAPI connectivity & browse session verified.")
+            return 0
+
+        ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        out_dir = f"hpe_wsapi_raw_{args.host.replace(':', '_')}_{ts}"
+        os.makedirs(out_dir, exist_ok=True)
+
+        entries = []
+        with open(args.manifest, "r", encoding="utf-8") as mfh:
+            for raw_line in mfh:
+                line = raw_line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                parts = [p.strip() for p in line.split("|", 1)]
+                if len(parts) == 2 and parts[0]:
+                    entries.append(parts)
+
+        for out_file, api_suffix in entries:
+            data = sys_doc if out_file == "system.json" else fetch_wsapi_get(opener, base_url, session_key, api_suffix)
+            with open(os.path.join(out_dir, out_file), "w", encoding="utf-8") as out_fh:
+                json.dump(data, out_fh, indent=2)
+            rec_count = data.get("total", len(data.get("members", [])) if isinstance(data.get("members"), list) else 1)
+            print(f"[OK] {out_file} ({rec_count} records)")
+
+        meta = {
+            "collected_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
+            "array_host": args.host,
+            "wsapi_port": args.port,
+            "method": "hpe_wsapi",
+            "system_name": sys_doc.get("name"),
+            "system_model": sys_doc.get("model"),
+            "system_version": sys_doc.get("systemVersion"),
+        }
+        with open(os.path.join(out_dir, "collection-date.json"), "w", encoding="utf-8") as m_fh:
+            json.dump(meta, m_fh, indent=2)
+
+        zip_path = f"{out_dir}.zip"
+        with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zfh:
+            for fname in sorted(os.listdir(out_dir)):
+                zfh.write(os.path.join(out_dir, fname), arcname=os.path.join(out_dir, fname))
+        print(f"[DONE] WSAPI raw bundle ready: {zip_path}")
+        return 0
+    finally:
+        if session_key:
+            try:
+                wsapi_request(opener, base_url, "DELETE", f"/api/v1/credentials/{session_key}", session_key=session_key)
+                print("[CLEANUP] Deleted WSAPI session key cleanly.")
+            except Exception as cleanup_exc:
+                print(f"[WARN] Failed to delete WSAPI session key: {cleanup_exc}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+`,
+  };
+}
+
+function getHpeCliRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_hpe_cli.sh',
+    content: `#!/usr/bin/env bash
+set -euo pipefail
+
+# InfraBlueprint — HPE Alletra Storage MP / Alletra 9000 / Primera Read-Only SSH CLI Collector
+# Covers both Logical SAN inventory and Hardware/PD/Node/Cage/License/Patch CLI commands (browse role).
+
+ARRAY_HOST="\${HPE_HOST:-192.0.2.95}"
+ARRAY_USER="\${HPE_USER:-collector_ro}"
+SSH_KEY="\${HPE_SSH_KEY:-}"
+MANIFEST="\${1:-hpe_cli_commands.txt}"
+TEST_ONLY=0
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --host) ARRAY_HOST="$2"; shift 2 ;;
+    --user) ARRAY_USER="$2"; shift 2 ;;
+    --key) SSH_KEY="$2"; shift 2 ;;
+    --manifest) MANIFEST="$2"; shift 2 ;;
+    --test) TEST_ONLY=1; shift ;;
+    *) shift ;;
+  esac
+done
+
+SSH_OPTS="-o StrictHostKeyChecking=accept-new -o BatchMode=no"
+if [ -n "$SSH_KEY" ]; then
+  SSH_OPTS="$SSH_OPTS -i $SSH_KEY"
+fi
+
+if [ "$TEST_ONLY" -eq 1 ]; then
+  echo "[TEST] Verifying read-only SSH access (browse role) to $ARRAY_USER@$ARRAY_HOST..."
+  ssh $SSH_OPTS "$ARRAY_USER@$ARRAY_HOST" "showversion; showwsapi"
+  echo "[OK] HPE Storage OS SSH CLI test succeeded cleanly."
+  exit 0
+fi
+
+TS="$(date -u +%Y%m%dT%H%M%SZ)"
+OUT_DIR="hpe_cli_\${ARRAY_HOST}_\${TS}"
+mkdir -p "$OUT_DIR"
+
+printf '{"collected_at_utc":"%s","array_host":"%s","method":"ssh_cli"}\\n' \\
+  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$ARRAY_HOST" > "\${OUT_DIR}/collection-date.json"
+
+while IFS= read -r raw_line || [ -n "$raw_line" ]; do
+  line="$(printf '%s' "$raw_line" | tr -d '\\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+  [ -z "$line" ] && continue
+  case "$line" in \\#*) continue ;; esac
+  out_file="\${line%%|*}"
+  cli_cmd="\${line#*|}"
+  ssh $SSH_OPTS "$ARRAY_USER@$ARRAY_HOST" "$cli_cmd" > "\${OUT_DIR}/\${out_file}"
+  echo "[OK] \${out_file}"
+done < "$MANIFEST"
+
+if command -v zip >/dev/null 2>&1; then
+  zip -r "\${OUT_DIR}.zip" "$OUT_DIR" >/dev/null
+  echo "[DONE] Archive ready: \${OUT_DIR}.zip"
+else
+  tar -czf "\${OUT_DIR}.tar.gz" "$OUT_DIR"
+  echo "[DONE] Archive ready: \${OUT_DIR}.tar.gz"
+fi
+`,
+  };
+}
+
 export function generateScriptPair(
   view: ResolvedBlueprintView,
   selection: SelectionState,
@@ -1562,47 +3057,75 @@ export function generateScriptPair(
     view.methodMeta;
   const preset: ScriptPresetId =
     activeMeta.scriptConfig.scriptPreset ??
-    (view.blueprint.id === 'vmware-vsphere'
-      ? effectiveMethod === 'vcenter_rest'
-        ? 'vsphere_rest'
-        : 'vsphere_powercli'
-      : view.blueprint.id === 'windows-server'
-        ? effectiveMethod === 'win_cli'
-          ? 'win_native_cli'
-          : 'win_ps_cim'
-        : view.blueprint.id === 'brocade-san-switch'
-          ? effectiveMethod === 'ssh_cli'
-            ? 'brocade_ssh_cli'
-            : 'brocade_fos_rest'
-          : view.blueprint.id === 'dell-networker'
-            ? effectiveMethod === 'ssh_cli'
-              ? 'nw_ssh_cli'
-              : 'nw_rest_v3'
-            : effectiveMethod === 'ssh_cli'
-              ? 'pure_ssh_cli'
-              : 'pure_rest_v2');
+    (view.blueprint.id === 'hpe-alletra-primera'
+      ? effectiveMethod === 'ssh_cli'
+        ? 'hpe_ssh_cli'
+        : 'hpe_wsapi_py'
+      : view.blueprint.id === 'netapp-ontap'
+      ? effectiveMethod === 'ssh_cli'
+        ? 'ontap_ssh_cli'
+        : 'ontap_rest_py'
+      : view.blueprint.id === 'dell-powerstore'
+        ? 'powerstore_rest_py'
+        : view.blueprint.id === 'server-bmc-redfish'
+          ? 'bmc_redfish_rest'
+      : view.blueprint.id === 'enterprise-linux'
+        ? 'linux_bash_cli'
+        : view.blueprint.id === 'vmware-vsphere'
+          ? effectiveMethod === 'vcenter_rest'
+            ? 'vsphere_rest'
+            : 'vsphere_powercli'
+          : view.blueprint.id === 'windows-server'
+            ? effectiveMethod === 'win_cli'
+              ? 'win_native_cli'
+              : 'win_ps_cim'
+            : view.blueprint.id === 'brocade-san-switch'
+              ? effectiveMethod === 'ssh_cli'
+                ? 'brocade_ssh_cli'
+                : 'brocade_fos_rest'
+              : view.blueprint.id === 'dell-networker'
+                ? effectiveMethod === 'ssh_cli'
+                  ? 'nw_ssh_cli'
+                  : 'nw_rest_v3'
+                : effectiveMethod === 'ssh_cli'
+                  ? 'pure_ssh_cli'
+                  : 'pure_rest_v2');
 
   const file1 = buildCommandsFileContent(view, selection, effectiveMethod, preset);
   const file2 =
-    preset === 'vsphere_powercli'
-      ? getVspherePowerCliRunner()
-      : preset === 'vsphere_rest'
-        ? getVsphereRestRunner()
-        : preset === 'win_ps_cim'
-          ? getWindowsPsCimRunner()
-          : preset === 'win_native_cli'
-            ? getWindowsNativeCliRunner()
-            : preset === 'brocade_fos_rest'
-              ? getBrocadeRestRunner()
-              : preset === 'brocade_ssh_cli'
-                ? getBrocadeCliRunner()
-                : preset === 'nw_rest_v3'
-                  ? getNwRestRunner(language)
-                  : preset === 'nw_ssh_cli'
-                    ? getNwCliRunner()
-                    : preset === 'pure_rest_v2'
-                      ? getRestRunner(language)
-                      : getCliRunner(language);
+    preset === 'hpe_wsapi_py'
+      ? getHpeWsapiRunner()
+      : preset === 'hpe_ssh_cli'
+        ? getHpeCliRunner()
+        : preset === 'ontap_rest_py'
+      ? getOntapRestRunner()
+      : preset === 'ontap_ssh_cli'
+        ? getOntapCliRunner()
+        : preset === 'powerstore_rest_py'
+          ? getPowerStoreRestRunner()
+          : preset === 'bmc_redfish_rest'
+            ? getRedfishBmcRunner()
+      : preset === 'linux_bash_cli'
+        ? getEnterpriseLinuxCliRunner()
+        : preset === 'vsphere_powercli'
+          ? getVspherePowerCliRunner()
+          : preset === 'vsphere_rest'
+            ? getVsphereRestRunner()
+            : preset === 'win_ps_cim'
+              ? getWindowsPsCimRunner()
+              : preset === 'win_native_cli'
+                ? getWindowsNativeCliRunner()
+                : preset === 'brocade_fos_rest'
+                  ? getBrocadeRestRunner()
+                  : preset === 'brocade_ssh_cli'
+                    ? getBrocadeCliRunner()
+                    : preset === 'nw_rest_v3'
+                      ? getNwRestRunner(language)
+                      : preset === 'nw_ssh_cli'
+                        ? getNwCliRunner()
+                        : preset === 'pure_rest_v2'
+                          ? getRestRunner(language)
+                          : getCliRunner(language);
 
   const runCmd =
     language === 'python'
@@ -1611,37 +3134,154 @@ export function generateScriptPair(
         ? `chmod +x ${file2.fileName} && ./${file2.fileName}`
         : `powershell -ExecutionPolicy Bypass -File .\\${file2.fileName}`;
 
+  const isHpe = preset === 'hpe_wsapi_py' || preset === 'hpe_ssh_cli';
+  const isOntap = preset === 'ontap_rest_py' || preset === 'ontap_ssh_cli';
+  const isPowerStore = preset === 'powerstore_rest_py';
+  const isRedfish = preset === 'bmc_redfish_rest';
+  const isLinux = preset === 'linux_bash_cli';
   const isVsphere = preset === 'vsphere_powercli' || preset === 'vsphere_rest';
   const isWin = preset === 'win_ps_cim' || preset === 'win_native_cli';
   const isBrocade = preset === 'brocade_fos_rest' || preset === 'brocade_ssh_cli';
   const isNw = preset === 'nw_rest_v3' || preset === 'nw_ssh_cli';
-  const howToRunCmd = isVsphere
-    ? preset === 'vsphere_powercli'
-      ? `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass; .\\${file2.fileName} -Server VC-PROD-01.corp.local -TestOnly`
-      : `python3 ${file2.fileName} --server VC-PROD-01.corp.local --user svc_infraro@vsphere.local --insecure --test`
-    : isWin
-      ? preset === 'win_ps_cim'
-        ? `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass; .\\${file2.fileName}`
-        : `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass; .\\${file2.fileName}`
-      : isBrocade
-        ? preset === 'brocade_fos_rest'
-          ? `export BROCADE_IP=192.0.2.80 BROCADE_USER=collector_ro && python3 ${file2.fileName}`
-          : `export BROCADE_IP=192.0.2.80 BROCADE_USER=collector_ro && chmod +x ${file2.fileName} && ./${file2.fileName}`
-        : isNw
-          ? preset === 'nw_rest_v3'
-            ? language === 'powershell'
-              ? `$env:NW_SERVER='nw-prod-01.corp.example.com'; $env:NW_USER='collector_ro'; pwsh -File .\\${file2.fileName}`
-              : `export NW_SERVER=nw-prod-01.corp.example.com NW_USER=collector_ro && python3 ${file2.fileName}`
-            : `export NW_SERVER=nw-prod-01.corp.example.com NW_SSH_USER=collector_ro && chmod +x ${file2.fileName} && ./${file2.fileName}`
-          : preset === 'pure_rest_v2'
-            ? language === 'powershell'
-              ? `$env:PURE_VIP='192.0.2.10'; $env:PURE_API_TOKEN='<readonly_token>'; pwsh -File .\\${file2.fileName}`
-              : `export PURE_VIP=192.0.2.10 PURE_API_TOKEN=<readonly_token> && python3 ${file2.fileName}`
-            : language === 'python'
-              ? `export PURE_VIP=192.0.2.10 PURE_USER=collector_ro && python3 ${file2.fileName}`
-              : `export PURE_VIP=192.0.2.10 PURE_USER=collector_ro && chmod +x ${file2.fileName} && ./${file2.fileName}`;
+  const howToRunCmd = isHpe
+    ? preset === 'hpe_wsapi_py'
+      ? `python3 ${file2.fileName} --host 192.0.2.95 --port 443 --user collector_ro --insecure --test`
+      : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.95 --user collector_ro --test`
+    : isOntap
+    ? preset === 'ontap_rest_py'
+      ? `python3 ${file2.fileName} --cluster 192.0.2.90 --user collector_ro --insecure --test`
+      : `chmod +x ${file2.fileName} && ./${file2.fileName} --cluster 192.0.2.90 --user collector_ro --test`
+    : isPowerStore
+      ? `python3 ${file2.fileName} --cluster 192.0.2.70 --user collector_ro --insecure --test`
+      : isRedfish
+        ? `python3 ${file2.fileName} --host 192.0.2.60 --user collector_ro --insecure --test`
+    : isLinux
+      ? `chmod +x ${file2.fileName} && sudo ./${file2.fileName} --test && sudo ./${file2.fileName}`
+      : isVsphere
+        ? preset === 'vsphere_powercli'
+          ? `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass; .\\${file2.fileName} -Server VC-PROD-01.corp.local -TestOnly`
+          : `python3 ${file2.fileName} --server VC-PROD-01.corp.local --user svc_infraro@vsphere.local --insecure --test`
+        : isWin
+          ? preset === 'win_ps_cim'
+            ? `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass; .\\${file2.fileName}`
+            : `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass; .\\${file2.fileName}`
+          : isBrocade
+            ? preset === 'brocade_fos_rest'
+              ? `export BROCADE_IP=192.0.2.80 BROCADE_USER=collector_ro && python3 ${file2.fileName}`
+              : `export BROCADE_IP=192.0.2.80 BROCADE_USER=collector_ro && chmod +x ${file2.fileName} && ./${file2.fileName}`
+            : isNw
+              ? preset === 'nw_rest_v3'
+                ? language === 'powershell'
+                  ? `$env:NW_SERVER='nw-prod-01.corp.example.com'; $env:NW_USER='collector_ro'; pwsh -File .\\${file2.fileName}`
+                  : `export NW_SERVER=nw-prod-01.corp.example.com NW_USER=collector_ro && python3 ${file2.fileName}`
+                : `export NW_SERVER=nw-prod-01.corp.example.com NW_SSH_USER=collector_ro && chmod +x ${file2.fileName} && ./${file2.fileName}`
+              : preset === 'pure_rest_v2'
+                ? language === 'powershell'
+                  ? `$env:PURE_VIP='192.0.2.10'; $env:PURE_API_TOKEN='<readonly_token>'; pwsh -File .\\${file2.fileName}`
+                  : `export PURE_VIP=192.0.2.10 PURE_API_TOKEN=<readonly_token> && python3 ${file2.fileName}`
+                : language === 'python'
+                  ? `export PURE_VIP=192.0.2.10 PURE_USER=collector_ro && python3 ${file2.fileName}`
+                  : `export PURE_VIP=192.0.2.10 PURE_USER=collector_ro && chmod +x ${file2.fileName} && ./${file2.fileName}`;
 
-  const readmeContent = isVsphere
+  const readmeContent = isHpe
+    ? [
+        `# InfraBlueprint — HPE Alletra / Primera Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+        '',
+        `- Method: ${effectiveMethod === 'hpe_wsapi' ? 'HPE WSAPI v1 (HTTPS TCP 443 / 8080 on 3PAR · X-HP3PAR-WSAPI-SessionKey -> DELETE session)' : 'HPE Storage OS SSH CLI (SSH TCP 22 · show* commands)'}`,
+        `- Hardware Tier: ${view.tier.name}`,
+        `- OS Release: ${view.version.label}`,
+        `- Report Mode: ${selection.reportMode}`,
+        `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
+        `- File 2 (Collector): ${file2.fileName}`,
+        '',
+        '> Note: HPE Alletra 5000 / 6000 uses NimbleOS (separate architecture/API) and is NOT covered by this blueprint.',
+        '',
+        '## Quick Start',
+        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+        `2. Dry-run connectivity & session test: \`${howToRunCmd}\``,
+        effectiveMethod === 'hpe_wsapi'
+          ? `3. Collect full JSON ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.95 --port 443 --user collector_ro --insecure\` (use \`--port 8080\` for legacy 3PAR 3.3.x)`
+          : `3. Collect complete CLI + Hardware PD/Node bundle: \`./${file2.fileName} --host 192.0.2.95 --user collector_ro --manifest ${file1.fileName}\``,
+        '',
+        '## Read-Only Onboarding & WSAPI Check (HPE CLI)',
+        'createuser -c <ReadOnlyPassword> collector_ro browse all',
+        'showwsapi',
+        '',
+      ].join('\n')
+    : isOntap
+    ? [
+        `# InfraBlueprint — NetApp ONTAP Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+        '',
+        `- Method: ${effectiveMethod === 'ontap_rest' ? 'ONTAP REST API (HTTPS TCP 443 · HAL+JSON · _links.next.href)' : 'ONTAP SSH CLI (SSH TCP 22 · rows 0; paging disabled)'}`,
+        `- Hardware Tier: ${view.tier.name}`,
+        `- ONTAP Version: ${view.version.label}`,
+        `- Report Mode: ${selection.reportMode}`,
+        `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
+        `- File 2 (Collector): ${file2.fileName}`,
+        '',
+        '## Quick Start',
+        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+        `2. Dry-run connectivity test: \`${howToRunCmd}\``,
+        effectiveMethod === 'ontap_rest'
+          ? `3. Collect full HAL+JSON ZIP bundle: \`python3 ${file2.fileName} --cluster 192.0.2.90 --user collector_ro --insecure\``
+          : `3. Collect CLI bundle: \`./${file2.fileName} --cluster 192.0.2.90 --user collector_ro --manifest ${file1.fileName}\``,
+        '',
+      ].join('\n')
+    : isPowerStore
+    ? [
+        `# InfraBlueprint — Dell PowerStore Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+        '',
+        '- Method: PowerStore REST API (HTTPS TCP 443 · DELL-EMC-TOKEN + auth_cookie -> POST /logout)',
+        `- Hardware Tier: ${view.tier.name}`,
+        `- PowerStoreOS Release: ${view.version.label}`,
+        `- Report Mode: ${selection.reportMode}`,
+        `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
+        `- File 2 (Collector): ${file2.fileName}`,
+        '',
+        '## Quick Start',
+        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+        `2. Dry-run connectivity & logout check: \`${howToRunCmd}\``,
+        `3. Collect full ZIP bundle: \`python3 ${file2.fileName} --cluster 192.0.2.70 --user collector_ro --insecure\``,
+        '4. Handles `?select=*`, HTTP `206` `Content-Range` pagination, `POST /metrics/generate`, and HTTP `403` skips cleanly.',
+        '',
+      ].join('\n')
+    : isRedfish
+    ? [
+        `# InfraBlueprint — Bare-Metal Server BMC Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+        '',
+        '- Method: DMTF Redfish REST API (HTTPS TCP 443 · X-Auth-Token + finally: DELETE)',
+        `- Hardware Vendor Tier: ${view.tier.name}`,
+        `- Redfish Generation: ${view.version.label}`,
+        `- Report Mode: ${selection.reportMode}`,
+        `- File 1 (Manifest): ${file1.fileName} (${file1.count} active Redfish resource keys)`,
+        `- File 2 (Collector): ${file2.fileName}`,
+        '',
+        '## Quick Start',
+        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+        `2. Dry-run connectivity & session cleanup check: \`${howToRunCmd}\``,
+        `3. Collect full ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.60 --user collector_ro --insecure\``,
+        '4. Output: `redfish_raw_<bmc_ip>_<timestamp>.zip` containing `collection-date.json` + all Redfish JSON payloads.',
+        '',
+      ].join('\n')
+    : isLinux
+    ? [
+        `# InfraBlueprint — Enterprise Linux Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+        '',
+        '- Method: Native Bash CLI Collector (Local sudo OR SSH TCP 22)',
+        `- Distribution Tier: ${view.tier.name}`,
+        `- OS Release Track: ${view.version.label}`,
+        `- Report Mode: ${selection.reportMode}`,
+        `- File 1 (Commands): ${file1.fileName} (${file1.count} active targets)`,
+        `- File 2 (Collector): ${file2.fileName}`,
+        '',
+        '## Quick Start',
+        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` together in \`/tmp/linux_collect/\`.`,
+        '2. Local run: `chmod +x collect_linux.sh && sudo ./collect_linux.sh --test && sudo ./collect_linux.sh`',
+        '3. Remote SSH run: `./collect_linux.sh --ssh collector_ro@192.0.2.35 --test && ./collect_linux.sh --ssh collector_ro@192.0.2.35`',
+        '4. Output: `/tmp/linux_raw_<hostname>_<timestamp>.tar.gz` (strictly zero access to /etc/shadow).',
+        '',
+      ].join('\n')
+    : isVsphere
     ? [
         `# InfraBlueprint — VMware vSphere / ESXi Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
         '',

@@ -32,8 +32,16 @@ export type CollectionMethodId =
   | 'ps_cim'
   | 'vcf_powercli'
   | 'vcenter_rest'
+  | 'redfish_rest'
+  | 'powerstore_rest'
+  | 'ontap_rest'
+  | 'hpe_wsapi'
+  | 'linux_cli'
   | 'ssh_cli'
   | 'win_cli'
+  | 'bmc_cli'
+  | 'pstcli'
+  | 'sos_bundle'
   | 'rvtools'
   | 'web_ui';
 
@@ -53,7 +61,14 @@ export type ScriptPresetId =
   | 'win_ps_cim'
   | 'win_native_cli'
   | 'vsphere_powercli'
-  | 'vsphere_rest';
+  | 'vsphere_rest'
+  | 'linux_bash_cli'
+  | 'bmc_redfish_rest'
+  | 'powerstore_rest_py'
+  | 'ontap_rest_py'
+  | 'ontap_ssh_cli'
+  | 'hpe_wsapi_py'
+  | 'hpe_ssh_cli';
 
 export interface MethodScriptConfig {
   mode: 'two-file-script' | 'manual-runbook';
@@ -123,10 +138,17 @@ export type MetricUnitType =
   | 'Percent'
   | 'RPM'
   | 'KB'
+  | 'KiB'
+  | 'MiB'
   | 'GB'
   | 'MHz'
+  | 'Watts'
+  | 'Volts'
+  | 'Mbps'
+  | 'Gbps'
   | 'Minutes'
-  | 'Days';
+  | 'Days'
+  | 'Epoch s';
 
 export interface HardwareTier {
   id: string;
@@ -234,7 +256,7 @@ export interface CollectionCommand {
   kind: 'discovery' | 'auth' | 'data';
   minUseCase: UseCaseId;
   httpMethod?: 'GET' | 'POST' | 'DELETE';
-  restScope?: 'chassis' | 'vf';
+  restScope?: 'chassis' | 'vf' | 'cluster' | 'per_volume';
   commandOrPath: string;
   apiPathSuffix?: string;
   targetFileName: string;

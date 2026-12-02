@@ -210,6 +210,7 @@ export function App() {
     .replace('Broadcom / ', '')
     .replace(' by Broadcom', '')
     .replace(' Technologies', '')
+    .replace('Multi-Vendor ', '')
     .replace(' Storage', '');
   const tierShort =
     view.tier.shortName ??

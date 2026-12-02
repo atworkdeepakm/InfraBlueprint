@@ -26,7 +26,7 @@ try {
   });
 
   const { BLUEPRINTS, DOMAINS, resolveBlueprintView } = require(tmpOut);
-  assert.ok(BLUEPRINTS.length >= 5, `Expected >= 5 registered blueprints, found ${BLUEPRINTS.length}`);
+  assert.ok(BLUEPRINTS.length >= 10, `Expected >= 10 registered blueprints, found ${BLUEPRINTS.length}`);
 
   const activeDomainIds = DOMAINS.filter((d) => d.active).map((d) => d.id);
   for (const expectedDomain of ['storage_san', 'backup', 'network_san', 'compute_os', 'virtualization']) {
@@ -43,6 +43,10 @@ try {
       assert.ok(
         !cmd.commandOrPath.includes('Win32_Product'),
         `${bp.id}: forbidden Win32_Product found in command ${cmd.id}`,
+      );
+      assert.ok(
+        !cmd.commandOrPath.includes('/etc/shadow'),
+        `${bp.id}: forbidden /etc/shadow collection found in command ${cmd.id}`,
       );
     }
 
@@ -90,11 +94,35 @@ try {
         reportMode: 'detailed',
       });
       const unmapped = view.allResolvedHeaders.filter((r) => r.isUnmapped);
-      assert.equal(
-        unmapped.length,
-        0,
-        `${bp.id} (${ver.id} + ${primaryMethod.id}): found ${unmapped.length} unmapped headers`,
+      const unexpectedUnmapped = unmapped.filter(
+        (r) => !(r.rawFieldPath === '' && Boolean(r.cliFieldPath)),
       );
+      assert.equal(
+        unexpectedUnmapped.length,
+        0,
+        `${bp.id} (${ver.id} + ${primaryMethod.id}): found ${unexpectedUnmapped.length} unexpected unmapped headers`,
+      );
+      if (
+        unmapped.length > 0 &&
+        ver.methodSupport.ssh_cli &&
+        ver.methodSupport.ssh_cli.status !== 'unsupported'
+      ) {
+        const cliView = resolveBlueprintView(bp, {
+          domainId: bp.domainId,
+          useCase: 'pre_migration',
+          deviceId: bp.id,
+          tierId: bp.hardwareTiers[0].id,
+          versionId: ver.id,
+          method: 'ssh_cli',
+          reportMode: 'detailed',
+        });
+        const cliUnmapped = cliView.allResolvedHeaders.filter((r) => r.isUnmapped);
+        assert.equal(
+          cliUnmapped.length,
+          0,
+          `${bp.id} (${ver.id} + ssh_cli): found ${cliUnmapped.length} unmapped CLI headers`,
+        );
+      }
     }
 
     const primaryView = resolveBlueprintView(bp, {

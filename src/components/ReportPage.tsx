@@ -576,7 +576,9 @@ export function ReportPage({
                                   >
                                     {col.isUnmapped ? (
                                       <span className="rounded bg-red-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-red-800 dark:bg-red-900/60 dark:text-red-200">
-                                        UNMAPPED
+                                        {!col.rawFieldPath && col.cliFieldPath
+                                          ? 'UNMAPPED (Requires SSH CLI)'
+                                          : 'UNMAPPED'}
                                       </span>
                                     ) : canDrill ? (
                                       <button
