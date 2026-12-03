@@ -174,6 +174,22 @@ export function RequirementsPage({
         </div>
       </section>
 
+      {/* Hardware Model Lifecycle Alert (when EOSS Passed) */}
+      {view.tier.supportStatus.includes('EOSS Passed') && (
+        <div
+          role="note"
+          className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50/70 px-4 py-2.5 text-xs text-red-900 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-200"
+        >
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-600 dark:text-red-400" />
+          <div>
+            <span className="font-semibold">
+              {view.tier.name} — {view.tier.supportStatus}:{' '}
+            </span>
+            <span>{view.tier.tagline}</span>
+          </div>
+        </div>
+      )}
+
       {/* Version / Lifecycle Delta Note */}
       {delta && (
         <div

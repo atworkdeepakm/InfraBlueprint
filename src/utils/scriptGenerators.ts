@@ -127,13 +127,17 @@ function buildCommandsFileContent(
     effectiveMethod === 'hpe_wsapi' ||
     effectiveMethod === 'me_native_api' ||
     effectiveMethod === 'msa_native_api' ||
-    effectiveMethod === 'nimble_rest';
+    effectiveMethod === 'nimble_rest' ||
+    effectiveMethod === 'unity_rest' ||
+    effectiveMethod === 'ibm_sv_rest';
   const isNw = preset === 'nw_rest_v3' || preset === 'nw_ssh_cli';
   const isBrocade = preset === 'brocade_fos_rest' || preset === 'brocade_ssh_cli';
   const isWin = preset === 'win_ps_cim' || preset === 'win_native_cli';
   const isLinux = preset === 'linux_bash_cli';
   const isRedfish = preset === 'bmc_redfish_rest';
   const isPowerStore = preset === 'powerstore_rest_py';
+  const isUnity = preset === 'unity_rest_py';
+  const isIbmSv = preset === 'ibm_sv_rest_py' || preset === 'ibm_sv_ssh_cli';
   const isOntap = preset === 'ontap_rest_py' || preset === 'ontap_ssh_cli';
   const isHpe = preset === 'hpe_wsapi_py' || preset === 'hpe_ssh_cli';
   const isMe5 = preset === 'me5_native_api_py' || preset === 'me5_ssh_cli';
@@ -143,6 +147,17 @@ function buildCommandsFileContent(
   let lines: string[] = [];
 
   const formatLine = (cmd: CollectionCommand, pathStr: string) => {
+    if (isIbmSv) {
+      if (effectiveMethod === 'ibm_sv_rest') {
+        const spec = cmd.apiPathSuffix ?? `${cmd.targetFileName.replace(/\.json$/, '')}|{}`;
+        return `${cmd.targetFileName}|${spec}`;
+      }
+      return `${cmd.targetFileName}|${pathStr}`;
+    }
+    if (isUnity) {
+      const spec = cmd.apiPathSuffix ?? `${cmd.targetFileName.replace(/\.json$/, '')}|id`;
+      return `${cmd.targetFileName}|${spec}`;
+    }
     if (isNimble) {
       return `${cmd.targetFileName}|${pathStr}`;
     }
@@ -242,6 +257,12 @@ function buildCommandsFileContent(
       : 'ontap_cli_commands.txt'
     : isPowerStore
       ? 'powerstore_endpoints.txt'
+    : isUnity
+      ? 'unity_endpoints.txt'
+    : isIbmSv
+      ? effectiveMethod === 'ibm_sv_rest'
+        ? 'ibm_sv_endpoints.txt'
+        : 'ibm_sv_cli_commands.txt'
     : isRedfish
       ? 'redfish_resources.txt'
       : isLinux
@@ -287,6 +308,12 @@ function buildCommandsFileContent(
         ? 'output_filename|ontap_cli_command'
         : effectiveMethod === 'powerstore_rest'
           ? 'method|output_filename|target_spec'
+          : isUnity
+            ? 'output_filename|resource_type|explicit_fields_csv'
+            : isIbmSv
+              ? effectiveMethod === 'ibm_sv_rest'
+                ? 'output_filename|command_name|json_payload'
+                : 'output_filename|svcinfo_command'
       : effectiveMethod === 'redfish_rest'
         ? 'output_filename|resource_key'
       : effectiveMethod === 'linux_cli'
@@ -3724,6 +3751,508 @@ if __name__ == "__main__":
   };
 }
 
+function getUnityRestRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_unity_api.py',
+    content: `#!/usr/bin/env python3
+"""
+InfraBlueprint — Dell Unity XT / Unity Family Unisphere REST API Collector
+Zero external dependencies (Python 3 stdlib only: urllib, http.cookiejar, ssl, base64, json, zipfile).
+- Always sends X-EMC-REST-CLIENT: true and Accept: application/json.
+- Retains Unisphere session cookies via CookieJar & captures EMC-CSRF-TOKEN from loginSessionInfo.
+- Reads output_filename|resource_type|explicit_fields_csv dynamically from unity_endpoints.txt.
+- Paginates per_page=1000&page=1..N and ALWAYS logs out via POST /api/types/loginSessionInfo/action/logout in finally:.
+"""
+
+import argparse
+import base64
+import datetime
+import getpass
+import http.cookiejar
+import json
+import os
+import ssl
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+
+
+def make_opener(insecure: bool):
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    cookie_jar = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(
+        urllib.request.HTTPSHandler(context=ctx),
+        urllib.request.HTTPCookieProcessor(cookie_jar),
+    )
+    return opener
+
+
+def unity_request(
+    opener: urllib.request.OpenerDirector,
+    base_url: str,
+    path: str,
+    method: str = "GET",
+    headers=None,
+    body_bytes=None,
+):
+    url = base_url.rstrip("/") + "/" + path.lstrip("/")
+    req_headers = {
+        "X-EMC-REST-CLIENT": "true",
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+    }
+    if headers:
+        req_headers.update(headers)
+    req = urllib.request.Request(url, data=body_bytes, headers=req_headers, method=method)
+    with opener.open(req, timeout=60) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        csrf_token = resp.headers.get("EMC-CSRF-TOKEN", "")
+        doc = json.loads(raw) if raw.strip() else {}
+        return resp.status, csrf_token, doc
+
+
+def fetch_paginated_resource(
+    opener: urllib.request.OpenerDirector,
+    base_url: str,
+    resource: str,
+    explicit_fields: str,
+    per_page: int = 1000,
+    extra_filter: str = "",
+):
+    all_entries = []
+    page = 1
+    while True:
+        params = {
+            "compact": "true",
+            "per_page": str(per_page),
+            "page": str(page),
+        }
+        if explicit_fields:
+            params["fields"] = explicit_fields
+        if extra_filter:
+            params["filter"] = extra_filter
+        query = urllib.parse.urlencode(params, safe=",")
+        path = f"/api/types/{resource}/instances?{query}"
+        try:
+            _, _, doc = unity_request(opener, base_url, path, method="GET")
+        except urllib.error.HTTPError as exc:
+            if exc.code in (403, 404):
+                print(f"[SKIP HTTP {exc.code}] Endpoint unavailable: /api/types/{resource}/instances")
+                return {"entries": [], "skipped_http_status": exc.code}
+            raise
+
+        batch = doc.get("entries")
+        if not isinstance(batch, list) or len(batch) == 0:
+            break
+        all_entries.extend(batch)
+        if len(batch) < per_page:
+            break
+        page += 1
+        time.sleep(0.05)
+
+    return {
+        "@base": f"{base_url}/api/types/{resource}/instances",
+        "entries": all_entries,
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="InfraBlueprint Dell Unity XT Unisphere REST Collector")
+    parser.add_argument("--host", default=os.environ.get("UNITY_IP", ""), help="Unisphere Management IP / FQDN")
+    parser.add_argument("--user", default=os.environ.get("UNITY_USER", "collector_ro"), help="Read-only operator username")
+    parser.add_argument("--password", default=os.environ.get("UNITY_PASSWORD", ""), help="Password (prompted if omitted)")
+    parser.add_argument("--manifest", default="unity_endpoints.txt", help="Endpoint manifest file")
+    parser.add_argument("--per-page", type=int, default=1000, help="Records per Unisphere REST page (default: 1000)")
+    parser.add_argument("--insecure", action="store_true", help="Skip TLS verification for self-signed Unisphere certs")
+    parser.add_argument("--test", action="store_true", help="Probe basicSystemInfo -> loginSessionInfo -> explicit fields -> logout")
+    args = parser.parse_args()
+
+    host = args.host or input("Unisphere Management IP / FQDN [e.g. 192.0.2.78]: ").strip()
+    if not host:
+        print("[ERROR] Unisphere IP / FQDN is required.", file=sys.stderr)
+        return 1
+    password = args.password or getpass.getpass(f"Password for {args.user}@{host}: ")
+
+    base_url = f"https://{host}"
+    opener = make_opener(args.insecure)
+    csrf_token = ""
+
+    # 1. Unauthenticated basic identity check
+    try:
+        _, _, basic_doc = unity_request(
+            opener,
+            base_url,
+            "/api/types/basicSystemInfo/instances?compact=true",
+            method="GET",
+        )
+        basic_content = ((basic_doc.get("entries") or [{}])[0] or {}).get("content", {})
+        print(
+            f"[PROBE OK] {basic_content.get('name', host)} | Model: {basic_content.get('model')} "
+            f"| OE: {basic_content.get('softwareVersion')} | API: {basic_content.get('apiVersion')}"
+        )
+    except Exception as probe_err:
+        print(f"[WARN] Unauthenticated basicSystemInfo probe failed: {probe_err}", file=sys.stderr)
+
+    try:
+        # 2. Authenticate Basic Auth -> capture session cookie + EMC-CSRF-TOKEN
+        creds = base64.b64encode(f"{args.user}:{password}".encode("utf-8")).decode("ascii")
+        _, csrf_token, login_doc = unity_request(
+            opener,
+            base_url,
+            "/api/types/loginSessionInfo/instances",
+            method="GET",
+            headers={"Authorization": f"Basic {creds}"},
+        )
+        if not csrf_token:
+            print("[WARN] EMC-CSRF-TOKEN header missing from loginSessionInfo response.", file=sys.stderr)
+
+        if args.test:
+            sys_test = fetch_paginated_resource(
+                opener,
+                base_url,
+                "system",
+                "id,name,model,serialNumber",
+                per_page=10,
+            )
+            sys_c = ((sys_test.get("entries") or [{}])[0] or {}).get("content", {})
+            print(
+                f"[TEST OK] Authenticated session verified -> {sys_c.get('name', host)} "
+                f"| Model: {sys_c.get('model')} | Serial: {sys_c.get('serialNumber')}"
+            )
+            return 0
+
+        if not os.path.exists(args.manifest):
+            raise FileNotFoundError(f"Manifest not found: {args.manifest}")
+
+        targets = []
+        with open(args.manifest, "r", encoding="utf-8") as mfh:
+            for raw in mfh:
+                line = raw.strip()
+                if not line or line.startswith("#"):
+                    continue
+                parts = [p.strip() for p in line.split("|", 2)]
+                if len(parts) == 3 and parts[0]:
+                    targets.append(parts)
+
+        ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        out_dir = f"dell_unity_raw_{host.replace(':', '_')}_{ts}"
+        os.makedirs(out_dir, exist_ok=True)
+
+        system_summary = {}
+        for out_file, resource_spec, fields_spec in targets:
+            if "+" in resource_spec:
+                res_list = [r.strip() for r in resource_spec.split("+")]
+                fld_list = [f.strip() for f in fields_spec.split(";")]
+                data = {}
+                for idx, res_name in enumerate(res_list):
+                    fld_csv = fld_list[idx] if idx < len(fld_list) else fld_list[0]
+                    data[res_name] = fetch_paginated_resource(
+                        opener,
+                        base_url,
+                        res_name,
+                        fld_csv,
+                        per_page=args.per_page,
+                    )
+            else:
+                extra_filter = "state eq 1" if resource_spec == "alert" else ""
+                data = fetch_paginated_resource(
+                    opener,
+                    base_url,
+                    resource_spec,
+                    fields_spec,
+                    per_page=args.per_page,
+                    extra_filter=extra_filter,
+                )
+                if out_file == "system.json" and data.get("entries"):
+                    system_summary = (data["entries"][0] or {}).get("content", {})
+
+            with open(os.path.join(out_dir, out_file), "w", encoding="utf-8") as out_fh:
+                json.dump(data, out_fh, indent=2)
+            print(f"[OK] {out_file}")
+
+        meta = {
+            "collected_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
+            "unisphere_host": host,
+            "array_name": system_summary.get("name"),
+            "model": system_summary.get("model"),
+            "serial_number": system_summary.get("serialNumber"),
+            "method": "unity_rest",
+        }
+        with open(os.path.join(out_dir, "collection-date.json"), "w", encoding="utf-8") as c_fh:
+            json.dump(meta, c_fh, indent=2)
+
+        zip_path = f"{out_dir}.zip"
+        with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zfh:
+            for fname in sorted(os.listdir(out_dir)):
+                zfh.write(os.path.join(out_dir, fname), arcname=os.path.join(out_dir, fname))
+        print(f"[DONE] Unity raw collection bundle ready: {zip_path}")
+        return 0
+    finally:
+        # Mandatory POST /api/types/loginSessionInfo/action/logout inside finally:
+        if csrf_token or opener:
+            try:
+                unity_request(
+                    opener,
+                    base_url,
+                    "/api/types/loginSessionInfo/action/logout",
+                    method="POST",
+                    headers={"EMC-CSRF-TOKEN": csrf_token} if csrf_token else {},
+                    body_bytes=b"",
+                )
+                print("[CLEANUP] Closed Unisphere REST session via /api/types/loginSessionInfo/action/logout.")
+            except Exception as cleanup_exc:
+                print(f"[WARN] Failed to logout Unisphere session: {cleanup_exc}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+`,
+  };
+}
+
+function getIbmSvRestRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_ibm_sv_api.py',
+    content: `#!/usr/bin/env python3
+"""
+InfraBlueprint — IBM FlashSystem & SAN Volume Controller (Storage Virtualize) REST Collector
+Zero external dependencies (Python 3 stdlib only: urllib, ssl, json, zipfile).
+- Port 7443 (NOT 443!) and HTTP POST-only for ALL Storage Virtualize /rest/v1/* endpoints.
+- Authenticates via POST /rest/v1/auth (X-Auth-Username / X-Auth-Password) -> X-Auth-Token JWT.
+- Passes exact JSON payloads from ibm_sv_endpoints.txt ({"bytes": true} for raw Byte precision).
+- Automatically re-authenticates once if HTTP 403 occurs (1-hour JWT expiration).
+"""
+
+import argparse
+import datetime
+import getpass
+import json
+import os
+import ssl
+import sys
+import time
+import urllib.error
+import urllib.request
+import zipfile
+
+
+def make_opener(insecure: bool) -> urllib.request.OpenerDirector:
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx))
+
+
+def sv_auth(opener: urllib.request.OpenerDirector, base_url: str, user: str, password: str) -> str:
+    req = urllib.request.Request(
+        f"{base_url}/rest/v1/auth",
+        data=b"{}",
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "X-Auth-Username": user,
+            "X-Auth-Password": password,
+        },
+        method="POST",
+    )
+    with opener.open(req, timeout=45) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        doc = json.loads(raw) if raw.strip() else {}
+        token = doc.get("token", "")
+        if not token:
+            raise RuntimeError("POST /rest/v1/auth did not return a JWT token.")
+        return token
+
+
+def sv_post(opener: urllib.request.OpenerDirector, base_url: str, cmd_name: str, payload_str: str, token: str):
+    url = f"{base_url}/rest/v1/{cmd_name.lstrip('/')}"
+    body_bytes = (payload_str or "{}").encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body_bytes,
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "X-Auth-Token": token,
+        },
+        method="POST",
+    )
+    with opener.open(req, timeout=60) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        return json.loads(raw) if raw.strip() else []
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="InfraBlueprint IBM Storage Virtualize REST Collector (Port 7443 POST-Only)")
+    parser.add_argument("--host", default=os.environ.get("IBM_SV_IP", "192.0.2.85"), help="Cluster Config Node IP / FQDN")
+    parser.add_argument("--port", type=int, default=int(os.environ.get("IBM_SV_PORT", "7443")), help="REST API port (default: 7443)")
+    parser.add_argument("--user", default=os.environ.get("IBM_SV_USER", "collector_ro"), help="Monitor RBAC username")
+    parser.add_argument("--password", default=os.environ.get("IBM_SV_PASSWORD", ""), help="Password (prompted if omitted)")
+    parser.add_argument("--manifest", default="ibm_sv_endpoints.txt", help="Endpoint manifest (output|cmd|payload)")
+    parser.add_argument("--insecure", action="store_true", help="Skip TLS verification for self-signed cluster certs")
+    parser.add_argument("--test", action="store_true", help="Verify POST /rest/v1/auth & POST /rest/v1/lssystem then exit")
+    args = parser.parse_args()
+
+    password = args.password or getpass.getpass(f"Monitor password for {args.user}@{args.host}:{args.port}: ")
+    base_url = f"https://{args.host}:{args.port}"
+    opener = make_opener(args.insecure)
+    token = sv_auth(opener, base_url, args.user, password)
+
+    sys_doc = sv_post(opener, base_url, "lssystem", "{}", token)
+    print(
+        f"[AUTH OK] {sys_doc.get('name', args.host)} | Product: {sys_doc.get('product_name')} "
+        f"| Code Level: {sys_doc.get('code_level')} | Reduction: {sys_doc.get('total_reduction_ratio')}x"
+    )
+    if args.test:
+        print("[OK] IBM Storage Virtualize Port 7443 POST-only REST session verified cleanly.")
+        return 0
+
+    if not os.path.exists(args.manifest):
+        raise FileNotFoundError(f"Manifest not found: {args.manifest}")
+
+    targets = []
+    with open(args.manifest, "r", encoding="utf-8") as mfh:
+        for raw in mfh:
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = [p.strip() for p in line.split("|", 2)]
+            if len(parts) == 3 and parts[0]:
+                targets.append(parts)
+
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    out_dir = f"ibm_sv_raw_{args.host.replace(':', '_')}_{ts}"
+    os.makedirs(out_dir, exist_ok=True)
+
+    for out_file, cmd_spec, payload_str in targets:
+        def run_single(cmd_name: str):
+            nonlocal token
+            for attempt in range(2):
+                try:
+                    return sv_post(opener, base_url, cmd_name, payload_str, token)
+                except urllib.error.HTTPError as exc:
+                    if exc.code == 403 and attempt == 0:
+                        print("[INFO] JWT expired (HTTP 403); re-authenticating via POST /rest/v1/auth...")
+                        token = sv_auth(opener, base_url, args.user, password)
+                        continue
+                    if exc.code in (400, 404, 501):
+                        print(f"[SKIP HTTP {exc.code}] Endpoint unsupported on this code level: {cmd_name}")
+                        return {"skipped_http_status": exc.code, "command": cmd_name}
+                    raise
+
+        if out_file == "system.json" and "+" not in cmd_spec:
+            data = sys_doc
+        elif "+" in cmd_spec:
+            data = {}
+            for sub_cmd in [c.strip() for c in cmd_spec.split("+") if c.strip()]:
+                data[sub_cmd] = run_single(sub_cmd)
+        else:
+            data = run_single(cmd_spec)
+
+        with open(os.path.join(out_dir, out_file), "w", encoding="utf-8") as out_fh:
+            json.dump(data, out_fh, indent=2)
+        print(f"[OK] {out_file}")
+        time.sleep(0.05)
+
+    meta = {
+        "collected_at_utc": datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z"),
+        "cluster_host": args.host,
+        "rest_port": args.port,
+        "cluster_name": sys_doc.get("name"),
+        "product_name": sys_doc.get("product_name"),
+        "code_level": sys_doc.get("code_level"),
+        "method": "ibm_sv_rest",
+    }
+    with open(os.path.join(out_dir, "collection-date.json"), "w", encoding="utf-8") as m_fh:
+        json.dump(meta, m_fh, indent=2)
+
+    zip_path = f"{out_dir}.zip"
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zfh:
+        for fname in sorted(os.listdir(out_dir)):
+            zfh.write(os.path.join(out_dir, fname), arcname=os.path.join(out_dir, fname))
+    print(f"[DONE] IBM Storage Virtualize raw bundle ready: {zip_path}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+`,
+  };
+}
+
+function getIbmSvCliRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_ibm_sv_cli.sh',
+    content: `#!/usr/bin/env bash
+set -euo pipefail
+
+# InfraBlueprint — IBM FlashSystem & SAN Volume Controller SSH CLI Collector (Monitor Role)
+# Executes read-only "svcinfo ls* -delim ," commands (with -bytes on capacity endpoints).
+
+CLUSTER_IP="\${IBM_SV_IP:-192.0.2.85}"
+CLUSTER_USER="\${IBM_SV_USER:-collector_ro}"
+SSH_KEY="\${IBM_SV_SSH_KEY:-}"
+MANIFEST="\${1:-ibm_sv_cli_commands.txt}"
+TEST_ONLY=0
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --host) CLUSTER_IP="$2"; shift 2 ;;
+    --user) CLUSTER_USER="$2"; shift 2 ;;
+    --key) SSH_KEY="$2"; shift 2 ;;
+    --manifest) MANIFEST="$2"; shift 2 ;;
+    --test) TEST_ONLY=1; shift ;;
+    *) shift ;;
+  esac
+done
+
+SSH_OPTS="-o StrictHostKeyChecking=accept-new -o BatchMode=no"
+if [ -n "$SSH_KEY" ]; then
+  SSH_OPTS="$SSH_OPTS -i $SSH_KEY"
+fi
+
+if [ "$TEST_ONLY" -eq 1 ]; then
+  echo "[TEST] Verifying Monitor SSH CLI access on $CLUSTER_USER@$CLUSTER_IP..."
+  ssh $SSH_OPTS "$CLUSTER_USER@$CLUSTER_IP" "svcinfo lssystem"
+  echo "[OK] IBM Storage Virtualize SSH CLI test succeeded cleanly."
+  exit 0
+fi
+
+TS="$(date -u +%Y%m%dT%H%M%SZ)"
+OUT_DIR="ibm_sv_cli_\${CLUSTER_IP}_\${TS}"
+mkdir -p "$OUT_DIR"
+
+printf '{"collected_at_utc":"%s","cluster_host":"%s","method":"ssh_cli"}\\n' \\
+  "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$CLUSTER_IP" > "\${OUT_DIR}/collection-date.json"
+
+while IFS= read -r raw_line || [ -n "$raw_line" ]; do
+  line="$(printf '%s' "$raw_line" | tr -d '\\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+  [ -z "$line" ] && continue
+  case "$line" in \\#*) continue ;; esac
+  out_file="\${line%%|*}"
+  cli_cmd="\${line#*|}"
+  ssh $SSH_OPTS "$CLUSTER_USER@$CLUSTER_IP" "$cli_cmd" > "\${OUT_DIR}/\${out_file}" || echo "[SKIP] $cli_cmd unsupported on this code level"
+  echo "[OK] \${out_file}"
+done < "$MANIFEST"
+
+if command -v zip >/dev/null 2>&1; then
+  zip -r "\${OUT_DIR}.zip" "$OUT_DIR" >/dev/null
+  echo "[DONE] Archive ready: \${OUT_DIR}.zip"
+else
+  tar -czf "\${OUT_DIR}.tar.gz" "$OUT_DIR"
+  echo "[DONE] Archive ready: \${OUT_DIR}.tar.gz"
+fi
+`,
+  };
+}
+
 function getNimbleCliRunner(): { fileName: string; content: string } {
   return {
     fileName: 'collect_nimble_cli.sh',
@@ -3821,6 +4350,12 @@ export function generateScriptPair(
         : 'ontap_rest_py'
       : view.blueprint.id === 'dell-powerstore'
         ? 'powerstore_rest_py'
+        : view.blueprint.id === 'dell-unity-xt'
+          ? 'unity_rest_py'
+          : view.blueprint.id === 'ibm-flashsystem'
+            ? effectiveMethod === 'ssh_cli'
+              ? 'ibm_sv_ssh_cli'
+              : 'ibm_sv_rest_py'
         : view.blueprint.id === 'server-bmc-redfish'
           ? 'bmc_redfish_rest'
       : view.blueprint.id === 'enterprise-linux'
@@ -3869,6 +4404,12 @@ export function generateScriptPair(
         ? getOntapCliRunner()
         : preset === 'powerstore_rest_py'
           ? getPowerStoreRestRunner()
+          : preset === 'unity_rest_py'
+            ? getUnityRestRunner()
+            : preset === 'ibm_sv_rest_py'
+              ? getIbmSvRestRunner()
+              : preset === 'ibm_sv_ssh_cli'
+                ? getIbmSvCliRunner()
           : preset === 'bmc_redfish_rest'
             ? getRedfishBmcRunner()
       : preset === 'linux_bash_cli'
@@ -3906,6 +4447,8 @@ export function generateScriptPair(
   const isHpe = preset === 'hpe_wsapi_py' || preset === 'hpe_ssh_cli';
   const isOntap = preset === 'ontap_rest_py' || preset === 'ontap_ssh_cli';
   const isPowerStore = preset === 'powerstore_rest_py';
+  const isUnity = preset === 'unity_rest_py';
+  const isIbmSv = preset === 'ibm_sv_rest_py' || preset === 'ibm_sv_ssh_cli';
   const isRedfish = preset === 'bmc_redfish_rest';
   const isLinux = preset === 'linux_bash_cli';
   const isVsphere = preset === 'vsphere_powercli' || preset === 'vsphere_rest';
@@ -3934,6 +4477,12 @@ export function generateScriptPair(
       : `chmod +x ${file2.fileName} && ./${file2.fileName} --cluster 192.0.2.90 --user collector_ro --test`
     : isPowerStore
       ? `python3 ${file2.fileName} --cluster 192.0.2.70 --user collector_ro --insecure --test`
+      : isUnity
+        ? `python3 ${file2.fileName} --host 192.0.2.78 --user collector_ro --insecure --test`
+        : isIbmSv
+          ? preset === 'ibm_sv_rest_py'
+            ? `python3 ${file2.fileName} --host 192.0.2.85 --port 7443 --user collector_ro --insecure --test`
+            : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.85 --user collector_ro --test`
       : isRedfish
         ? `python3 ${file2.fileName} --host 192.0.2.60 --user collector_ro --insecure --test`
     : isLinux
@@ -4077,6 +4626,51 @@ export function generateScriptPair(
         effectiveMethod === 'ontap_rest'
           ? `3. Collect full HAL+JSON ZIP bundle: \`python3 ${file2.fileName} --cluster 192.0.2.90 --user collector_ro --insecure\``
           : `3. Collect CLI bundle: \`./${file2.fileName} --cluster 192.0.2.90 --user collector_ro --manifest ${file1.fileName}\``,
+        '',
+      ].join('\n')
+    : isIbmSv
+    ? [
+        `# InfraBlueprint — IBM FlashSystem & SAN Volume Controller Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+        '',
+        `- Method: ${effectiveMethod === 'ibm_sv_rest' ? 'Storage Virtualize REST API (HTTPS TCP 7443 POST-Only · X-Auth-Token JWT · {"bytes": true})' : 'Storage Virtualize SSH CLI (SSH TCP 22 · svcinfo ls* -bytes -delim , · Monitor Role)'}`,
+        `- Hardware Series: ${view.tier.name}`,
+        `- Storage Virtualize Code Track: ${view.version.label}`,
+        `- Report Mode: ${selection.reportMode}`,
+        `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
+        `- File 2 (Collector): ${file2.fileName}`,
+        '',
+        '## Quick Start',
+        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+        `2. Dry-run connectivity test: \`${howToRunCmd}\``,
+        effectiveMethod === 'ibm_sv_rest'
+          ? `3. Collect full Byte-precision JSON ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.85 --port 7443 --user collector_ro --insecure\``
+          : `3. Collect full CSV ZIP bundle: \`./${file2.fileName} --host 192.0.2.85 --user collector_ro --manifest ${file1.fileName}\``,
+        '',
+        '## Read-Only Monitor Onboarding (IBM Docs mkusergrp)',
+        'mkusergrp -name ReadOnly_API -role Monitor -disablerest no -disablecli no',
+        'mkuser -name collector_ro -usergrp ReadOnly_API -password "<StrongPass>"',
+        '# Remember: ALWAYS filter lsmdiskgrp on parent_mdisk_grp_id == "" before summing cluster capacity!',
+        '',
+      ].join('\n')
+    : isUnity
+    ? [
+        `# InfraBlueprint — Dell Unity XT / Unity Family Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+        '',
+        '- Method: Unisphere Management REST API (HTTPS TCP 443 · X-EMC-REST-CLIENT: true · explicit fields= · EMC-CSRF-TOKEN -> POST /action/logout)',
+        `- Hardware Series: ${view.tier.name}`,
+        `- Unity OE Release: ${view.version.label}`,
+        `- Report Mode: ${selection.reportMode}`,
+        `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
+        `- File 2 (Collector): ${file2.fileName}`,
+        '',
+        '## Quick Start',
+        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+        `2. Dry-run connectivity & CSRF logout check: \`${howToRunCmd}\``,
+        `3. Collect full JSON ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.78 --user collector_ro --insecure\``,
+        '',
+        '## Read-Only operator Onboarding (Dell KB 000022794)',
+        'uemcli -d 192.0.2.78 -u Local/admin -p <AdminPass> /user/account create -name collector_ro -role operator -type local -passwd "<StrongPass>"',
+        '# Note: TLS 1.2+ is mandatory on Unity OE 5.5+; explicit fields= lists replace any wildcard query.',
         '',
       ].join('\n')
     : isPowerStore

@@ -91,6 +91,20 @@ export const METHOD_INFO: Record<CollectionMethodId, MethodUiMeta> = {
     provenanceShort: 'HPE NimbleOS REST v1 (5392)',
     provenancePrefix: 'Official HPE NimbleOS / Alletra 5000 & 6000 REST API v1 (HTTPS TCP 5392) — Directly mapped from /v1/*/detail JSON',
   },
+  unity_rest: {
+    isRestEndpoint: true,
+    fieldSource: 'raw',
+    commandBadge: 'UNISPHERE REST',
+    provenanceShort: 'Unisphere REST API',
+    provenancePrefix: 'Official Dell Unity Unisphere REST API — Directly mapped from verified /api/types/*/instances JSON',
+  },
+  ibm_sv_rest: {
+    isRestEndpoint: true,
+    fieldSource: 'raw',
+    commandBadge: 'POST 7443',
+    provenanceShort: 'Storage Virtualize REST (7443)',
+    provenancePrefix: 'Official IBM Storage Virtualize REST API (HTTPS TCP 7443 POST-Only) — Directly mapped from verified /rest/v1/ls* JSON',
+  },
   ps_cim: {
     isRestEndpoint: false,
     fieldSource: 'raw',
@@ -132,6 +146,13 @@ export const METHOD_INFO: Record<CollectionMethodId, MethodUiMeta> = {
     commandBadge: 'PSTCLI',
     provenanceShort: 'Dell pstcli',
     provenancePrefix: 'Official Dell PowerStore CLI (pstcli) — Mapped from verified read-only show output',
+  },
+  uemcli: {
+    isRestEndpoint: false,
+    fieldSource: 'cli',
+    commandBadge: 'UEMCLI',
+    provenanceShort: 'Dell uemcli',
+    provenancePrefix: 'Official Dell Unisphere CLI (uemcli) — Mapped from verified read-only show -detail output',
   },
   linux_cli: {
     isRestEndpoint: false,

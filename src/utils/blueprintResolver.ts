@@ -239,7 +239,9 @@ export function resolveBlueprintView(
     effectiveMethodId === 'hpe_wsapi' ||
     effectiveMethodId === 'me_native_api' ||
     effectiveMethodId === 'msa_native_api' ||
-    effectiveMethodId === 'nimble_rest';
+    effectiveMethodId === 'nimble_rest' ||
+    effectiveMethodId === 'unity_rest' ||
+    effectiveMethodId === 'ibm_sv_rest';
 
   const methodSupport = version.methodSupport[effectiveMethodId] ?? {
     status: 'supported',
@@ -272,6 +274,7 @@ export function resolveBlueprintView(
       effectiveMethodId === 'win_cli' ||
       effectiveMethodId === 'bmc_cli' ||
       effectiveMethodId === 'pstcli' ||
+      effectiveMethodId === 'uemcli' ||
       effectiveMethodId === 'vcenter_rest' ||
       effectiveMethodId === 'sos_bundle'
     ) {
@@ -397,6 +400,7 @@ export function resolveBlueprintView(
       effectiveMethodId === 'win_cli' ||
       effectiveMethodId === 'bmc_cli' ||
       effectiveMethodId === 'pstcli' ||
+      effectiveMethodId === 'uemcli' ||
       effectiveMethodId === 'vcenter_rest' ||
       effectiveMethodId === 'sos_bundle'
     ) {
@@ -431,6 +435,7 @@ export function resolveBlueprintView(
           effectiveMethodId === 'rvtools' ||
           effectiveMethodId === 'bmc_cli' ||
           effectiveMethodId === 'pstcli' ||
+          effectiveMethodId === 'uemcli' ||
           effectiveMethodId === 'sos_bundle') &&
           c.feedsTabs.some((t) => activeTabNames.has(t)))),
   );
@@ -453,7 +458,9 @@ export function resolveBlueprintView(
       effectiveMethodId === 'hpe_wsapi' ||
       effectiveMethodId === 'me_native_api' ||
       effectiveMethodId === 'msa_native_api' ||
-      effectiveMethodId === 'nimble_rest'
+      effectiveMethodId === 'nimble_rest' ||
+      effectiveMethodId === 'unity_rest' ||
+      effectiveMethodId === 'ibm_sv_rest'
     ) {
       activeCommandTargets.add('collection-date.json');
     }

@@ -39,11 +39,14 @@ export type CollectionMethodId =
   | 'me_native_api'
   | 'msa_native_api'
   | 'nimble_rest'
+  | 'unity_rest'
+  | 'ibm_sv_rest'
   | 'linux_cli'
   | 'ssh_cli'
   | 'win_cli'
   | 'bmc_cli'
   | 'pstcli'
+  | 'uemcli'
   | 'sos_bundle'
   | 'rvtools'
   | 'web_ui';
@@ -77,7 +80,10 @@ export type ScriptPresetId =
   | 'msa_native_api_py'
   | 'msa_ssh_cli'
   | 'nimble_rest_py'
-  | 'nimble_ssh_cli';
+  | 'nimble_ssh_cli'
+  | 'unity_rest_py'
+  | 'ibm_sv_rest_py'
+  | 'ibm_sv_ssh_cli';
 
 export interface MethodScriptConfig {
   mode: 'two-file-script' | 'manual-runbook';

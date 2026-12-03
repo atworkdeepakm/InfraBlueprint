@@ -2773,6 +2773,360 @@ export function ArchitecturePage({
     );
   };
 
+  const renderDellUnityXtSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const cardSoft = '#f1f5f9';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.78)';
+    const border = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentSlate = '#334155';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="Dell Unity XT Unified SAN Block and NAS File Architecture"
+      >
+        <defs>
+          <marker id="unity-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+          <marker id="unity-arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentEmerald} />
+          </marker>
+          <marker id="unity-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentCyan} />
+          </marker>
+        </defs>
+
+        <rect width="1240" height="620" rx="12" fill={bg} />
+
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          Dell Unity XT / Unity Family ({view.tier.shortName ?? view.tier.name}) — Unified SAN &amp; File Architecture
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11.5">
+          {view.version.label} · UNITY-XT-01 (192.0.2.78 · CKM002600001) · operator Role · X-EMC-REST-CLIENT + Explicit fields=
+        </text>
+
+        {/* Top Control Plane */}
+        <rect x="24" y="64" width="1192" height="142" rx="10" fill={laneTopBg} stroke={accentIndigo} strokeOpacity="0.35" strokeWidth="1.2" />
+        <text x="40" y="84" fill={accentIndigo} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          1. CONTROL &amp; MANAGEMENT PLANE (HTTPS 443 · X-EMC-REST-CLIENT: true · EMC-CSRF-TOKEN · operator ROLE)
+        </text>
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('unity_collector')} onClick={() => setHoveredBlockId('unity_collector')}>
+          <rect x="44" y="96" width="276" height="96" rx="8" fill={cardBg} stroke={hoveredBlockId === 'unity_collector' ? accentEmerald : accentIndigo} strokeWidth="1.8" />
+          <text x="60" y="118" fill={textMain} fontSize="12.5" fontWeight="700">Collector Script (Python REST)</text>
+          <text x="60" y="136" fill={textSub} fontSize="10.5">2 Files: unity_endpoints.txt</text>
+          <text x="60" y="152" fill={textSub} fontSize="10.5">+ collect_unity_api.py (Stdlib)</text>
+          <text x="60" y="174" fill={accentEmerald} fontSize="10" fontWeight="600">
+            Mandatory POST .../action/logout
+          </text>
+        </g>
+
+        <line x1="320" y1="144" x2="438" y2="144" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#unity-arrow)" />
+        <rect x="328" y="116" width="102" height="20" rx="4" fill={cardBg} />
+        <text x="379" y="130" textAnchor="middle" fill={accentIndigo} fontSize="9.5" fontWeight="700">HTTPS 443 · TLS1.2+</text>
+        <text x="379" y="160" textAnchor="middle" fill={textSub} fontSize="8.5">X-EMC-REST-CLIENT</text>
+        <text x="379" y="172" textAnchor="middle" fill={textSub} fontSize="8.5">+ EMC-CSRF-TOKEN</text>
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('unity_ecom')} onClick={() => setHoveredBlockId('unity_ecom')}>
+          <rect x="444" y="98" width="286" height="92" rx="8" fill={cardBg} stroke={hoveredBlockId === 'unity_ecom' ? accentIndigo : border} strokeWidth="1.6" />
+          <text x="460" y="120" fill={textMain} fontSize="12.5" fontWeight="700">Unisphere Mgmt IP (ECOM)</text>
+          <text x="460" y="138" fill={textSub} fontSize="10.5">https://192.0.2.78 (UNITY-XT-01)</text>
+          <text x="460" y="156" fill={accentCyan} fontSize="10" fontWeight="600">Role: operator (KB 000022794)</text>
+          <text x="460" y="174" fill={textSub} fontSize="9.5">Cookie + CSRF session management</text>
+        </g>
+
+        <line x1="730" y1="144" x2="788" y2="144" stroke={accentEmerald} strokeWidth="2" markerEnd="url(#unity-arrow-green)" />
+        <text x="759" y="134" textAnchor="middle" fill={accentEmerald} fontSize="9" fontWeight="700">explicit</text>
+        <text x="759" y="158" textAnchor="middle" fill={accentEmerald} fontSize="9" fontWeight="700">fields=</text>
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('unity_oe')} onClick={() => setHoveredBlockId('unity_oe')}>
+          <rect x="794" y="96" width="404" height="96" rx="8" fill={cardBg} stroke={hoveredBlockId === 'unity_oe' ? accentIndigo : accentEmerald} strokeWidth="1.8" />
+          <text x="810" y="118" fill={textMain} fontSize="12.5" fontWeight="700">
+            Unity OE 5.5.x Control Plane (REST &amp; UEMCLI)
+          </text>
+          <rect x="810" y="128" width="240" height="30" rx="5" fill={cardSoft} stroke={border} strokeWidth="1" />
+          <text x="820" y="147" fill={textMain} fontSize="10" fontWeight="600">
+            22 GET /api/types/&lt;res&gt;/instances
+          </text>
+          <rect x="1058" y="128" width="128" height="30" rx="5" fill="#ecfdf5" stroke={accentEmerald} strokeWidth="1" />
+          <text x="1122" y="141" textAnchor="middle" fill={accentEmerald} fontSize="9" fontWeight="700">TLS 1.2+ · .XML Lic</text>
+          <text x="1122" y="153" textAnchor="middle" fill={accentEmerald} fontSize="9" fontWeight="700">per_page=1000</text>
+          <text x="810" y="178" fill={textSub} fontSize="9.5">
+            Fallback: uemcli -u Local/collector_ro /sys|stor|remote|net|prot|event show -detail
+          </text>
+        </g>
+
+        <line x1="620" y1="206" x2="620" y2="254" stroke={accentIndigo} strokeWidth="1.8" strokeDasharray="5,3" markerEnd="url(#unity-arrow)" />
+
+        {/* Center Dual-SP Unified Storage Core */}
+        <rect x="24" y="232" width="1192" height="168" rx="10" fill={laneMidBg} stroke={border} strokeWidth="1.2" />
+        <text x="40" y="252" fill={accentSlate} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          2. DUAL-SP UNIFIED STORAGE CORE (ACTIVE-ACTIVE SP A / SP B -&gt; DPE / DAE &amp; DRIVES -&gt; DYNAMIC / TRADITIONAL POOLS)
+        </text>
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('unity_sp')} onClick={() => setHoveredBlockId('unity_sp')}>
+          <rect x="44" y="268" width="320" height="116" rx="8" fill={cardBg} stroke={hoveredBlockId === 'unity_sp' ? accentIndigo : accentSlate} strokeWidth="1.6" />
+          <text x="60" y="290" fill={textMain} fontSize="12" fontWeight="700">Active-Active Storage Processors (SP A &amp; B)</text>
+          <text x="60" y="308" fill={textSub} fontSize="10.5">SP A (CF22600001) &amp; SP B (CF22600002) · 96 GiB</text>
+          <text x="60" y="328" fill={accentIndigo} fontSize="10" fontWeight="600">Compare defaultNode vs currentNode (LUNs)</text>
+          <text x="60" y="346" fill={textSub} fontSize="10">&amp; homeSP vs currentSP (NAS SP Failover)</text>
+          <text x="60" y="368" fill={textSub} fontSize="9.5">storage_processors.json · basic_system_info.json</text>
+        </g>
+
+        <line x1="364" y1="326" x2="424" y2="326" stroke={accentIndigo} strokeWidth="1.8" markerEnd="url(#unity-arrow)" />
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('unity_enc')} onClick={() => setHoveredBlockId('unity_enc')}>
+          <rect x="432" y="268" width="340" height="116" rx="8" fill={cardBg} stroke={hoveredBlockId === 'unity_enc' ? accentIndigo : border} strokeWidth="1.5" />
+          <text x="448" y="290" fill={textMain} fontSize="12" fontWeight="700">DPE + DAE Enclosures &amp; Physical Drives</text>
+          <text x="448" y="308" fill={textSub} fontSize="10.5">Unity XT 25x2.5 DPE + Bus 0 DAE Shelves</text>
+          <text x="448" y="328" fill={accentCyan} fontSize="10" fontWeight="600">NVMe / SAS Flash 3 / SAS 10K / NL-SAS</text>
+          <text x="448" y="346" fill={textSub} fontSize="10">Raw vs Usable Bytes + Drive Firmware Version</text>
+          <text x="448" y="368" fill={textSub} fontSize="9.5">enclosures_dpe_dae.json + disks.json</text>
+        </g>
+
+        <line x1="772" y1="326" x2="830" y2="326" stroke={accentEmerald} strokeWidth="1.8" markerEnd="url(#unity-arrow-green)" />
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('unity_pool')} onClick={() => setHoveredBlockId('unity_pool')}>
+          <rect x="838" y="268" width="360" height="116" rx="8" fill={cardBg} stroke={hoveredBlockId === 'unity_pool' ? accentIndigo : accentEmerald} strokeWidth="1.6" />
+          <text x="854" y="290" fill={textMain} fontSize="12" fontWeight="700">Dynamic / Traditional Pools + Data Reduction</text>
+          <text x="854" y="308" fill={textSub} fontSize="10.5">Pool_NVMe_Flash_01 (pool_1 · Dynamic All-Flash)</text>
+          <text x="854" y="328" fill={accentEmerald} fontSize="10" fontWeight="600">2.84:1 DRR · 64.79% Saved · Threshold 80%</text>
+          <text x="854" y="346" fill={textSub} fontSize="10">All values Bytes (/1024^3 = GiB); never double-sum!</text>
+          <text x="854" y="368" fill={textSub} fontSize="9.5">pools.json + system_capacity.json</text>
+        </g>
+
+        <line x1="250" y1="384" x2="250" y2="458" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#unity-arrow-cyan)" />
+        <line x1="650" y1="384" x2="650" y2="458" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#unity-arrow-cyan)" />
+        <line x1="1030" y1="384" x2="1030" y2="458" stroke={accentIndigo} strokeWidth="1.8" markerEnd="url(#unity-arrow)" />
+
+        {/* Bottom Unified Protocol Plane */}
+        <rect x="24" y="422" width="1192" height="176" rx="10" fill={laneBotBg} stroke={accentCyan} strokeOpacity="0.4" strokeWidth="1.2" />
+        <text x="40" y="444" fill={accentCyan} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          3. UNIFIED PROTOCOL PLANE (SAN BLOCK LUNs / HLU / FC &amp; ISCSI | UNIFIED FILE NAS / SMB &amp; NFS | REPLICATION &amp; EOL)
+        </text>
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('unity_block')} onClick={() => setHoveredBlockId('unity_block')}>
+          <rect x="44" y="462" width="420" height="118" rx="8" fill={cardBg} stroke={hoveredBlockId === 'unity_block' ? accentIndigo : accentCyan} strokeWidth="1.6" />
+          <text x="60" y="486" fill={textMain} fontSize="12.5" fontWeight="700">Block: LUNs + Snapshots + Host Access (HLU)</text>
+          <text x="60" y="504" fill={textSub} fontSize="10.5">LUN-VMFS-01 (sv_1 HLU 0) · LUN-SQL-01 (sv_2 HLU 1)</text>
+          <text x="60" y="522" fill={accentCyan} fontSize="10" fontWeight="600">FC Ports 50:06:01:60:08:60:10:01 &lt;-&gt; iSCSI 192.0.2.178</text>
+          <text x="60" y="542" fill={textSub} fontSize="10">SAN Fabric Hosts: ESXI-PROD-01 · SQL-PROD-01 (hostInitiatorPath)</text>
+          <text x="60" y="562" fill={textSub} fontSize="9.5">luns.json · snaps.json · hosts.json · fc_ports.json · iscsi_portals.json</text>
+        </g>
+
+        <line x1="464" y1="521" x2="488" y2="521" stroke={accentCyan} strokeWidth="1.5" strokeDasharray="4,3" />
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('unity_file')} onClick={() => setHoveredBlockId('unity_file')}>
+          <rect x="492" y="462" width="402" height="118" rx="8" fill={cardBg} stroke={hoveredBlockId === 'unity_file' ? accentIndigo : border} strokeWidth="1.5" />
+          <text x="508" y="486" fill={textMain} fontSize="12.5" fontWeight="700">File: NAS Servers -&gt; FS -&gt; SMB &amp; NFS Exports</text>
+          <text x="508" y="504" fill={textSub} fontSize="10.5">NAS-CORP-01 (Multi-Protocol · Home SP A)</text>
+          <text x="508" y="522" fill={accentIndigo} fontSize="10" fontWeight="600">FS-FINANCE-01 (10 TiB) -&gt; \\finance + NFS /finance</text>
+          <text x="508" y="542" fill={textSub} fontSize="10">Ethernet 25GbE Ports (MTU 9000) · [] safe on Block-only</text>
+          <text x="508" y="562" fill={textSub} fontSize="9.5">nas_servers.json · filesystems.json · cifs_nfs_shares.json · ethernet_ports.json</text>
+        </g>
+
+        <line x1="894" y1="521" x2="918" y2="521" stroke={accentIndigo} strokeWidth="1.6" />
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('unity_repl')} onClick={() => setHoveredBlockId('unity_repl')}>
+          <rect x="922" y="462" width="276" height="118" rx="8" fill={cardBg} stroke={hoveredBlockId === 'unity_repl' ? accentIndigo : border} strokeWidth="1.5" />
+          <text x="938" y="486" fill={textMain} fontSize="12" fontWeight="700">Async / Sync / MetroSync + EOL</text>
+          <text x="938" y="504" fill={textSub} fontSize="10.5">REP-VMFS-01-DR -&gt; UNITY-DR-02 (900s RPO)</text>
+          <text x="938" y="522" fill={accentEmerald} fontSize="10" fontWeight="600">Active Alerts (state=1 · LUN Trespass)</text>
+          <text x="938" y="542" fill={textSub} fontSize="10">KB 000020641: Gen1 Jul26 / XT Jul30</text>
+          <text x="938" y="562" fill={textSub} fontSize="9.5">replication_sessions.json · alerts.json</text>
+        </g>
+      </svg>
+    );
+  };
+
+  const renderIbmFlashSystemSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const cardSoft = '#f1f5f9';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.78)';
+    const border = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentSlate = '#334155';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="IBM FlashSystem and SAN Volume Controller Storage Virtualize Architecture"
+      >
+        <defs>
+          <marker id="ibm-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+          <marker id="ibm-arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentEmerald} />
+          </marker>
+          <marker id="ibm-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentCyan} />
+          </marker>
+        </defs>
+
+        <rect width="1240" height="620" rx="12" fill={bg} />
+
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          IBM FlashSystem &amp; SAN Volume Controller ({view.tier.shortName ?? view.tier.name}) — Storage Virtualize
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11.5">
+          {view.version.label} · IBM-FS5300-01 (192.0.2.85 · Port 7443 POST-Only) · Monitor Role · &#123;&quot;bytes&quot;: true&#125;
+        </text>
+
+        {/* Top Control Plane */}
+        <rect x="24" y="64" width="1192" height="142" rx="10" fill={laneTopBg} stroke={accentIndigo} strokeOpacity="0.35" strokeWidth="1.2" />
+        <text x="40" y="84" fill={accentIndigo} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          1. CONTROL PLANE (HTTPS 7443 POST-ONLY · X-Auth-Token JWT | SSH TCP 22 svcinfo ls* -bytes -delim , · Monitor ROLE)
+        </text>
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('ibm_collector')} onClick={() => setHoveredBlockId('ibm_collector')}>
+          <rect x="44" y="96" width="286" height="96" rx="8" fill={cardBg} stroke={hoveredBlockId === 'ibm_collector' ? accentEmerald : accentIndigo} strokeWidth="1.8" />
+          <text x="60" y="118" fill={textMain} fontSize="12" fontWeight="700">Collector Script (Python 7443 / Bash 22)</text>
+          <text x="60" y="136" fill={textSub} fontSize="10.5">REST: collect_ibm_sv_api.py (POST Only!)</text>
+          <text x="60" y="152" fill={textSub} fontSize="10.5">SSH: collect_ibm_sv_cli.sh (-delim ,)</text>
+          <text x="60" y="174" fill={accentEmerald} fontSize="10" fontWeight="600">
+            Re-auths automatically on 1-hr 403 expiry
+          </text>
+        </g>
+
+        <line x1="330" y1="144" x2="438" y2="144" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#ibm-arrow)" />
+        <rect x="338" y="116" width="92" height="20" rx="4" fill={cardBg} />
+        <text x="384" y="130" textAnchor="middle" fill={accentIndigo} fontSize="9.5" fontWeight="700">TCP 7443 / 22</text>
+        <text x="384" y="160" textAnchor="middle" fill={textSub} fontSize="8.5">POST /rest/v1/auth</text>
+        <text x="384" y="172" textAnchor="middle" fill={textSub} fontSize="8.5">X-Auth-Token JWT</text>
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('ibm_cfg')} onClick={() => setHoveredBlockId('ibm_cfg')}>
+          <rect x="444" y="98" width="286" height="92" rx="8" fill={cardBg} stroke={hoveredBlockId === 'ibm_cfg' ? accentIndigo : border} strokeWidth="1.6" />
+          <text x="460" y="120" fill={textMain} fontSize="12.5" fontWeight="700">Cluster Config Node IP</text>
+          <text x="460" y="138" fill={textSub} fontSize="10.5">https://192.0.2.85:7443/rest/explorer/</text>
+          <text x="460" y="156" fill={accentCyan} fontSize="10" fontWeight="600">Role: Monitor (-disablerest no)</text>
+          <text x="460" y="174" fill={textSub} fontSize="9.5">40 concurrent REST session cluster cap</text>
+        </g>
+
+        <line x1="730" y1="144" x2="788" y2="144" stroke={accentEmerald} strokeWidth="2" markerEnd="url(#ibm-arrow-green)" />
+        <text x="759" y="134" textAnchor="middle" fill={accentEmerald} fontSize="9" fontWeight="700">POST</text>
+        <text x="759" y="158" textAnchor="middle" fill={accentEmerald} fontSize="9" fontWeight="700">bytes:true</text>
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('ibm_sv_engine')} onClick={() => setHoveredBlockId('ibm_sv_engine')}>
+          <rect x="794" y="96" width="404" height="96" rx="8" fill={cardBg} stroke={hoveredBlockId === 'ibm_sv_engine' ? accentIndigo : accentEmerald} strokeWidth="1.8" />
+          <text x="810" y="118" fill={textMain} fontSize="12.5" fontWeight="700">
+            IBM Storage Virtualize 9.1 / 8.7 Engine
+          </text>
+          <rect x="810" y="128" width="244" height="30" rx="5" fill={cardSoft} stroke={border} strokeWidth="1" />
+          <text x="820" y="147" fill={textMain} fontSize="10" fontWeight="600">
+            23 POST /rest/v1/ls* + 24 svcinfo CSVs
+          </text>
+          <rect x="1062" y="128" width="124" height="30" rx="5" fill="#ecfdf5" stroke={accentEmerald} strokeWidth="1" />
+          <text x="1124" y="141" textAnchor="middle" fill={accentEmerald} fontSize="9" fontWeight="700">9.1.0.8 / 9.1.3.4</text>
+          <text x="1124" y="153" textAnchor="middle" fill={accentEmerald} fontSize="9" fontWeight="700">8.7.0.14 LTS</text>
+          <text x="810" y="178" fill={textSub} fontSize="9.5">
+            Unified OS across FlashSystem 5015–7600 / C200–C300 / SVC / Storwize
+          </text>
+        </g>
+
+        <line x1="620" y1="206" x2="620" y2="254" stroke={accentIndigo} strokeWidth="1.8" strokeDasharray="5,3" markerEnd="url(#ibm-arrow)" />
+
+        {/* Center Virtualization & Pool Core */}
+        <rect x="24" y="232" width="1192" height="168" rx="10" fill={laneMidBg} stroke={border} strokeWidth="1.2" />
+        <text x="40" y="252" fill={accentSlate} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          2. VIRTUALIZATION &amp; POOL CORE (ENCLOSURES / CANISTERS -&gt; FCM DRIVES &amp; DRAID / EXTERNAL MDISKS -&gt; PARENT &amp; CHILD POOLS)
+        </text>
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('ibm_hw')} onClick={() => setHoveredBlockId('ibm_hw')}>
+          <rect x="44" y="268" width="330" height="116" rx="8" fill={cardBg} stroke={hoveredBlockId === 'ibm_hw' ? accentIndigo : accentSlate} strokeWidth="1.6" />
+          <text x="60" y="290" fill={textMain} fontSize="12" fontWeight="700">Enclosures &amp; Node Canisters (IO Groups)</text>
+          <text x="60" y="308" fill={textSub} fontSize="10.5">Enc 1 (2072-4C4 · Serial 7826001) · io_grp0</text>
+          <text x="60" y="328" fill={accentIndigo} fontSize="10" fontWeight="600">node1 (Config Node) + node2 · Dual PSUs</text>
+          <text x="60" y="346" fill={textSub} fontSize="10">Works identically on SVC multi-node clusters</text>
+          <text x="60" y="368" fill={textSub} fontSize="9.5">enclosures.json · nodes.json · canisters/psus</text>
+        </g>
+
+        <line x1="374" y1="326" x2="416" y2="326" stroke={accentIndigo} strokeWidth="1.8" markerEnd="url(#ibm-arrow)" />
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('ibm_mdisk')} onClick={() => setHoveredBlockId('ibm_mdisk')}>
+          <rect x="422" y="268" width="368" height="116" rx="8" fill={cardBg} stroke={hoveredBlockId === 'ibm_mdisk' ? accentIndigo : border} strokeWidth="1.5" />
+          <text x="438" y="290" fill={textMain} fontSize="12" fontWeight="700">FCM / SAS Drives -&gt; DRAID &amp; External MDisks</text>
+          <text x="438" y="308" fill={textSub} fontSize="10.5">FlashCore Module 4 (tier0_flash) · draid6</text>
+          <text x="438" y="328" fill={accentCyan} fontSize="10" fontWeight="600">mode=&quot;array&quot; (Internal) vs &quot;managed&quot; (Ext SVC!)</text>
+          <text x="438" y="346" fill={textSub} fontSize="10">Raw Bytes via lsdrive/lsarray/lsmdisk</text>
+          <text x="438" y="368" fill={textSub} fontSize="9.5">drives.json · arrays.json · mdisks.json</text>
+        </g>
+
+        <line x1="790" y1="326" x2="830" y2="326" stroke={accentEmerald} strokeWidth="1.8" markerEnd="url(#ibm-arrow-green)" />
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('ibm_pool')} onClick={() => setHoveredBlockId('ibm_pool')}>
+          <rect x="836" y="268" width="362" height="116" rx="8" fill={cardBg} stroke={hoveredBlockId === 'ibm_pool' ? accentIndigo : accentEmerald} strokeWidth="1.6" />
+          <text x="852" y="290" fill={textMain} fontSize="12" fontWeight="700">Parent Pools -&gt; Optional Child Pools</text>
+          <text x="852" y="308" fill={textSub} fontSize="10.5">Parent Pool 0 (32 TiB) -&gt; Child Pool 1 (4 TiB)</text>
+          <text x="852" y="328" fill={accentEmerald} fontSize="10" fontWeight="600">Filter parent_mdisk_grp_id == &quot;&quot; (Dedupe!)</text>
+          <text x="852" y="346" fill={textSub} fontSize="10">DRP Compression 3.05:1 · Dedupe 2.10:1 · Encrypt</text>
+          <text x="852" y="368" fill={textSub} fontSize="9.5">pools.json (lsmdiskgrp) + system.json</text>
+        </g>
+
+        <line x1="250" y1="384" x2="250" y2="458" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#ibm-arrow-cyan)" />
+        <line x1="650" y1="384" x2="650" y2="458" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#ibm-arrow-cyan)" />
+        <line x1="1030" y1="384" x2="1030" y2="458" stroke={accentIndigo} strokeWidth="1.8" markerEnd="url(#ibm-arrow)" />
+
+        {/* Bottom Front-End Plane */}
+        <rect x="24" y="422" width="1192" height="176" rx="10" fill={laneBotBg} stroke={accentCyan} strokeOpacity="0.4" strokeWidth="1.2" />
+        <text x="40" y="444" fill={accentCyan} fontSize="11" fontWeight="700" letterSpacing="0.06em">
+          3. VDISKS, LUN MAPPING &amp; REPLICATION (VOLUMES + COPIES + SNAPSHOTS -&gt; FC / IP PORTS -&gt; FABRIC &amp; HOSTS -&gt; REPLICATION)
+        </text>
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('ibm_vdisk')} onClick={() => setHoveredBlockId('ibm_vdisk')}>
+          <rect x="44" y="462" width="388" height="118" rx="8" fill={cardBg} stroke={hoveredBlockId === 'ibm_vdisk' ? accentIndigo : accentCyan} strokeWidth="1.6" />
+          <text x="60" y="486" fill={textMain} fontSize="12.5" fontWeight="700">Volumes (VDisks), Copies &amp; Safeguarded</text>
+          <text x="60" y="504" fill={textSub} fontSize="10.5">VOL-VMFS-01 (4 TiB) · VOL-SQL-01 (2 Copies)</text>
+          <text x="60" y="522" fill={accentCyan} fontSize="10" fontWeight="600">Actual Thin/Comp Usage in lsvdiskcopy</text>
+          <text x="60" y="542" fill={textSub} fontSize="10">Safeguarded Snapshots + FlashCopy Maps</text>
+          <text x="60" y="562" fill={textSub} fontSize="9.5">volumes.json · volume_copies.json · volume_snapshots.json</text>
+        </g>
+
+        <line x1="432" y1="521" x2="462" y2="521" stroke={accentCyan} strokeWidth="1.8" markerEnd="url(#ibm-arrow-cyan)" />
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('ibm_front')} onClick={() => setHoveredBlockId('ibm_front')}>
+          <rect x="468" y="462" width="424" height="118" rx="8" fill={cardBg} stroke={hoveredBlockId === 'ibm_front' ? accentIndigo : border} strokeWidth="1.5" />
+          <text x="484" y="486" fill={textMain} fontSize="12.5" fontWeight="700">LUN Maps (SCSI_id) -&gt; FC/IP Ports -&gt; Fabric &amp; Hosts</text>
+          <text x="484" y="504" fill={textSub} fontSize="10.5">HC-ESXI-PROD / ESXI-PROD-01 (SCSI_id 0 shared)</text>
+          <text x="484" y="522" fill={accentIndigo} fontSize="10" fontWeight="600">Target FC 5005076810110001 &lt;- 21000024FF31D001</text>
+          <text x="484" y="542" fill={textSub} fontSize="10">iSCSI / NVMe-TCP IP Port: 192.0.2.185 (VLAN 110)</text>
+          <text x="484" y="562" fill={textSub} fontSize="9.5">host_vdisk_maps.json · fc_ports.json · ip_ports.json · fabric_logins.json</text>
+        </g>
+
+        <line x1="892" y1="521" x2="916" y2="521" stroke={accentIndigo} strokeWidth="1.6" />
+
+        <g className="cursor-pointer" onMouseEnter={() => setHoveredBlockId('ibm_repl')} onClick={() => setHoveredBlockId('ibm_repl')}>
+          <rect x="922" y="462" width="276" height="118" rx="8" fill={cardBg} stroke={hoveredBlockId === 'ibm_repl' ? accentIndigo : border} strokeWidth="1.5" />
+          <text x="938" y="486" fill={textMain} fontSize="12" fontWeight="700">Replication, Stats &amp; EOL</text>
+          <text x="938" y="504" fill={textSub} fontSize="10.5">rcrel_vmfs_01 -&gt; IBM-FS5300-DR02</text>
+          <text x="938" y="522" fill={accentEmerald} fontSize="10" fontWeight="600">Fixed=no Alerts + lssystemstats (30.5k IOPS)</text>
+          <text x="938" y="542" fill={textSub} fontSize="10">8.4.0 EOS / 8.5 Legacy Cutoff Matrix</text>
+          <text x="938" y="562" fill={textSub} fontSize="9.5">replication.json · event_log.json · licenses.json</text>
+        </g>
+      </svg>
+    );
+  };
+
   return (
     <div className="space-y-3" data-page="architecture">
       {/* Compact Top Toggle & Object Model Editor Toolbar */}
@@ -2955,6 +3309,10 @@ export function ArchitecturePage({
               renderDellPowerStoreSvg()
             ) : view.blueprint.id === 'dell-powervault-me' ? (
               renderDellPowerVaultMeSvg()
+            ) : view.blueprint.id === 'dell-unity-xt' ? (
+              renderDellUnityXtSvg()
+            ) : view.blueprint.id === 'ibm-flashsystem' ? (
+              renderIbmFlashSystemSvg()
             ) : view.blueprint.id === 'netapp-ontap' ? (
               renderNetappOntapSvg()
             ) : view.blueprint.id === 'hpe-alletra-primera' ? (

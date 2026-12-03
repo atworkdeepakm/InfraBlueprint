@@ -1,10 +1,12 @@
 import pureFlashArrayJson from './blueprints/pureFlashArray.json';
 import dellPowerStoreBlueprint from './blueprints/dellPowerStore';
 import dellPowerVaultMeBlueprint from './blueprints/dellPowerVaultME';
+import dellUnityXtBlueprint from './blueprints/dellUnityXt';
 import netappOntapBlueprint from './blueprints/netappOntap';
 import hpeAlletraPrimeraBlueprint from './blueprints/hpeAlletraPrimera';
 import hpeNimbleAlletra6kBlueprint from './blueprints/hpeNimbleAlletra6k';
 import hpeMsaBlueprint from './blueprints/hpeMsa';
+import ibmFlashSystemBlueprint from './blueprints/ibmFlashSystem';
 import dellNetWorkerJson from './blueprints/dellNetWorker.json';
 import brocadeSanSwitchBlueprint from './blueprints/brocadeSanSwitch';
 import windowsServerBlueprint from './blueprints/windowsServer';
@@ -32,10 +34,12 @@ export const DOMAINS: DomainMeta[] = [
       'Pure Storage FlashArray (Device #1)',
       'Dell PowerStore (Device #8)',
       'Dell PowerVault ME5 / ME4 (Device #11)',
+      'Dell Unity XT / Unity Family (Device #14)',
       'NetApp ONTAP — AFF / ASA r2 / FAS (Device #9)',
       'HPE Alletra Storage MP / 9000 / Primera (Device #10)',
       'HPE Nimble Storage / Alletra 5000 & 6000 (Device #13)',
       'HPE MSA 2070 / 2060 / 2050 (Device #12)',
+      'IBM FlashSystem & SAN Volume Controller (Device #15)',
     ],
   },
   {
@@ -129,10 +133,12 @@ export const BLUEPRINTS: DeviceBlueprint[] = [
   pureFlashArrayJson as DeviceBlueprint,
   dellPowerStoreBlueprint,
   dellPowerVaultMeBlueprint,
+  dellUnityXtBlueprint,
   netappOntapBlueprint,
   hpeAlletraPrimeraBlueprint,
   hpeNimbleAlletra6kBlueprint,
   hpeMsaBlueprint,
+  ibmFlashSystemBlueprint,
   dellNetWorkerJson as DeviceBlueprint,
   brocadeSanSwitchBlueprint,
   windowsServerBlueprint,
@@ -240,9 +246,11 @@ export function getDeviceModelDisplay(bp: DeviceBlueprint, tier: HardwareTier): 
     case 'netapp-ontap':
       return `ONTAP ${short}`;
     case 'dell-powervault-me':
+    case 'dell-unity-xt':
     case 'hpe-alletra-primera':
     case 'hpe-nimble-alletra6k':
     case 'hpe-msa':
+    case 'ibm-flashsystem':
     case 'enterprise-linux':
       return short;
     default:

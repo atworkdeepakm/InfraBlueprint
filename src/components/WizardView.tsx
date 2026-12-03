@@ -61,6 +61,8 @@ const METHOD_ICONS: Record<CollectionMethodId, typeof Globe> = {
   me_native_api: Globe,
   msa_native_api: Globe,
   nimble_rest: Globe,
+  unity_rest: Globe,
+  ibm_sv_rest: Globe,
   ps_cim: Terminal,
   vcf_powercli: Terminal,
   linux_cli: Terminal,
@@ -68,6 +70,7 @@ const METHOD_ICONS: Record<CollectionMethodId, typeof Globe> = {
   win_cli: Terminal,
   bmc_cli: Terminal,
   pstcli: Terminal,
+  uemcli: Terminal,
   sos_bundle: Layers,
   rvtools: Layers,
   web_ui: Layers,
@@ -505,6 +508,16 @@ export function WizardView({
                           NimbleOS / Array OS 6.x (REST TCP 5392)
                         </span>
                       )}
+                      {bpItem.id === 'dell-unity-xt' && (
+                        <span className="rounded bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200">
+                          Unisphere REST / UEMCLI (HTTPS TCP 443)
+                        </span>
+                      )}
+                      {bpItem.id === 'ibm-flashsystem' && (
+                        <span className="rounded bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200">
+                          IBM Storage Virtualize (REST TCP 7443 POST-Only · svcinfo SSH 22)
+                        </span>
+                      )}
                     </div>
 
                     <div
@@ -549,8 +562,15 @@ export function WizardView({
                               }`}
                           >
                             <div>
-                              <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                                {tier.name}
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                                  {tier.name}
+                                </span>
+                                {tier.supportStatus.includes('EOSS Passed') && (
+                                  <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-800 dark:bg-red-950 dark:text-red-300">
+                                    {tier.supportStatus}
+                                  </span>
+                                )}
                               </div>
                               <div className="mt-0.5 text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
                                 {tier.tagline}
@@ -658,10 +678,13 @@ export function WizardView({
                             {ver.label}
                           </span>
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${isRestUnsupported
-                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
-                              : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
-                              }`}
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                              ver.deltaAlert?.severity === 'critical'
+                                ? 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200'
+                                : isRestUnsupported || ver.deltaAlert?.severity === 'warning'
+                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200'
+                                  : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                            }`}
                           >
                             {ver.supportStatus}
                           </span>

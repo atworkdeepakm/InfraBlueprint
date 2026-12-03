@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, Database, Moon, Sun } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Database, LayoutGrid, Moon, Sun } from 'lucide-react';
 import {
   BLUEPRINTS,
   DOMAINS,
@@ -7,6 +7,11 @@ import {
   getBrandDisplayName,
   getDeviceModelDisplay,
 } from './data/registry';
+import {
+  readDeviceRequests,
+  writeDeviceRequests,
+  type DeviceRequestItem,
+} from './data/deviceCatalogDirectory';
 import type { ReportMode, SelectionState } from './types/blueprint';
 import { resolveBlueprintView } from './utils/blueprintResolver';
 import { WizardView } from './components/WizardView';
@@ -16,6 +21,7 @@ import { CommandsPage } from './components/CommandsPage';
 import { RawOutputPage } from './components/RawOutputPage';
 import { ArchitecturePage } from './components/ArchitecturePage';
 import { ScriptsPage } from './components/ScriptsPage';
+import { DeviceCatalogPage } from './components/DeviceCatalogPage';
 
 export type PageId = 'requirements' | 'report' | 'commands' | 'raw' | 'architecture' | 'scripts';
 
@@ -53,10 +59,18 @@ export function App() {
     initialBlueprint.hardwareTiers.find((t) => t.id === 'fa-x')?.id ??
     initialBlueprint.hardwareTiers[0].id;
 
-  const [stage, setStage] = useState<'wizard' | 'blueprint'>('wizard');
+  const [stage, setStage] = useState<'wizard' | 'blueprint' | 'catalog'>('wizard');
+  const [prevStage, setPrevStage] = useState<'wizard' | 'blueprint'>('wizard');
   const [wizardStep, setWizardStep] = useState<number>(1);
   const [wizardCompletedOnce, setWizardCompletedOnce] = useState<boolean>(false);
   const [activePage, setActivePage] = useState<PageId>('requirements');
+  const [deviceRequests, setDeviceRequests] = useState<DeviceRequestItem[]>(() =>
+    readDeviceRequests(),
+  );
+
+  useEffect(() => {
+    writeDeviceRequests(deviceRequests);
+  }, [deviceRequests]);
 
   const [selection, setSelection] = useState<SelectionState>({
     domainId: 'storage_san',
@@ -168,6 +182,64 @@ export function App() {
     scrollTop();
   };
 
+  const handleOpenCatalog = () => {
+    if (stage === 'wizard' || stage === 'blueprint') {
+      setPrevStage(stage);
+    }
+    setStage('catalog');
+    scrollTop();
+  };
+
+  const handleBackFromCatalog = () => {
+    setStage(prevStage);
+    scrollTop();
+  };
+
+  const handleOpenBlueprintFromCatalog = (blueprintId: string) => {
+    const targetBp = getBlueprintById(blueprintId);
+    const nextTierId = targetBp.hardwareTiers[0]?.id ?? '';
+    const nextVersion = targetBp.versions[0];
+    const nextVersionId = nextVersion?.id ?? '';
+    const preferredMethod =
+      targetBp.collectionMethods.find(
+        (m) => nextVersion?.methodSupport?.[m.id]?.status === 'preferred',
+      )?.id ??
+      targetBp.collectionMethods[0]?.id ??
+      'rest_v2';
+    setSelection((prev) => ({
+      ...prev,
+      domainId: targetBp.domainId,
+      deviceId: targetBp.id,
+      tierId: nextTierId,
+      versionId: nextVersionId,
+      method: preferredMethod,
+    }));
+    setWizardCompletedOnce(true);
+    setStage('blueprint');
+    setActivePage('requirements');
+    scrollTop();
+  };
+
+  const handleUpsertDeviceRequest = (item: DeviceRequestItem) => {
+    setDeviceRequests((prev) => {
+      const idx = prev.findIndex((existing) => existing.id === item.id);
+      if (idx >= 0) {
+        const next = [...prev];
+        next[idx] = item;
+        return next;
+      }
+      return [item, ...prev];
+    });
+  };
+
+  const handleDeleteDeviceRequest = (requestId: string) => {
+    setDeviceRequests((prev) => prev.filter((item) => item.id !== requestId));
+  };
+
+  const handleClearDeviceRequests = () => {
+    setDeviceRequests([]);
+  };
+
   const handleToggleCustomSheet = (sheetName: string) => {
     setCustomEnabledSheets((prev) => {
       const next = new Set(prev);
@@ -257,15 +329,15 @@ export function App() {
           <button
             type="button"
             onClick={() => {
-              if (stage === 'blueprint') {
+              if (stage !== 'wizard') {
                 setWizardStep(1);
                 setStage('wizard');
               }
             }}
             className={`flex items-center gap-2.5 shrink-0 text-left ${
-              stage === 'blueprint' ? 'cursor-pointer hover:opacity-85 transition-opacity' : ''
+              stage !== 'wizard' ? 'cursor-pointer hover:opacity-85 transition-opacity' : ''
             }`}
-            title={stage === 'blueprint' ? 'Back to Blueprint Wizard' : undefined}
+            title={stage !== 'wizard' ? 'Back to Blueprint Wizard' : undefined}
           >
             <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs">
               <Database className="h-3.5 w-3.5" />
@@ -316,7 +388,7 @@ export function App() {
             </div>
           )}
 
-          {/* Right: Clean Light/Dark Icon Button Only */}
+          {/* Right: Device Catalog / Back Button + Clean Light/Dark Icon Button */}
           <div className="flex items-center gap-2 shrink-0">
             {stage === 'blueprint' && (
               <button
@@ -328,6 +400,30 @@ export function App() {
                 className="md:hidden rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
               >
                 Change
+              </button>
+            )}
+            {stage === 'catalog' ? (
+              <button
+                type="button"
+                onClick={handleBackFromCatalog}
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                {prevStage === 'blueprint' ? 'Back to Blueprint' : 'Back to Blueprint Wizard'}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleOpenCatalog}
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/70 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-300 cursor-pointer"
+              >
+                <LayoutGrid className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+                <span>Device Catalog</span>
+                {deviceRequests.length > 0 && (
+                  <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-indigo-600 px-1.5 py-0.2 text-[10px] font-bold text-white">
+                    {deviceRequests.length}
+                  </span>
+                )}
               </button>
             )}
             <button
@@ -390,8 +486,19 @@ export function App() {
         )}
       </header>
 
-      {/* Stage 1: Guided 5-Step Wizard OR Stage 2: Strictly ONE Active Page */}
-      {stage === 'wizard' ? (
+      {/* Stage 1: Guided 5-Step Wizard OR Stage 2: Blueprint Page OR Stage 3: Device Catalog */}
+      {stage === 'catalog' ? (
+        <DeviceCatalogPage
+          blueprints={BLUEPRINTS}
+          backLabel={prevStage === 'blueprint' ? 'Back to Blueprint' : 'Back to Blueprint Wizard'}
+          requests={deviceRequests}
+          onBack={handleBackFromCatalog}
+          onOpenBlueprint={handleOpenBlueprintFromCatalog}
+          onUpsertRequest={handleUpsertDeviceRequest}
+          onDeleteRequest={handleDeleteDeviceRequest}
+          onClearRequests={handleClearDeviceRequests}
+        />
+      ) : stage === 'wizard' ? (
         <WizardView
           step={wizardStep}
           selection={selection}

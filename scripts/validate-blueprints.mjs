@@ -26,7 +26,7 @@ try {
   });
 
   const { BLUEPRINTS, DOMAINS, resolveBlueprintView } = require(tmpOut);
-  assert.ok(BLUEPRINTS.length >= 13, `Expected >= 13 registered blueprints, found ${BLUEPRINTS.length}`);
+  assert.ok(BLUEPRINTS.length >= 15, `Expected >= 15 registered blueprints, found ${BLUEPRINTS.length}`);
 
   const activeDomainIds = DOMAINS.filter((d) => d.active).map((d) => d.id);
   for (const expectedDomain of ['storage_san', 'backup', 'network_san', 'compute_os', 'virtualization']) {
@@ -66,6 +66,19 @@ try {
         assert.ok(
           !cmd.commandOrPath.includes('service-tag-info'),
           `hpe-msa: forbidden Dell-only service-tag-info command ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'dell-unity-xt') {
+        assert.ok(
+          !cmd.commandOrPath.includes('fields=*'),
+          `dell-unity-xt: invalid ?fields=* wildcard found in command ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'ibm-flashsystem' && cmd.method === 'ibm_sv_rest') {
+        assert.equal(
+          cmd.httpMethod,
+          'POST',
+          `ibm-flashsystem: all REST endpoints must use POST, found ${cmd.httpMethod} on ${cmd.id}`,
         );
       }
     }

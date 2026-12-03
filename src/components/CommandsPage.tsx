@@ -91,7 +91,8 @@ export function CommandsPage({
       selection.method === 'ssh_cli' ||
       selection.method === 'win_cli' ||
       selection.method === 'bmc_cli' ||
-      selection.method === 'pstcli'
+      selection.method === 'pstcli' ||
+      selection.method === 'uemcli'
     ) {
       return items.map((c) => `${c.effectiveCommandOrPath} > ${c.targetFileName}`).join('\n');
     }
