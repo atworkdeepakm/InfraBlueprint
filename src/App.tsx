@@ -402,16 +402,7 @@ export function App() {
                 Change
               </button>
             )}
-            {stage === 'catalog' ? (
-              <button
-                type="button"
-                onClick={handleBackFromCatalog}
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-                {prevStage === 'blueprint' ? 'Back to Blueprint' : 'Back to Blueprint Wizard'}
-              </button>
-            ) : (
+            {stage !== 'catalog' && (
               <button
                 type="button"
                 onClick={handleOpenCatalog}
@@ -490,7 +481,7 @@ export function App() {
       {stage === 'catalog' ? (
         <DeviceCatalogPage
           blueprints={BLUEPRINTS}
-          backLabel={prevStage === 'blueprint' ? 'Back to Blueprint' : 'Back to Blueprint Wizard'}
+          backLabel={prevStage === 'blueprint' ? 'Back to Blueprint' : 'Back to Wizard'}
           requests={deviceRequests}
           onBack={handleBackFromCatalog}
           onOpenBlueprint={handleOpenBlueprintFromCatalog}

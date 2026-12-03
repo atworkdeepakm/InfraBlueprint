@@ -2,7 +2,7 @@
 
 **InfraBlueprint** is a 100% client-side, offline-ready **Enterprise Infrastructure Data Collection Catalog** built for Infrastructure & Migration Engineers.
 
-It covers **pre-parsing collection planning** only — zero backend server, zero external runtime API calls, zero SQL/ETL parsers — delivering requirements, read-only onboarding guides, method-driven collector scripts/runbooks, synthetic official-schema raw outputs, interactive 2D Architecture / Object Model diagrams (with Arrows.app JSON import/export), multi-sheet `.xlsx` Report Header specifications, and a built-in **Device Catalog & Request** directory (64 platforms across 8 domains with dynamic registry sync and local request queue export).
+It covers **pre-parsing collection planning** only — zero backend server, zero external runtime API calls, zero SQL/ETL parsers — delivering requirements, read-only onboarding guides, method-driven collector scripts/runbooks, synthetic official-schema raw outputs, interactive 2D Architecture / Object Model diagrams (with Arrows.app JSON import/export), multi-sheet `.xlsx` Report Header specifications, and a built-in **Device Catalog & Request** directory (78 platforms across 10 domains with dynamic registry sync and local request queue export).
 
 ---
 
