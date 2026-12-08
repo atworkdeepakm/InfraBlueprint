@@ -41,6 +41,14 @@ export type CollectionMethodId =
   | 'nimble_rest'
   | 'unity_rest'
   | 'ibm_sv_rest'
+  | 'veeam_rest'
+  | 'veeam_ps'
+  | 'dd_rest'
+  | 'pve_rest'
+  | 'onefs_rest'
+  | 'powermax_rest'
+  | 'ppdm_rest'
+  | 'commvault_rest'
   | 'linux_cli'
   | 'ssh_cli'
   | 'win_cli'
@@ -51,11 +59,70 @@ export type CollectionMethodId =
   | 'rvtools'
   | 'web_ui';
 
-export type ReportMode = 'general' | 'detailed' | 'custom';
+export type ReportMode = 'baseline' | 'general' | 'detailed' | 'custom';
 
 export type HeaderDepth = 'general' | 'full';
 
 export type ScriptLanguage = 'python' | 'bash' | 'powershell';
+
+export type PermissionTier =
+  | 'least_readonly'
+  | 'multi_readonly'
+  | 'elevated_optional';
+
+export type ApiCategory =
+  | 'core_identity'
+  | 'capacity_storage'
+  | 'workloads_compute'
+  | 'network_connectivity'
+  | 'protection_backup'
+  | 'operations_jobs'
+  | 'security_audit'
+  | 'extended_config';
+
+export type CollectionPurpose =
+  | 'least_core'
+  | 'infra_inventory'
+  | 'migration_sizing'
+  | 'capacity_finops'
+  | 'security_audit'
+  | 'health_sla'
+  | 'all_readonly';
+
+export interface PermissionDefinition {
+  tier: PermissionTier;
+  roleOrScope: string;
+  summary: string;
+  setupSteps?: string[];
+}
+
+export interface ActivePermissionRole {
+  roleOrScope: string;
+  tier: PermissionTier;
+  summary: string;
+  setupSteps: string[];
+  triggeredBy: Array<{
+    id: string;
+    label: string;
+    pathOrCommand: string;
+  }>;
+}
+
+export interface ActivePermissionSummary {
+  highestTier: PermissionTier;
+  activeRoles: ActivePermissionRole[];
+  triggeredEndpointsCount: number;
+  selectedCount: number;
+  totalCount: number;
+}
+
+export interface ScopeSelectionState {
+  activePurpose: CollectionPurpose | 'custom';
+  selectedEndpointIds: Set<string>;
+  selectedSheetNames: Set<string>;
+  selectedHeaderIds: Set<string>;
+  includeExtendedFields: boolean;
+}
 
 export type ScriptPresetId =
   | 'pure_rest_v2'
@@ -83,7 +150,20 @@ export type ScriptPresetId =
   | 'nimble_ssh_cli'
   | 'unity_rest_py'
   | 'ibm_sv_rest_py'
-  | 'ibm_sv_ssh_cli';
+  | 'ibm_sv_ssh_cli'
+  | 'veeam_rest_py'
+  | 'veeam_ps_module'
+  | 'dd_rest_py'
+  | 'dd_ssh_cli'
+  | 'pve_rest_py'
+  | 'pve_ssh_cli'
+  | 'onefs_rest_py'
+  | 'onefs_ssh_cli'
+  | 'powermax_rest_py'
+  | 'powermax_symcli'
+  | 'ppdm_rest_py'
+  | 'commvault_rest_py'
+  | 'commvault_qcli';
 
 export interface MethodScriptConfig {
   mode: 'two-file-script' | 'manual-runbook';
@@ -332,6 +412,13 @@ export interface CollectionCommand {
   paginationNotes?: string;
   feedsTabs: string[];
   description: string;
+  category?: ApiCategory;
+  purposes?: CollectionPurpose[];
+  permissionTier?: PermissionTier;
+  requiredPermissions?: string[];
+  permissionNote?: string;
+  isExtended?: boolean;
+  unlocksSheets?: string[];
 }
 
 export interface SyntheticFile {
@@ -364,6 +451,13 @@ export interface ReportHeaderRow {
   minUseCase: UseCaseId;
   sourceType: 'on_device' | 'derived' | 'external_db';
   externalJoinKey?: string;
+  isExtendedField?: boolean;
+  purposes?: CollectionPurpose[];
+  inBaseline?: boolean;
+  baselineSection?: string;
+  baselineColumnName?: string;
+  baselineLogic?: string;
+  baselineClickable?: string;
 }
 
 export interface ReportTabSpec {
@@ -373,6 +467,8 @@ export interface ReportTabSpec {
   isGeneralSheet: boolean;
   keyColumn: string;
   previewRows: Record<string, string | number | boolean | null>[];
+  inBaseline?: boolean;
+  baselineOrder?: number;
 }
 
 export interface CollectionTrap {
@@ -425,6 +521,7 @@ export interface DeviceBlueprint {
   onboardingGuide?: ClientOnboardingGuide;
   methodRequirements?: Partial<Record<CollectionMethodId, MethodRequirementOverride>>;
   authFlowBannerByMethod?: Partial<Record<CollectionMethodId, string>>;
+  permissionCatalog?: PermissionDefinition[];
   infraSwimlanes?: InfraSwimlaneSpec[];
   hardwareTiers: HardwareTier[];
   versions: VersionProfile[];
@@ -467,6 +564,9 @@ export interface ResolvedCommand extends CollectionCommand {
 }
 
 export interface ResolvedHeaderRow extends ReportHeaderRow {
+  effectiveMainColumnName: string;
+  effectiveColumnName: string;
+  effectiveLogicsIfAny: string;
   effectiveRawFieldPath: string;
   effectiveFileName: string;
   effectiveClickable: string;
@@ -491,6 +591,10 @@ export interface ResolvedBlueprintView {
   methodRequirements: ResolvedMethodRequirements;
   discoveryAuthCommands: ResolvedCommand[];
   dataCommands: ResolvedCommand[];
+  allMethodDataCommands: ResolvedCommand[];
+  selectedEndpointIds: Set<string>;
+  activePermissions: ActivePermissionSummary;
+  includeExtendedFields: boolean;
   commands: ResolvedCommand[];
   syntheticFiles: SyntheticFile[];
   allReportTabs: ResolvedReportTab[];

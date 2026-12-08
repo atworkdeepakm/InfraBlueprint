@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
+  Check,
   CheckSquare,
   ChevronLeft,
   ChevronRight,
   Database,
   Eye,
   FileSpreadsheet,
+  RefreshCw,
   Search,
   SlidersHorizontal,
   Square,
@@ -22,6 +24,7 @@ import type {
 } from '../types/blueprint';
 import { exportReportHeadersXlsx } from '../utils/exporters';
 import { METHOD_INFO } from '../utils/methodMeta';
+import { PermissionStatusBar } from './PermissionStatusBar';
 
 interface ReportPageProps {
   view: ResolvedBlueprintView;
@@ -29,11 +32,18 @@ interface ReportPageProps {
   activeSheet: string;
   customEnabledSheets: Set<string>;
   customSelectedHeaderIds: Set<string>;
+  includeExtendedFields?: boolean;
   onSelectSheet: (sheetName: string) => void;
   onChangeReportMode: (mode: ReportMode) => void;
   onToggleCustomSheet: (sheetName: string) => void;
+  onEnableSheetInScope?: (sheetName: string) => void;
   onToggleCustomHeader: (headerId: string) => void;
   onSetCustomSheetColumns: (rowIds: string[], checked: boolean) => void;
+  onToggleIncludeExtendedFields?: (enabled: boolean) => void;
+  onSyncScopeToBaseline?: () => void;
+  onRemoveEndpoint?: (endpointId: string) => void;
+  onResetToLeastPrivilege?: () => void;
+  onViewRequirements?: () => void;
 }
 
 type ReportViewMode = 'preview' | 'spec';
@@ -50,17 +60,33 @@ export function ReportPage({
   activeSheet,
   customEnabledSheets,
   customSelectedHeaderIds,
+  includeExtendedFields = false,
   onSelectSheet,
   onChangeReportMode,
   onToggleCustomSheet,
+  onEnableSheetInScope,
   onToggleCustomHeader,
   onSetCustomSheetColumns,
+  onToggleIncludeExtendedFields,
+  onSyncScopeToBaseline,
+  onRemoveEndpoint = () => {},
+  onResetToLeastPrivilege = () => {},
+  onViewRequirements = () => {},
 }: ReportPageProps) {
   const [viewMode, setViewMode] = useState<ReportViewMode>('preview');
   const [searchQuery, setSearchQuery] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [trapsDrawerOpen, setTrapsDrawerOpen] = useState(false);
   const [drillHighlight, setDrillHighlight] = useState<DrillHighlight | null>(null);
+  const [baselineSyncedToast, setBaselineSyncedToast] = useState(false);
+
+  const isBaselineMode = selection.reportMode === 'baseline';
+
+  useEffect(() => {
+    if (!baselineSyncedToast) return;
+    const t = window.setTimeout(() => setBaselineSyncedToast(false), 1800);
+    return () => window.clearTimeout(t);
+  }, [baselineSyncedToast]);
 
   useEffect(() => {
     if (!trapsDrawerOpen) return;
@@ -98,6 +124,9 @@ export function ReportPage({
           ...base,
           id: `preview-${activeTab.spec.reportName}-${i}`,
           columnName: key,
+          effectiveMainColumnName: base?.effectiveMainColumnName ?? '',
+          effectiveColumnName: key,
+          effectiveLogicsIfAny: '',
           metricUnitType: 'String',
           isUnmapped: false,
           effectiveClickable: view.activeTabNames.has(key) ? key : '',
@@ -122,11 +151,11 @@ export function ReportPage({
     if (!q) return base;
     return base.filter(
       (r) =>
-        r.columnName.toLowerCase().includes(q) ||
-        r.mainColumnName.toLowerCase().includes(q) ||
+        r.effectiveColumnName.toLowerCase().includes(q) ||
+        r.effectiveMainColumnName.toLowerCase().includes(q) ||
         r.effectiveRawFieldPath.toLowerCase().includes(q) ||
         r.effectiveFileName.toLowerCase().includes(q) ||
-        r.logicsIfAny.toLowerCase().includes(q),
+        r.effectiveLogicsIfAny.toLowerCase().includes(q),
     );
   }, [selection.reportMode, customEditingTab, activeTab, searchQuery]);
 
@@ -196,21 +225,52 @@ export function ReportPage({
     editingTabIds.length > 0 &&
     editingTabIds.every((id) => customSelectedHeaderIds.has(id));
 
+  const extendedFieldsCount = useMemo(
+    () => view.blueprint.reportHeaders.filter((h) => h.isExtendedField).length,
+    [view.blueprint.reportHeaders],
+  );
+
+  const disabledScopeTabs = useMemo(
+    () =>
+      isBaselineMode
+        ? []
+        : view.allReportTabs.filter(
+            (t) =>
+              !view.activeTabNames.has(t.spec.reportName) &&
+              !customEnabledSheets.has(t.spec.reportName),
+          ),
+    [isBaselineMode, view.allReportTabs, view.activeTabNames, customEnabledSheets],
+  );
+
   return (
     <div className="space-y-3" data-page="report">
+      {/* Live 3-Tier Permission Bar */}
+      <PermissionStatusBar
+        permissions={view.activePermissions}
+        currentPage="report"
+        onRemoveEndpoint={onRemoveEndpoint}
+        onResetToLeastPrivilege={onResetToLeastPrivilege}
+        onViewRequirements={onViewRequirements}
+      />
+
       {/* Single Clean 1-Row Action Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        {/* Left: General | Detailed | Custom */}
+        {/* Left: Baseline | General | Detailed | Custom */}
         <div
           className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800"
           role="group"
           aria-label="Report Mode"
         >
-          {(['general', 'detailed', 'custom'] as ReportMode[]).map((mode) => (
+          {(['baseline', 'general', 'detailed', 'custom'] as ReportMode[]).map((mode) => (
             <button
               key={mode}
               type="button"
               onClick={() => onChangeReportMode(mode)}
+              title={
+                mode === 'baseline'
+                  ? 'Standard work report structure & plain-English DB-team logic (v1 format)'
+                  : undefined
+              }
               className={`rounded-md px-3 py-1 text-xs font-semibold capitalize transition-all cursor-pointer ${selection.reportMode === mode
                 ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-900 dark:text-indigo-300'
                 : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
@@ -255,8 +315,58 @@ export function ReportPage({
           </button>
         </div>
 
-        {/* Right: Unmapped Status + Export .xlsx + Traps (6) Drawer Trigger */}
-        <div className="flex items-center gap-2">
+        {/* Right: Sync Scope (Baseline) + Extended Fields + Unmapped Status + Export .xlsx + Traps Drawer Trigger */}
+        <div className="flex flex-wrap items-center gap-2">
+          {isBaselineMode && onSyncScopeToBaseline && (
+            <button
+              type="button"
+              onClick={() => {
+                onSyncScopeToBaseline();
+                setBaselineSyncedToast(true);
+              }}
+              title="Set API & Scope selection strictly to endpoints referenced by Baseline sheets"
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                baselineSyncedToast
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  : 'border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300 dark:hover:bg-indigo-950'
+              }`}
+            >
+              {baselineSyncedToast ? (
+                <>
+                  <Check className="h-3.5 w-3.5" />
+                  <span>Scope Synced</span>
+                </>
+              ) : (
+                <>
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>Sync Scope to Baseline</span>
+                </>
+              )}
+            </button>
+          )}
+          {onToggleIncludeExtendedFields && (
+            <button
+              type="button"
+              disabled={isBaselineMode}
+              onClick={() => {
+                if (!isBaselineMode) onToggleIncludeExtendedFields(!includeExtendedFields);
+              }}
+              title={
+                isBaselineMode
+                  ? 'Switch to Detailed or Custom to include extended fields'
+                  : 'Include optional extended raw fields in Excel Mapping and .xlsx export'
+              }
+              className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                isBaselineMode
+                  ? 'border-slate-200 bg-slate-50 text-slate-400 opacity-60 cursor-not-allowed dark:border-slate-800 dark:bg-slate-900 dark:text-slate-500'
+                  : includeExtendedFields
+                    ? 'border-indigo-300 bg-indigo-50 text-indigo-700 cursor-pointer dark:border-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
+                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+              }`}
+            >
+              <span>+ Extended Fields{extendedFieldsCount > 0 ? ` (${extendedFieldsCount})` : ''}</span>
+            </button>
+          )}
           {totalUnmappedCount > 0 ? (
             <span className="rounded-md border border-red-200 bg-red-100 px-2 py-1 text-[11px] font-semibold text-red-800 dark:border-red-900 dark:bg-red-950/70 dark:text-red-300">
               {totalUnmappedCount} Unmapped
@@ -316,6 +426,27 @@ export function ReportPage({
             </button>
           );
         })}
+        {disabledScopeTabs.map((tab) => (
+          <div
+            key={`disabled-${tab.spec.reportName}`}
+            title="All backing endpoints for this sheet are currently unchecked in API & Scope"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-t-md border-b-2 border-transparent px-2.5 py-1.5 text-xs text-slate-400 opacity-75 dark:text-slate-500"
+          >
+            <span className="line-through">{tab.spec.reportName}</span>
+            {onEnableSheetInScope && (
+              <button
+                type="button"
+                onClick={() => {
+                  onEnableSheetInScope(tab.spec.reportName);
+                  onSelectSheet(tab.spec.reportName);
+                }}
+                className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-600 hover:bg-indigo-50 dark:bg-slate-800 dark:text-indigo-400 cursor-pointer"
+              >
+                Enable in Scope
+              </button>
+            )}
+          </div>
+        ))}
       </div>
 
       {/* Main Workspace: Optional 240px Custom Sidebar + Unclipped Table Card */}
@@ -555,7 +686,7 @@ export function ReportPage({
                                 : ''
                                 }`}
                             >
-                              <div>{col.columnName}</div>
+                              <div>{col.effectiveColumnName}</div>
                               <div className="font-mono text-[9px] font-normal text-slate-400">
                                 {col.metricUnitType}
                               </div>
@@ -576,7 +707,9 @@ export function ReportPage({
                               }
                             >
                               {orderedPreviewCols.map((col, colIdx) => {
-                                const rawVal = previewRow[col.columnName];
+                                const rawVal =
+                                  previewRow[col.effectiveColumnName] ??
+                                  previewRow[col.columnName];
                                 const hasValue =
                                   rawVal !== null && rawVal !== undefined && rawVal !== '';
                                 const canDrill = Boolean(col.effectiveClickable) && hasValue;
@@ -697,11 +830,18 @@ export function ReportPage({
                                     className="h-3.5 w-3.5 rounded text-indigo-600 cursor-pointer"
                                   />
                                 )}
-                                <span>{row.mainColumnName}</span>
+                                <span>{row.effectiveMainColumnName}</span>
                               </div>
                             </td>
                             <td className="px-2.5 py-2 font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                              {row.columnName}
+                              <div className="inline-flex items-center gap-1.5">
+                                <span>{row.effectiveColumnName}</span>
+                                {row.isExtendedField && (
+                                  <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[9px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                    Extended
+                                  </span>
+                                )}
+                              </div>
                             </td>
                             <td className="px-2.5 py-2 font-mono whitespace-nowrap">
                               <div className="inline-flex items-center gap-1.5" title={provenanceLabel}>
@@ -741,7 +881,11 @@ export function ReportPage({
                               </span>
                             </td>
                             <td className="px-2.5 py-2 text-slate-600 dark:text-slate-300 leading-snug max-w-[260px]">
-                              {row.logicsIfAny}
+                              {row.effectiveLogicsIfAny ? (
+                                row.effectiveLogicsIfAny
+                              ) : (
+                                <span className="text-slate-300 dark:text-slate-600">—</span>
+                              )}
                             </td>
                             <td className="px-2.5 py-2 whitespace-nowrap">
                               {row.effectiveClickable ? (

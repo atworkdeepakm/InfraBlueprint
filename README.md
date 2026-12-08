@@ -20,6 +20,7 @@ It covers **pre-parsing collection planning** only — zero backend server, zero
 | **Storage (SAN / Unified)** | HPE MSA 2070 / 2060 / 2050 (`Gen 7`, `Gen 6`, `Gen 5`) | `IN320R001-4.0.1`, `IN210P004-4.0.1`, `IN300R007`, `VL270P008` | MSA Native HTTPS API (SHA256 `user_pass` + `datatype: json` Python), SSH CLI (`pager off` Bash), SMU v4 Web UI (Runbook) | `src/data/blueprints/hpeMsa.ts` |
 | **Storage (SAN / Unified)** | IBM FlashSystem & SAN Volume Controller (`5015/5045`, `5200/5300/5600`, `7300/7600/C300`, `SVC/Storwize`) | Storage Virtualize `9.1.x`, `8.7.0.x LTS`, `8.6.0.x LTS`, `8.5 / 8.4 EOS` | Storage Virtualize REST (`TCP 7443 POST-Only` + `X-Auth-Token` + `{"bytes": true}` Python), SSH CLI (`svcinfo -delim ,` Bash), Management GUI / Insights (Runbook) | `src/data/blueprints/ibmFlashSystem.ts` |
 | **Backup & Data Protection** | Dell Technologies NetWorker (`NVE`, Linux + DD, Windows) | NetWorker `19.10–19.11+`, `19.7–19.9`, `9.2 / 18.x` | REST API v3 (AUTHC 9090), Native Linux/NVE CLI, NMC / NWUI (Runbook) | `src/data/blueprints/dellNetWorker.json` |
+| **Backup & Data Protection** | Veeam Backup & Replication (`VSA Linux v13+`, `Windows VBR`, `Veeam Data Platform`) | VBR `13.1–13.2+`, `13.0.x`, `12.3.x`, `12.0–12.2`, `11a (EOL)` | VBR REST API (`HTTPS 9419` + `x-api-version` Python), `Veeam.Backup.PowerShell` (PowerShell), VBR Console / Web UI (Runbook) | `src/data/blueprints/veeamBackupReplication.ts` |
 | **Network & SAN Switches** | Broadcom / Brocade Fibre Channel SAN Switches (`Gen 8`, `Gen 7`, `Gen 6`) | Fabric OS `10.0.x`, `9.2.x`, `8.2.x`, `Pre-8.2` | FOS REST API (Direct Python), SSH CLI (Bash), Web Tools HTML5 (Runbook) | `src/data/blueprints/brocadeSanSwitch.ts` |
 | **Compute / OS** | Microsoft Windows Server (`Bare-Metal`, `VM Guest`, `Cluster Node`) | Windows Server `2025`, `2022`, `2019`, `2016` | PowerShell & CIM (Local / WinRM), Native OS CLI, WAC / Server Manager (Runbook) | `src/data/blueprints/windowsServer.ts` |
 | **Compute / OS** | Enterprise Linux (`RHEL / Rocky / Alma`, `Ubuntu LTS`, `SUSE SLES`) | RHEL `7–10` · Ubuntu `20.04–26.04` · SLES `15–16` | Native Bash CLI (Local / SSH), `sos report` / `supportconfig` (Runbook), Cockpit / YaST (Runbook) | `src/data/blueprints/enterpriseLinux.ts` |
@@ -42,7 +43,7 @@ npm run dev
 # Run TypeScript type check
 npm run typecheck
 
-# Validate all 15 device blueprints (headers, clickables, JSON payloads & object models)
+# Validate all 16 device blueprints (headers, clickables, JSON payloads & object models)
 npm run validate-blueprints
 
 # Build production static bundle into dist/

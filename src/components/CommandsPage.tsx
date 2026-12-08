@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Check, Copy, KeyRound, Search } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Check, Copy, KeyRound, Search } from 'lucide-react';
 import type {
   CollectionMethodId,
   ResolvedBlueprintView,
@@ -7,11 +7,18 @@ import type {
 } from '../types/blueprint';
 import { CopyButton } from './CopyButton';
 import { METHOD_INFO } from '../utils/methodMeta';
+import {
+  PERMISSION_TIER_META,
+  getBaselineMethodRole,
+  normalizeCommandScopeMeta,
+} from '../utils/scopePermissionEngine';
 
 interface CommandsPageProps {
   view: ResolvedBlueprintView;
   selection: SelectionState;
   onSwitchMethod: (method: CollectionMethodId) => void;
+  onToggleEndpoint?: (endpointId: string) => void;
+  onConfigureScope?: () => void;
 }
 
 function IconCopyButton({ text }: { text: string }) {
@@ -53,26 +60,32 @@ export function CommandsPage({
   view,
   selection,
   onSwitchMethod,
+  onToggleEndpoint,
+  onConfigureScope,
 }: CommandsPageProps) {
   const [query, setQuery] = useState('');
   const methodInfo = METHOD_INFO[selection.method];
   const isRest = methodInfo.isRestEndpoint;
+  const baselineRole = getBaselineMethodRole(view.blueprint, view.methodMeta.id);
 
-  const filteredDataCommands = useMemo(() => {
+  const filteredAllCommands = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return view.dataCommands;
-    return view.dataCommands.filter(
+    if (!q) return view.allMethodDataCommands;
+    return view.allMethodDataCommands.filter(
       (cmd) =>
         cmd.effectiveCommandOrPath.toLowerCase().includes(q) ||
         cmd.targetFileName.toLowerCase().includes(q) ||
         cmd.description.toLowerCase().includes(q) ||
         cmd.feedsTabs.some((t) => t.toLowerCase().includes(q)),
     );
-  }, [view.dataCommands, query]);
+  }, [view.allMethodDataCommands, query]);
 
   const copyAllText = useMemo(() => {
-    const available = filteredDataCommands.filter((c) => c.effectiveStatus !== 'unavailable');
-    const items = available.length > 0 ? available : filteredDataCommands;
+    const selectedVisible = filteredAllCommands.filter((c) =>
+      view.selectedEndpointIds.has(c.id),
+    );
+    const available = selectedVisible.filter((c) => c.effectiveStatus !== 'unavailable');
+    const items = available.length > 0 ? available : selectedVisible;
     if (isRest) {
       return items
         .map((c) => `${c.httpMethod ?? 'GET'} ${c.effectiveCommandOrPath}  # -> ${c.targetFileName}`)
@@ -97,7 +110,7 @@ export function CommandsPage({
       return items.map((c) => `${c.effectiveCommandOrPath} > ${c.targetFileName}`).join('\n');
     }
     return items.map((c) => `${c.effectiveCommandOrPath}  [${c.targetFileName}]`).join('\n');
-  }, [filteredDataCommands, isRest, selection.method]);
+  }, [filteredAllCommands, view.selectedEndpointIds, isRest, selection.method]);
 
   const isUnsupported = view.methodSupport.status === 'unsupported';
   const modeLabel =
@@ -132,17 +145,29 @@ export function CommandsPage({
           </div>
 
           <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-            Showing <strong className="font-mono">{filteredDataCommands.length}</strong> commands for{' '}
-            <strong>{modeLabel}</strong>
+            Selected <strong className="font-mono">{view.activePermissions.selectedCount}</strong> /{' '}
+            <strong className="font-mono">{view.activePermissions.totalCount}</strong> ({modeLabel})
           </span>
         </div>
 
-        <CopyButton
-          text={copyAllText}
-          label="Copy All"
-          copiedLabel="Copied All"
-          size="sm"
-        />
+        <div className="flex items-center gap-2.5">
+          {onConfigureScope && (
+            <button
+              type="button"
+              onClick={onConfigureScope}
+              className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300 cursor-pointer"
+            >
+              <span>Configure Full Scope &amp; Presets</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <CopyButton
+            text={copyAllText}
+            label="Copy Active"
+            copiedLabel="Copied Active"
+            size="sm"
+          />
+        </div>
       </div>
 
       {isUnsupported && (
@@ -190,16 +215,21 @@ export function CommandsPage({
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-200/80 bg-slate-50/70 text-[10px] uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
               <tr>
-                <th className="px-4 py-2.5 whitespace-nowrap">Method</th>
-                <th className="px-4 py-2.5">Endpoint / Command</th>
-                <th className="px-4 py-2.5 whitespace-nowrap">Output File</th>
-                <th className="px-4 py-2.5">Feeds Sheet(s)</th>
-                <th className="px-4 py-2.5 text-right whitespace-nowrap">Copy</th>
+                <th className="w-10 px-3 py-2.5 text-center">Use</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">Method</th>
+                <th className="px-3 py-2.5">Endpoint / Command</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">Permission</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">Output File</th>
+                <th className="px-3 py-2.5">Feeds Sheet(s)</th>
+                <th className="px-3 py-2.5 text-right whitespace-nowrap">Copy</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {filteredDataCommands.map((cmd) => {
+              {filteredAllCommands.map((cmd) => {
                 const unavailable = cmd.effectiveStatus === 'unavailable';
+                const isSelected = view.selectedEndpointIds.has(cmd.id);
+                const meta = normalizeCommandScopeMeta(cmd, baselineRole);
+                const tierMeta = PERMISSION_TIER_META[meta.permissionTier];
                 const activeFeeds = cmd.feedsTabs.filter((t) => view.activeTabNames.has(t));
                 const copyValue = cmd.httpMethod
                   ? `${cmd.httpMethod} ${cmd.effectiveCommandOrPath}`
@@ -210,10 +240,21 @@ export function CommandsPage({
                     className={`group ${
                       unavailable
                         ? 'bg-red-50/70 dark:bg-red-950/30'
-                        : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
+                        : isSelected
+                          ? 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
+                          : 'bg-slate-50/40 opacity-60 hover:opacity-90 dark:bg-slate-950/30'
                     }`}
                   >
-                    <td className="px-4 py-2.5 align-top whitespace-nowrap">
+                    <td className="px-3 py-2.5 align-top text-center">
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={() => onToggleEndpoint?.(cmd.id)}
+                        aria-label={`Toggle ${cmd.targetFileName}`}
+                        className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                      />
+                    </td>
+                    <td className="px-3 py-2.5 align-top whitespace-nowrap">
                       <span
                         className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold ${
                           unavailable
@@ -226,7 +267,7 @@ export function CommandsPage({
                           : cmd.httpMethod ?? methodInfo.commandBadge}
                       </span>
                     </td>
-                    <td className="px-4 py-2.5 align-top">
+                    <td className="px-3 py-2.5 align-top">
                       <code
                         className={`font-mono font-semibold ${
                           unavailable
@@ -240,13 +281,27 @@ export function CommandsPage({
                         {cmd.versionNote ?? cmd.description}
                       </div>
                     </td>
-                    <td className="px-4 py-2.5 align-top font-mono text-[11px] text-indigo-600 dark:text-indigo-400 whitespace-nowrap">
+                    <td className="px-3 py-2.5 align-top whitespace-nowrap">
+                      <span
+                        title={`${meta.requiredPermissions.join(', ')}${meta.permissionNote ? ` — ${meta.permissionNote}` : ''}`}
+                        className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                          meta.permissionTier === 'elevated_optional'
+                            ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-300/80 dark:bg-amber-950/60 dark:text-amber-300'
+                            : meta.permissionTier === 'multi_readonly'
+                              ? 'bg-sky-50 text-sky-800 ring-1 ring-sky-300/80 dark:bg-sky-950/60 dark:text-sky-300'
+                              : 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300'
+                        }`}
+                      >
+                        {tierMeta.shortBadge}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5 align-top font-mono text-[11px] text-indigo-600 dark:text-indigo-400 whitespace-nowrap">
                       {cmd.targetFileName}
                     </td>
-                    <td className="px-4 py-2.5 align-top text-[11px] text-slate-500 dark:text-slate-400">
+                    <td className="px-3 py-2.5 align-top text-[11px] text-slate-500 dark:text-slate-400">
                       {activeFeeds.length > 0 ? activeFeeds.join(' · ') : '—'}
                     </td>
-                    <td className="px-4 py-2.5 align-top text-right whitespace-nowrap">
+                    <td className="px-3 py-2.5 align-top text-right whitespace-nowrap">
                       <IconCopyButton text={copyValue} />
                     </td>
                   </tr>
@@ -255,9 +310,9 @@ export function CommandsPage({
             </tbody>
           </table>
 
-          {filteredDataCommands.length === 0 && (
+          {filteredAllCommands.length === 0 && (
             <div className="p-8 text-center text-xs text-slate-500">
-              No active commands match your current search or sheet selection.
+              No commands match your current search.
             </div>
           )}
         </div>

@@ -2,17 +2,24 @@ import pureFlashArrayJson from './blueprints/pureFlashArray.json';
 import dellPowerStoreBlueprint from './blueprints/dellPowerStore';
 import dellPowerVaultMeBlueprint from './blueprints/dellPowerVaultME';
 import dellUnityXtBlueprint from './blueprints/dellUnityXt';
+import dellPowerScaleBlueprint from './blueprints/dellPowerScale';
+import dellPowerMaxBlueprint from './blueprints/dellPowerMax';
 import netappOntapBlueprint from './blueprints/netappOntap';
 import hpeAlletraPrimeraBlueprint from './blueprints/hpeAlletraPrimera';
 import hpeNimbleAlletra6kBlueprint from './blueprints/hpeNimbleAlletra6k';
 import hpeMsaBlueprint from './blueprints/hpeMsa';
 import ibmFlashSystemBlueprint from './blueprints/ibmFlashSystem';
 import dellNetWorkerJson from './blueprints/dellNetWorker.json';
+import veeamBackupReplicationBlueprint from './blueprints/veeamBackupReplication';
+import dellDataDomainBlueprint from './blueprints/dellDataDomain';
+import dellPpdmBlueprint from './blueprints/dellPpdm';
+import commvaultCommCellBlueprint from './blueprints/commvaultCommCell';
 import brocadeSanSwitchBlueprint from './blueprints/brocadeSanSwitch';
 import windowsServerBlueprint from './blueprints/windowsServer';
 import enterpriseLinuxBlueprint from './blueprints/enterpriseLinux';
 import serverBmcRedfishBlueprint from './blueprints/serverBmcRedfish';
 import vmwareVsphereBlueprint from './blueprints/vmwareVsphere';
+import proxmoxVeBlueprint from './blueprints/proxmoxVe';
 import type {
   DeviceBlueprint,
   DomainId,
@@ -35,6 +42,8 @@ export const DOMAINS: DomainMeta[] = [
       'Dell PowerStore (Device #8)',
       'Dell PowerVault ME5 / ME4 (Device #11)',
       'Dell Unity XT / Unity Family (Device #14)',
+      'Dell PowerScale / Isilon OneFS (Device #19)',
+      'Dell PowerMax / VMAX (Device #20)',
       'NetApp ONTAP — AFF / ASA r2 / FAS (Device #9)',
       'HPE Alletra Storage MP / 9000 / Primera (Device #10)',
       'HPE Nimble Storage / Alletra 5000 & 6000 (Device #13)',
@@ -48,7 +57,7 @@ export const DOMAINS: DomainMeta[] = [
     shortLabel: 'Backup & Data Protection',
     active: true,
     description: 'Enterprise backup control planes, save set catalogs, policy workflows, and Data Domain storage.',
-    plannedDevices: ['Dell NetWorker (Device #2)', 'Dell PowerProtect DD', 'Veeam B&R', 'Cohesity DataProtect'],
+    plannedDevices: ['Dell NetWorker (Device #2)', 'Veeam Backup & Replication (Device #16)', 'Dell PowerProtect Data Domain (Device #17)', 'Dell PowerProtect Data Manager (Device #21)', 'Commvault Cloud / CommCell (Device #22)', 'Cohesity DataProtect'],
   },
   {
     id: 'network_san',
@@ -79,7 +88,7 @@ export const DOMAINS: DomainMeta[] = [
     active: true,
     description:
       'Single vCenter Server or standalone ESXi cluster inventory, datastores, FC HBAs, VMDKs, snapshots & licenses.',
-    plannedDevices: ['VMware vSphere / ESXi (Device #5)', 'Nutanix AHV', 'Microsoft Hyper-V', 'Red Hat OpenShift Virt'],
+    plannedDevices: ['VMware vSphere / ESXi (Device #5)', 'Proxmox VE (Device #18)', 'Nutanix AHV', 'Microsoft Hyper-V', 'Red Hat OpenShift Virt'],
   },
   {
     id: 'cloud_identity',
@@ -134,17 +143,24 @@ export const BLUEPRINTS: DeviceBlueprint[] = [
   dellPowerStoreBlueprint,
   dellPowerVaultMeBlueprint,
   dellUnityXtBlueprint,
+  dellPowerScaleBlueprint,
+  dellPowerMaxBlueprint,
   netappOntapBlueprint,
   hpeAlletraPrimeraBlueprint,
   hpeNimbleAlletra6kBlueprint,
   hpeMsaBlueprint,
   ibmFlashSystemBlueprint,
   dellNetWorkerJson as DeviceBlueprint,
+  veeamBackupReplicationBlueprint,
+  dellDataDomainBlueprint,
+  dellPpdmBlueprint,
+  commvaultCommCellBlueprint,
   brocadeSanSwitchBlueprint,
   windowsServerBlueprint,
   enterpriseLinuxBlueprint,
   serverBmcRedfishBlueprint,
   vmwareVsphereBlueprint,
+  proxmoxVeBlueprint,
 ];
 
 export const ROADMAP_DEVICES: RoadmapDeviceStub[] = [
@@ -171,22 +187,6 @@ export const ROADMAP_DEVICES: RoadmapDeviceStub[] = [
     deviceFamily: 'Nexus / Arista EOS',
     status: 'coming_soon',
     expectedBlueprintFile: 'src/data/blueprints/ethernetSwitches.ts',
-  },
-  {
-    id: 'dell-powerprotect-dd',
-    domainId: 'backup',
-    brand: 'Dell Technologies',
-    deviceFamily: 'PowerProtect DD (DDOS)',
-    status: 'coming_soon',
-    expectedBlueprintFile: 'src/data/blueprints/dellPowerProtectDD.json',
-  },
-  {
-    id: 'veeam-br',
-    domainId: 'backup',
-    brand: 'Veeam',
-    deviceFamily: 'Backup & Replication',
-    status: 'coming_soon',
-    expectedBlueprintFile: 'src/data/blueprints/veeamBackup.json',
   },
   {
     id: 'cohesity-dp',

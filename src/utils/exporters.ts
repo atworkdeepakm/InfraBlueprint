@@ -55,10 +55,10 @@ function sanitizeSheetName(name: string, usedNames: Set<string>): string {
   return candidate;
 }
 
-export function exportReportHeadersXlsx(params: {
+export function buildReportHeadersWorkbook(params: {
   view: ResolvedBlueprintView;
   selection: SelectionState;
-}): void {
+}): XLSX.WorkBook {
   const { view, selection } = params;
   const wb = XLSX.utils.book_new();
   const usedSheetNames = new Set<string>();
@@ -77,8 +77,16 @@ export function exportReportHeadersXlsx(params: {
     ['Active Report Sheets Included', 'Active Columns', 'Unmapped Columns', 'Description'],
   ];
 
-  for (const tab of view.reportTabs) {
-    if (tab.rows.length === 0) continue;
+  const activeTabs = view.reportTabs.filter((tab) => tab.rows.length > 0);
+  const sheetNameByReportName = new Map<string, string>();
+  for (const tab of activeTabs) {
+    sheetNameByReportName.set(
+      tab.spec.reportName,
+      sanitizeSheetName(tab.spec.reportName, usedSheetNames),
+    );
+  }
+
+  for (const tab of activeTabs) {
     summaryRows.push([
       tab.spec.reportName,
       tab.rows.length,
@@ -102,20 +110,18 @@ export function exportReportHeadersXlsx(params: {
   summaryWs['!cols'] = [{ wch: 36 }, { wch: 22 }, { wch: 28 }, { wch: 76 }];
   XLSX.utils.book_append_sheet(wb, summaryWs, summarySheetName);
 
-  for (const tab of view.reportTabs) {
-    if (tab.rows.length === 0) continue;
-
-    const sheetName = sanitizeSheetName(tab.spec.reportName, usedSheetNames);
+  for (const tab of activeTabs) {
+    const sheetName = sheetNameByReportName.get(tab.spec.reportName)!;
     const aoa: string[][] = [
       [...EXCEL_HEADER_COLUMNS],
       ...tab.rows.map((row) => [
         row.reportName,
-        row.mainColumnName,
-        row.columnName,
+        row.effectiveMainColumnName,
+        row.effectiveColumnName,
         row.effectiveRawFieldPath,
         row.effectiveFileName,
         row.metricUnitType,
-        row.logicsIfAny,
+        row.effectiveLogicsIfAny,
         row.effectiveClickable,
       ]),
     ];
@@ -128,9 +134,59 @@ export function exportReportHeadersXlsx(params: {
       }, colHeader.length);
       return { wch: Math.min(68, Math.max(14, maxCellLen + 3)) };
     });
+
+    // Merge Col A (Report Name) across all data rows and contiguous Col B (Main Column Name) runs
+    const merges: XLSX.Range[] = [];
+    if (tab.rows.length > 1) {
+      merges.push({ s: { r: 1, c: 0 }, e: { r: tab.rows.length, c: 0 } });
+    }
+    let runStart = 0;
+    while (runStart < tab.rows.length) {
+      const sectionVal = tab.rows[runStart].effectiveMainColumnName;
+      let runEnd = runStart;
+      while (
+        runEnd + 1 < tab.rows.length &&
+        tab.rows[runEnd + 1].effectiveMainColumnName === sectionVal
+      ) {
+        runEnd += 1;
+      }
+      if (runEnd > runStart) {
+        merges.push({ s: { r: runStart + 1, c: 1 }, e: { r: runEnd + 1, c: 1 } });
+      }
+      runStart = runEnd + 1;
+    }
+    if (merges.length > 0) {
+      ws['!merges'] = merges;
+    }
+
+    // Attach clickable internal sheet hyperlinks on Col H (Clickable)
+    for (let i = 0; i < tab.rows.length; i += 1) {
+      const targetReport = tab.rows[i].effectiveClickable;
+      if (!targetReport) continue;
+      const targetSheet = sheetNameByReportName.get(targetReport);
+      if (!targetSheet) continue;
+      const cellAddr = XLSX.utils.encode_cell({ r: i + 1, c: 7 });
+      const cell = ws[cellAddr];
+      if (cell) {
+        cell.l = {
+          Target: `#'${targetSheet.replace(/'/g, "''")}'!A1`,
+          Tooltip: `Jump to ${targetReport}`,
+        };
+      }
+    }
+
     XLSX.utils.book_append_sheet(wb, ws, sheetName);
   }
 
+  return wb;
+}
+
+export function exportReportHeadersXlsx(params: {
+  view: ResolvedBlueprintView;
+  selection: SelectionState;
+}): void {
+  const { view, selection } = params;
+  const wb = buildReportHeadersWorkbook({ view, selection });
   const filename = `InfraBlueprint_${view.blueprint.id}_${selection.reportMode}_headers.xlsx`;
   const wbOut = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
   const blob = new Blob([wbOut], {

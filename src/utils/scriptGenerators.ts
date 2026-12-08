@@ -6,6 +6,7 @@ import type {
   ScriptPresetId,
   SelectionState,
 } from '../types/blueprint';
+import { PERMISSION_TIER_META } from './scopePermissionEngine';
 
 export interface GeneratedScriptPair {
   effectiveMethod: CollectionMethodId;
@@ -129,7 +130,21 @@ function buildCommandsFileContent(
     effectiveMethod === 'msa_native_api' ||
     effectiveMethod === 'nimble_rest' ||
     effectiveMethod === 'unity_rest' ||
-    effectiveMethod === 'ibm_sv_rest';
+    effectiveMethod === 'ibm_sv_rest' ||
+    effectiveMethod === 'veeam_rest' ||
+    effectiveMethod === 'dd_rest' ||
+    effectiveMethod === 'pve_rest' ||
+    effectiveMethod === 'onefs_rest' ||
+    effectiveMethod === 'powermax_rest' ||
+    effectiveMethod === 'ppdm_rest' ||
+    effectiveMethod === 'commvault_rest';
+  const isCommvault = preset === 'commvault_rest_py' || preset === 'commvault_qcli';
+  const isPpdm = preset === 'ppdm_rest_py';
+  const isPowerMax = preset === 'powermax_rest_py' || preset === 'powermax_symcli';
+  const isOneFs = preset === 'onefs_rest_py' || preset === 'onefs_ssh_cli';
+  const isPve = preset === 'pve_rest_py' || preset === 'pve_ssh_cli';
+  const isDd = preset === 'dd_rest_py' || preset === 'dd_ssh_cli';
+  const isVeeam = preset === 'veeam_rest_py' || preset === 'veeam_ps_module';
   const isNw = preset === 'nw_rest_v3' || preset === 'nw_ssh_cli';
   const isBrocade = preset === 'brocade_fos_rest' || preset === 'brocade_ssh_cli';
   const isWin = preset === 'win_ps_cim' || preset === 'win_native_cli';
@@ -147,6 +162,49 @@ function buildCommandsFileContent(
   let lines: string[] = [];
 
   const formatLine = (cmd: CollectionCommand, pathStr: string) => {
+    if (isCommvault) {
+      if (effectiveMethod === 'commvault_rest') {
+        return cmd.apiPathSuffix ?? `${cmd.targetFileName}|${pathStr}`;
+      }
+      return `${cmd.targetFileName}|${pathStr}`;
+    }
+    if (isPpdm) {
+      return cmd.apiPathSuffix ?? `${cmd.targetFileName}|${pathStr}|${cmd.isExtended ? 'true' : 'false'}`;
+    }
+    if (isPowerMax) {
+      if (effectiveMethod === 'powermax_rest') {
+        return cmd.apiPathSuffix ?? `per_sid|${cmd.targetFileName}|${pathStr}|false`;
+      }
+      return `${cmd.targetFileName}|${pathStr}`;
+    }
+    if (isOneFs) {
+      if (effectiveMethod === 'onefs_rest') {
+        const spec = cmd.apiPathSuffix ?? `${cmd.targetFileName}|${pathStr}|false|false`;
+        return spec;
+      }
+      return `${cmd.targetFileName}|${pathStr}`;
+    }
+    if (isPve) {
+      if (effectiveMethod === 'pve_rest') {
+        const spec = cmd.apiPathSuffix ?? `cluster|${cmd.targetFileName}|${pathStr}|false`;
+        return spec;
+      }
+      return `${cmd.targetFileName}|${pathStr}`;
+    }
+    if (isDd) {
+      if (effectiveMethod === 'dd_rest') {
+        const spec = cmd.apiPathSuffix ?? `${pathStr}|true|false`;
+        return `${cmd.targetFileName}|${spec}`;
+      }
+      return `${cmd.targetFileName}|${pathStr}`;
+    }
+    if (isVeeam) {
+      if (effectiveMethod === 'veeam_rest') {
+        const spec = cmd.apiPathSuffix ?? `${pathStr}|true|false`;
+        return `${cmd.targetFileName}|${spec}`;
+      }
+      return `${cmd.targetFileName}|${pathStr}`;
+    }
     if (isIbmSv) {
       if (effectiveMethod === 'ibm_sv_rest') {
         const spec = cmd.apiPathSuffix ?? `${cmd.targetFileName.replace(/\.json$/, '')}|{}`;
@@ -235,7 +293,33 @@ function buildCommandsFileContent(
     lines = matchingCmds.map((cmd) => formatLine(cmd, cmd.commandOrPath));
   }
 
-  const fileName = isMsa
+  const fileName = isCommvault
+    ? effectiveMethod === 'commvault_rest'
+      ? 'commvault_endpoints.txt'
+      : 'commvault_qcommands.txt'
+    : isPpdm
+    ? 'ppdm_endpoints.txt'
+    : isPowerMax
+    ? effectiveMethod === 'powermax_rest'
+      ? 'powermax_endpoints.txt'
+      : 'symapi_commands.txt'
+    : isOneFs
+    ? effectiveMethod === 'onefs_rest'
+      ? 'onefs_endpoints.txt'
+      : 'onefs_cli_commands.txt'
+    : isPve
+    ? effectiveMethod === 'pve_rest'
+      ? 'proxmox_endpoints.txt'
+      : 'proxmox_pvesh_paths.txt'
+    : isDd
+    ? effectiveMethod === 'dd_rest'
+      ? 'dd_endpoints.txt'
+      : 'dd_cli_commands.txt'
+    : isVeeam
+    ? effectiveMethod === 'veeam_rest'
+      ? 'veeam_endpoints.txt'
+      : 'veeam_ps_commands.txt'
+    : isMsa
     ? effectiveMethod === 'msa_native_api'
       ? 'msa_endpoints.txt'
       : 'msa_cli_commands.txt'
@@ -287,8 +371,33 @@ function buildCommandsFileContent(
                 ? 'pure_endpoints.txt'
                 : 'pure_cli_commands.txt';
 
-  const formatDesc =
-    effectiveMethod === 'msa_native_api' || effectiveMethod === 'me_native_api'
+  const formatDesc = isCommvault
+    ? effectiveMethod === 'commvault_rest'
+      ? 'output_filename|endpoint_path'
+      : 'output_filename|qlist_command'
+    : isPpdm
+    ? 'output_filename|endpoint_path|optional_bool'
+    : isPowerMax
+    ? effectiveMethod === 'powermax_rest'
+      ? 'scope|output_filename|endpoint_path|optional_bool'
+      : 'output_filename|symcli_command'
+    : isOneFs
+    ? effectiveMethod === 'onefs_rest'
+      ? 'output_filename|papi_path|zone_scoped_bool|optional_bool'
+      : 'output_filename|isi_cli_command'
+    : isPve
+    ? effectiveMethod === 'pve_rest'
+      ? 'scope|output_filename|api_path|optional_bool'
+      : 'output_filename|pvesh_get_command'
+    : isDd
+    ? effectiveMethod === 'dd_rest'
+      ? 'output_filename|endpoint_path|paginated_bool|optional_bool'
+      : 'output_filename|ddos_cli_command'
+    : isVeeam
+    ? effectiveMethod === 'veeam_rest'
+      ? 'output_filename|endpoint_path|paginated_bool|optional_403_bool'
+      : 'output_filename|powershell_cmdlet'
+    : effectiveMethod === 'msa_native_api' || effectiveMethod === 'me_native_api'
       ? 'output_filename|show_subpath'
       : isMsa
         ? 'output_filename|msa_show_command'
@@ -347,6 +456,380 @@ function buildCommandsFileContent(
   ].join('\n');
 
   return { fileName, content: header, count: lines.length };
+}
+
+function getVeeamRestRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_veeam_api.py',
+    content: `#!/usr/bin/env python3
+"""
+InfraBlueprint — Veeam Backup & Replication (v12.3 / v13.x) REST API Collector
+Transport : HTTPS TCP 9419 (Python 3 stdlib only — zero third-party packages)
+Auth      : POST /api/oauth2/token (grant_type=password / refresh_token)
+Header    : Mandatory x-api-version on EVERY call (1.3-rev2 default, auto-fallback to 1.2-rev1)
+Logout    : Mandatory POST /api/oauth2/logout inside finally: block
+RBAC      : Veeam Backup Viewer (handles HTTP 403 gracefully on optional admin endpoints)
+"""
+
+import argparse
+import datetime
+import getpass
+import json
+import os
+import ssl
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+
+
+def make_ssl_context(insecure: bool) -> ssl.SSLContext:
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return ctx
+
+
+def http_json(
+    url: str,
+    method: str = "GET",
+    headers: dict | None = None,
+    data: bytes | None = None,
+    ctx: ssl.SSLContext | None = None,
+    timeout: int = 60,
+):
+    req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
+    try:
+        with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+            return resp.status, json.loads(raw) if raw.strip() else {}
+    except urllib.error.HTTPError as err:
+        raw = err.read().decode("utf-8", errors="replace")
+        try:
+            body = json.loads(raw) if raw.strip() else {"message": str(err)}
+        except json.JSONDecodeError:
+            body = {"raw_error": raw, "message": str(err)}
+        return err.code, body
+
+
+def authenticate(base_url: str, api_version: str, user: str, password: str, ctx: ssl.SSLContext):
+    url = f"{base_url}/api/oauth2/token"
+    form = urllib.parse.urlencode(
+        {"grant_type": "password", "username": user, "password": password}
+    ).encode("utf-8")
+    headers = {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Accept": "application/json",
+        "x-api-version": api_version,
+    }
+    status, body = http_json(url, method="POST", headers=headers, data=form, ctx=ctx)
+    if status == 400 and api_version != "1.2-rev1":
+        print(f"[INFO] API version {api_version} rejected (HTTP 400); probing fallback 1.2-rev1...")
+        headers["x-api-version"] = "1.2-rev1"
+        status, body = http_json(url, method="POST", headers=headers, data=form, ctx=ctx)
+        if status == 200:
+            api_version = "1.2-rev1"
+    if status != 200 or "access_token" not in body:
+        raise RuntimeError(f"OAuth2 login failed (HTTP {status}): {body}")
+    return body["access_token"], body.get("refresh_token", ""), api_version, time.time()
+
+
+def refresh_access_token(
+    base_url: str, api_version: str, refresh_token: str, ctx: ssl.SSLContext
+):
+    url = f"{base_url}/api/oauth2/token"
+    form = urllib.parse.urlencode(
+        {"grant_type": "refresh_token", "refresh_token": refresh_token}
+    ).encode("utf-8")
+    headers = {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Accept": "application/json",
+        "x-api-version": api_version,
+    }
+    status, body = http_json(url, method="POST", headers=headers, data=form, ctx=ctx)
+    if status != 200 or "access_token" not in body:
+        raise RuntimeError(f"OAuth2 refresh failed (HTTP {status}): {body}")
+    return body["access_token"], body.get("refresh_token", refresh_token), time.time()
+
+
+def logout(base_url: str, api_version: str, token: str, ctx: ssl.SSLContext):
+    url = f"{base_url}/api/oauth2/logout"
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Accept": "application/json",
+        "x-api-version": api_version,
+    }
+    status, _ = http_json(url, method="POST", headers=headers, data=b"", ctx=ctx)
+    print(f"[INFO] OAuth2 logout complete (HTTP {status}).")
+
+
+def load_manifest(path: str):
+    entries = []
+    with open(path, "r", encoding="utf-8") as fh:
+        for raw in fh:
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = [p.strip() for p in line.split("|")]
+            if len(parts) < 2:
+                continue
+            out_file = parts[0]
+            endpoint = parts[1]
+            paginated = (parts[2].lower() == "true") if len(parts) > 2 else False
+            optional_403 = (parts[3].lower() == "true") if len(parts) > 3 else False
+            entries.append((out_file, endpoint, paginated, optional_403))
+    return entries
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Veeam Backup & Replication Read-Only REST API Collector (HTTPS TCP 9419)"
+    )
+    parser.add_argument("--host", required=True, help="VBR server IP or FQDN (e.g. 192.0.2.120)")
+    parser.add_argument("--port", type=int, default=9419, help="VBR REST API port (default: 9419)")
+    parser.add_argument("--api-version", default="1.3-rev2", help="x-api-version header (default: 1.3-rev2)")
+    parser.add_argument("--days", type=int, default=7, help="Session lookback days (default: 7)")
+    parser.add_argument("--endpoints", default="veeam_endpoints.txt", help="Endpoint manifest file")
+    parser.add_argument("--user", default=os.environ.get("VBR_USER", ""), help="VBR username (or env VBR_USER)")
+    parser.add_argument("--insecure", action="store_true", help="Skip TLS certificate verification")
+    parser.add_argument("--test", action="store_true", help="Dry-run: login, query /api/v1/serverInfo, logout")
+    args = parser.parse_args()
+
+    user = args.user or input("VBR Username (e.g. CORP\\\\svc_veeam_ro): ").strip()
+    password = os.environ.get("VBR_PASS") or getpass.getpass("VBR Password: ")
+
+    base_url = f"https://{args.host}:{args.port}"
+    ctx = make_ssl_context(args.insecure)
+    token = ""
+    refresh_token = ""
+    api_version = args.api_version
+    token_ts = 0.0
+
+    try:
+        token, refresh_token, api_version, token_ts = authenticate(
+            base_url, api_version, user, password, ctx
+        )
+        print(f"[OK] Authenticated to {base_url} using x-api-version: {api_version}")
+
+        def ensure_fresh_token(force: bool = False):
+            nonlocal token, refresh_token, token_ts
+            if refresh_token and (force or (time.time() - token_ts) > 600):
+                print("[INFO] Refreshing OAuth2 Bearer token...")
+                token, refresh_token, token_ts = refresh_access_token(
+                    base_url, api_version, refresh_token, ctx
+                )
+
+        def fetch_one(endpoint_path: str):
+            ensure_fresh_token(False)
+            headers = {
+                "Authorization": f"Bearer {token}",
+                "Accept": "application/json",
+                "x-api-version": api_version,
+            }
+            status, body = http_json(f"{base_url}{endpoint_path}", headers=headers, ctx=ctx)
+            if status == 401 and refresh_token:
+                ensure_fresh_token(True)
+                headers["Authorization"] = f"Bearer {token}"
+                status, body = http_json(f"{base_url}{endpoint_path}", headers=headers, ctx=ctx)
+            return status, body
+
+        if args.test:
+            status, info = fetch_one("/api/v1/serverInfo")
+            print(f"[TEST] GET /api/v1/serverInfo -> HTTP {status}")
+            print(json.dumps(info, indent=2))
+            return 0 if status == 200 else 1
+
+        now_utc = datetime.datetime.now(datetime.timezone.utc)
+        days_ago_iso = (now_utc - datetime.timedelta(days=args.days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        ts_slug = now_utc.strftime("%Y%m%d_%H%M%S")
+        out_dir = f"veeam_vbr_raw_{args.host.replace(':', '_')}_{ts_slug}"
+        os.makedirs(out_dir, exist_ok=True)
+
+        manifest_log = []
+        entries = load_manifest(args.endpoints)
+        for out_file, raw_ep, paginated, optional_403 in entries:
+            ep = raw_ep.replace("{DAYS_AGO_ISO}", urllib.parse.quote(days_ago_iso, safe=""))
+            if not paginated:
+                status, payload = fetch_one(ep)
+                if status == 403 and optional_403:
+                    print(f"[WARN] HTTP 403 (RBAC) on optional endpoint {ep} -> saved raw 403 payload")
+                elif status != 200:
+                    print(f"[WARN] HTTP {status} on {ep}")
+                with open(os.path.join(out_dir, out_file), "w", encoding="utf-8") as fh:
+                    json.dump(payload, fh, indent=2)
+                manifest_log.append({"file": out_file, "endpoint": ep, "httpStatus": status, "paginated": False})
+                continue
+
+            # Paginated collection loop (?skip=<n>&limit=200)
+            all_rows = []
+            skip = 0
+            limit = 200
+            last_status = 200
+            last_payload = {}
+            while True:
+                sep = "&" if "?" in ep else "?"
+                paged_ep = f"{ep}{sep}skip={skip}&limit={limit}"
+                status, payload = fetch_one(paged_ep)
+                last_status = status
+                last_payload = payload
+                if status == 403 and optional_403:
+                    print(f"[WARN] HTTP 403 (RBAC) on optional endpoint {ep} -> saved raw 403 payload")
+                    break
+                if status != 200 or not isinstance(payload, dict) or "data" not in payload:
+                    print(f"[WARN] HTTP {status} on {paged_ep}")
+                    break
+                page_rows = payload.get("data") or []
+                all_rows.extend(page_rows)
+                pg = payload.get("pagination") or {}
+                total = int(pg.get("total", len(all_rows)))
+                count = int(pg.get("count", len(page_rows)))
+                if count == 0 or (skip + count) >= total:
+                    break
+                skip += count
+
+            final_obj = (
+                {"data": all_rows, "pagination": {"total": len(all_rows), "count": len(all_rows), "skip": 0, "limit": limit}}
+                if last_status == 200
+                else last_payload
+            )
+            with open(os.path.join(out_dir, out_file), "w", encoding="utf-8") as fh:
+                json.dump(final_obj, fh, indent=2)
+            manifest_log.append(
+                {"file": out_file, "endpoint": ep, "httpStatus": last_status, "paginated": True, "records": len(all_rows)}
+            )
+
+        with open(os.path.join(out_dir, "collection-date.json"), "w", encoding="utf-8") as fh:
+            json.dump(
+                {
+                    "collectedAtUtc": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "targetHost": args.host,
+                    "port": args.port,
+                    "apiVersionUsed": api_version,
+                    "lookbackDays": args.days,
+                },
+                fh,
+                indent=2,
+            )
+        with open(os.path.join(out_dir, "collection_manifest.json"), "w", encoding="utf-8") as fh:
+            json.dump(manifest_log, fh, indent=2)
+
+        zip_path = f"{out_dir}.zip"
+        with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for fname in sorted(os.listdir(out_dir)):
+                zf.write(os.path.join(out_dir, fname), arcname=fname)
+        print(f"[DONE] Bundle created: {zip_path} ({len(manifest_log)} endpoints)")
+        return 0
+    finally:
+        if token:
+            try:
+                logout(base_url, api_version, token, ctx)
+            except Exception as exc:
+                print(f"[WARN] Logout cleanup error: {exc}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+`,
+  };
+}
+
+function getVeeamPsRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_veeam_ps.ps1',
+    content: `<#
+.SYNOPSIS
+  InfraBlueprint — Veeam Backup & Replication PowerShell Fallback Collector (Windows VBR Only)
+.DESCRIPTION
+  Imports Veeam.Backup.PowerShell, connects via Connect-VBRServer, executes read-only Get-VBR*
+  cmdlets from veeam_ps_commands.txt, writes UTF-8 JSON (-Depth 4), disconnects inside finally {},
+  and packages outputs into a timestamped ZIP archive.
+  Note: Linux VSA (v13+) does not host Windows PowerShell locally — run from a Windows Remote
+  Console jump host or use Method #1 (VBR REST API TCP 9419).
+#>
+[CmdletBinding()]
+param(
+    [string]$Server = "localhost",
+    [int]$Days = 7,
+    [string]$CommandsFile = "veeam_ps_commands.txt",
+    [switch]$TestOnly
+)
+
+$ErrorActionPreference = "Stop"
+Import-Module Veeam.Backup.PowerShell -ErrorAction Stop
+
+$ts = (Get-Date).ToUniversalTime().ToString("yyyyMMdd_HHmmss")
+$outDir = Join-Path (Get-Location) ("veeam_vbr_ps_" + ($Server -replace '[^a-zA-Z0-9._-]', '_') + "_" + $ts)
+$connected = $false
+
+try {
+    Write-Host "[INFO] Connecting to VBR Server: $Server"
+    Connect-VBRServer -Server $Server
+    $connected = $true
+
+    if ($TestOnly) {
+        $servers = Get-VBRServer | Select-Object Name, Type
+        Write-Host "[TEST] Connected cleanly. Managed servers discovered: $(@($servers).Count)"
+        $servers | Format-Table -AutoSize
+        return
+    }
+
+    New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+    $manifest = @()
+
+    Get-Content -Path $CommandsFile | ForEach-Object {
+        $line = $_.Trim()
+        if (-not $line -or $line.StartsWith("#")) { return }
+        $parts = $line -split "\\|", 2
+        if ($parts.Count -lt 2) { return }
+        $outFile = $parts[0].Trim()
+        $cmdText = $parts[1].Trim()
+        $targetPath = Join-Path $outDir $outFile
+
+        try {
+            Write-Host "[RUN] $outFile"
+            $result = Invoke-Expression $cmdText
+            $json = $result | ConvertTo-Json -Depth 4
+            if (-not $json) { $json = "[]" }
+            [System.IO.File]::WriteAllText($targetPath, $json, [System.Text.UTF8Encoding]::new($false))
+            $manifest += [PSCustomObject]@{ File = $outFile; Status = "OK"; Command = $cmdText }
+        }
+        catch {
+            Write-Warning "[WARN] $outFile failed: $($_.Exception.Message)"
+            $errJson = @{ error = $_.Exception.Message; command = $cmdText } | ConvertTo-Json -Depth 2
+            [System.IO.File]::WriteAllText($targetPath, $errJson, [System.Text.UTF8Encoding]::new($false))
+            $manifest += [PSCustomObject]@{ File = $outFile; Status = "ERROR"; Message = $_.Exception.Message }
+        }
+    }
+
+    $meta = @{
+        collectedAtUtc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+        targetServer   = $Server
+        lookbackDays   = $Days
+        method         = "Veeam.Backup.PowerShell"
+    } | ConvertTo-Json -Depth 2
+    [System.IO.File]::WriteAllText((Join-Path $outDir "collection-date.json"), $meta, [System.Text.UTF8Encoding]::new($false))
+    [System.IO.File]::WriteAllText((Join-Path $outDir "collection_manifest.json"), ($manifest | ConvertTo-Json -Depth 3), [System.Text.UTF8Encoding]::new($false))
+
+    $zipPath = "$outDir.zip"
+    Compress-Archive -Path (Join-Path $outDir "*") -DestinationPath $zipPath -Force
+    Write-Host "[DONE] PowerShell collection bundle created: $zipPath"
+}
+finally {
+    if ($connected) {
+        try {
+            Disconnect-VBRServer
+            Write-Host "[INFO] Disconnected from VBR Server."
+        }
+        catch {
+            Write-Warning "[WARN] Disconnect-VBRServer error: $($_.Exception.Message)"
+        }
+    }
+}
+`,
+  };
 }
 
 function getRestRunner(lang: ScriptLanguage): { fileName: string; content: string } {
@@ -4316,11 +4799,1289 @@ fi
   };
 }
 
+function getOneFsRestRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_onefs_api.py',
+    content: `#!/usr/bin/env python3
+"""
+Dell PowerScale / Isilon (OneFS 9.15 / 9.10 / 9.7 LTS / 9.5) — Read-Only PAPI Collector (HTTPS TCP 8080)
+Zero external dependencies (Python 3 stdlib only).
+Auth: POST /session/1/session -> isisessid cookie + X-CSRF-Token -> GET /platform/* (?zone= + ?resume=) -> DELETE /session/1/session in finally:.
+"""
+import argparse
+import datetime
+import getpass
+import http.cookiejar
+import json
+import os
+import ssl
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+
+
+def make_opener(insecure: bool):
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    cj = http.cookiejar.CookieJar()
+    return urllib.request.build_opener(
+        urllib.request.HTTPCookieProcessor(cj),
+        urllib.request.HTTPSHandler(context=ctx),
+    ), cj
+
+
+def api_request(opener, url: str, method: str = "GET", headers=None, body=None, timeout: int = 30):
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
+    with opener.open(req, timeout=timeout) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        return resp.status, dict(resp.headers), json.loads(raw) if raw.strip() else {}
+
+
+def fetch_with_resume(opener, base_url: str, path: str, headers: dict):
+    status, _, payload = api_request(opener, f"{base_url}{path}", headers=headers)
+    resume = payload.get("resume")
+    if not resume:
+        return status, payload
+
+    list_key = next((k for k, v in payload.items() if isinstance(v, list)), None)
+    base_no_query = path.split("?")[0]
+    while resume:
+        next_url = f"{base_url}{base_no_query}?resume={urllib.parse.quote(str(resume))}"
+        _, _, page_data = api_request(opener, next_url, headers=headers)
+        if list_key and isinstance(page_data.get(list_key), list):
+            payload[list_key].extend(page_data[list_key])
+        resume = page_data.get("resume")
+    payload["resume"] = None
+    return 200, payload
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Dell PowerScale OneFS Read-Only PAPI Collector (:8080)")
+    parser.add_argument("--host", required=True, help="PowerScale SmartConnect/Management IP (e.g. 192.0.2.90)")
+    parser.add_argument("--port", type=int, default=8080, help="OneFS PAPI port (default: 8080, NOT 443)")
+    parser.add_argument("--user", default="collector_ro", help="Read-only OneFS user (CollectorRO role)")
+    parser.add_argument("--endpoints", default="onefs_endpoints.txt", help="Path to File 1 endpoints list")
+    parser.add_argument("--insecure", action="store_true", help="Allow self-signed TLS certificates")
+    parser.add_argument("--test", action="store_true", help="Pre-assessment check: session auth -> /platform/3/cluster/config -> logout")
+    args = parser.parse_args()
+
+    password = os.environ.get("ONEFS_PASSWORD") or getpass.getpass(f"Password for {args.user}@{args.host}: ")
+    base_url = f"https://{args.host}:{args.port}"
+    opener, cj = make_opener(args.insecure)
+    csrf_token = None
+    logged_in = False
+    collected = {}
+    manifest = []
+
+    try:
+        api_request(
+            opener,
+            f"{base_url}/session/1/session",
+            method="POST",
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+            body={"username": args.user, "password": password, "services": ["platform"]},
+        )
+        logged_in = True
+        for cookie in cj:
+            if cookie.name == "isicsrf":
+                csrf_token = cookie.value
+                break
+
+        auth_headers = {"Accept": "application/json", "Referer": base_url}
+        if csrf_token:
+            auth_headers["X-CSRF-Token"] = csrf_token
+
+        if args.test:
+            _, _, cfg = api_request(opener, f"{base_url}/platform/3/cluster/config", headers=auth_headers)
+            print(f"[OK] Connected to PowerScale {cfg.get('name')} ({cfg.get('onefs_version', {}).get('release')})")
+            return
+
+        _, zones_payload = fetch_with_resume(opener, base_url, "/platform/3/zones", auth_headers)
+        collected["access_zones.json"] = zones_payload
+        zone_names = [z["name"] for z in zones_payload.get("zones", [])] or ["System"]
+
+        with open(args.endpoints, "r", encoding="utf-8") as fh:
+            lines = [ln.strip() for ln in fh if ln.strip() and not ln.strip().startswith("#")]
+
+        for line in lines:
+            parts = line.split("|")
+            out_file = parts[0].strip()
+            ep_path = parts[1].strip()
+            zone_scoped = parts[2].strip().lower() == "true" if len(parts) > 2 else False
+            optional = parts[3].strip().lower() == "true" if len(parts) > 3 else False
+
+            if zone_scoped or "{ZONE}" in ep_path:
+                merged_items = []
+                list_key = None
+                for zname in zone_names:
+                    zpath = ep_path.replace("{ZONE}", urllib.parse.quote(zname))
+                    try:
+                        _, zpayload = fetch_with_resume(opener, base_url, zpath, auth_headers)
+                        if list_key is None:
+                            list_key = next((k for k, v in zpayload.items() if isinstance(v, list)), "items")
+                        for item in zpayload.get(list_key, []):
+                            if isinstance(item, dict) and "zone" not in item:
+                                item["zone"] = zname
+                            merged_items.append(item)
+                    except urllib.error.HTTPError as exc:
+                        manifest.append({"file": out_file, "path": zpath, "status": exc.code, "result": "skipped"})
+                collected[out_file] = {list_key or "items": merged_items, "zones_queried": zone_names}
+                manifest.append({"file": out_file, "path": ep_path, "status": 200, "result": "ok", "zones": len(zone_names)})
+            else:
+                try:
+                    status, payload = fetch_with_resume(opener, base_url, ep_path, auth_headers)
+                    collected[out_file] = payload
+                    manifest.append({"file": out_file, "path": ep_path, "status": status, "result": "ok"})
+                except urllib.error.HTTPError as exc:
+                    manifest.append({"file": out_file, "path": ep_path, "status": exc.code, "result": "skipped" if optional or exc.code in (403, 404) else "error"})
+
+        ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        collected["collection-date.json"] = {"collected_utc": ts, "host": args.host, "port": args.port}
+        collected["collection_manifest.json"] = {
+            "collector": "collect_onefs_api.py",
+            "host": args.host,
+            "port": args.port,
+            "collected_utc": ts,
+            "zones_discovered": zone_names,
+            "results": manifest,
+        }
+        zip_name = f"dell_powerscale_raw_{args.host.replace(':', '_')}_{ts}.zip"
+        with zipfile.ZipFile(zip_name, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for fname, obj in collected.items():
+                zf.writestr(fname, json.dumps(obj, indent=2) + "\\n")
+        print(f"[DONE] Archive written: {zip_name} ({len(collected)} files)")
+    finally:
+        if logged_in:
+            try:
+                logout_headers = {"Referer": base_url}
+                if csrf_token:
+                    logout_headers["X-CSRF-Token"] = csrf_token
+                api_request(opener, f"{base_url}/session/1/session", method="DELETE", headers=logout_headers)
+                print("[LOGOUT] PAPI session closed via DELETE /session/1/session")
+            except Exception as exc:
+                print(f"[WARN] Session logout failed: {exc}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()
+`,
+  };
+}
+
+function getOneFsCliRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_onefs_ssh.sh',
+    content: `#!/usr/bin/env bash
+# Dell PowerScale / Isilon OneFS — Read-Only SSH CLI Fallback Collector (TCP 22)
+# Uses native isi ... --format=json across all Access Zones.
+set -euo pipefail
+
+HOST=""
+USER_NAME="collector_ro"
+CMD_FILE="onefs_cli_commands.txt"
+TEST_ONLY=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --host) HOST="$2"; shift 2 ;;
+    --user) USER_NAME="$2"; shift 2 ;;
+    --commands) CMD_FILE="$2"; shift 2 ;;
+    --test) TEST_ONLY=1; shift ;;
+    *) echo "Unknown arg: $1" >&2; exit 1 ;;
+  esac
+done
+
+if [[ -z "$HOST" ]]; then
+  echo "Usage: $0 --host <ONEFS_IP> [--user collector_ro] [--commands onefs_cli_commands.txt] [--test]" >&2
+  exit 1
+fi
+
+SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new)
+
+if [[ "$TEST_ONLY" -eq 1 ]]; then
+  ssh "\${SSH_OPTS[@]}" "\${USER_NAME}@\${HOST}" "isi version; isi zone zones list --format=json"
+  exit 0
+fi
+
+TS="$(date -u +%Y%m%dT%H%M%SZ)"
+OUT_DIR="dell_powerscale_cli_\${HOST}_\${TS}"
+mkdir -p "$OUT_DIR"
+printf '{"collected_utc":"%s","host":"%s","method":"ssh_cli"}\n' "$TS" "$HOST" > "$OUT_DIR/collection-date.json"
+
+while IFS='|' read -r OUT_FILE CLI_CMD; do
+  [[ -z "\${OUT_FILE// }" || "$OUT_FILE" == \#* ]] && continue
+  RUN_CMD="\${CLI_CMD//\\{ZONE\\}/System}"
+  echo "[RUN]  $OUT_FILE <- $RUN_CMD"
+  ssh "\${SSH_OPTS[@]}" "\${USER_NAME}@\${HOST}" "$RUN_CMD" > "$OUT_DIR/$OUT_FILE" 2>&1 || true
+done < "$CMD_FILE"
+
+printf '{"collector":"collect_onefs_ssh.sh","host":"%s","collected_utc":"%s"}\n' "$HOST" "$TS" > "$OUT_DIR/collection_manifest.json"
+if command -v zip >/dev/null 2>&1; then
+  zip -r "\${OUT_DIR}.zip" "$OUT_DIR" >/dev/null
+  echo "[DONE] Archive ready: \${OUT_DIR}.zip"
+else
+  tar -czf "\${OUT_DIR}.tar.gz" "$OUT_DIR"
+  echo "[DONE] Archive ready: \${OUT_DIR}.tar.gz"
+fi
+`,
+  };
+}
+
+function getPveRestRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_proxmox_api.py',
+    content: `#!/usr/bin/env python3
+"""
+Proxmox VE (9.x / 8.x / 7.x) — Read-Only REST API Collector (HTTPS TCP 8006)
+Zero external dependencies (Python 3 stdlib only).
+Auth: Stateless Authorization: PVEAPIToken=<user>@<realm>!<tokenid>=<secret> (PVEAuditor role, --privsep 0).
+"""
+import argparse
+import datetime
+import getpass
+import json
+import os
+import ssl
+import urllib.error
+import urllib.request
+import zipfile
+
+
+def make_ssl_context(insecure: bool) -> ssl.SSLContext:
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return ctx
+
+
+def api_get(url: str, headers: dict, ctx, timeout: int = 30):
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        return resp.status, json.loads(raw) if raw.strip() else {}
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Proxmox VE Read-Only REST Collector (:8006)")
+    parser.add_argument("--host", required=True, help="Any Proxmox VE node IP/FQDN (e.g. 192.0.2.70)")
+    parser.add_argument("--port", type=int, default=8006, help="Proxmox VE API port (default: 8006)")
+    parser.add_argument("--token-id", default="collector_ro@pve!infra_ro", help="PVE API Token ID")
+    parser.add_argument("--endpoints", default="proxmox_endpoints.txt", help="Path to File 1 endpoints list")
+    parser.add_argument("--insecure", action="store_true", help="Allow self-signed TLS certificates")
+    parser.add_argument("--test", action="store_true", help="Pre-assessment check: /version + /cluster/resources")
+    args = parser.parse_args()
+
+    secret = os.environ.get("PVE_TOKEN_SECRET") or getpass.getpass(f"API Token Secret for {args.token_id}: ")
+    base_url = f"https://{args.host}:{args.port}/api2/json"
+    headers = {"Authorization": f"PVEAPIToken={args.token_id}={secret}", "Accept": "application/json"}
+    ctx = make_ssl_context(args.insecure)
+
+    if args.test:
+        _, ver = api_get(f"{base_url}/version", headers, ctx)
+        _, res = api_get(f"{base_url}/cluster/resources", headers, ctx)
+        print(f"[OK] Proxmox VE {ver.get('data', {}).get('version')} — {len(res.get('data', []))} cluster resources discovered")
+        return
+
+    with open(args.endpoints, "r", encoding="utf-8") as fh:
+        lines = [ln.strip() for ln in fh if ln.strip() and not ln.strip().startswith("#")]
+
+    collected = {}
+    manifest = []
+
+    _, nodes_payload = api_get(f"{base_url}/nodes", headers, ctx)
+    collected["nodes.json"] = nodes_payload
+    online_nodes = [n["node"] for n in nodes_payload.get("data", []) if n.get("status") == "online"]
+
+    for line in lines:
+        parts = line.split("|")
+        scope = parts[0].strip()
+        out_file = parts[1].strip()
+        ep_path = parts[2].strip()
+        optional = parts[3].strip().lower() == "true" if len(parts) > 3 else False
+
+        if scope == "cluster":
+            try:
+                status, payload = api_get(f"{base_url}{ep_path}", headers, ctx)
+                collected[out_file] = payload
+                manifest.append({"file": out_file, "path": ep_path, "status": status, "result": "ok"})
+            except urllib.error.HTTPError as exc:
+                manifest.append({"file": out_file, "path": ep_path, "status": exc.code, "result": "skipped" if optional or exc.code in (403, 404, 501) else "error"})
+        elif scope == "per_node":
+            per_node_results = []
+            for node in online_nodes:
+                node_path = ep_path.replace("{node}", node)
+                try:
+                    _, payload = api_get(f"{base_url}{node_path}", headers, ctx)
+                    per_node_results.append({"node": node, "data": payload.get("data")})
+                except urllib.error.HTTPError as exc:
+                    manifest.append({"file": out_file, "path": node_path, "status": exc.code, "result": "skipped"})
+            collected[out_file] = {"data": per_node_results}
+            manifest.append({"file": out_file, "path": ep_path, "status": 200, "result": "ok", "nodes": len(per_node_results)})
+        elif scope == "per_vm":
+            vm_results = []
+            for node in online_nodes:
+                kind = "lxc" if "/lxc/" in ep_path else "qemu"
+                try:
+                    _, vm_list = api_get(f"{base_url}/nodes/{node}/{kind}", headers, ctx)
+                    for vm in vm_list.get("data", []):
+                        vmid = vm.get("vmid")
+                        if "/agent/" in ep_path and vm.get("status") != "running":
+                            continue
+                        vm_path = ep_path.replace("{node}", node).replace("{vmid}", str(vmid))
+                        try:
+                            _, payload = api_get(f"{base_url}{vm_path}", headers, ctx)
+                            vm_results.append({"node": node, "vmid": vmid, "data": payload.get("data")})
+                        except urllib.error.HTTPError:
+                            continue
+                except urllib.error.HTTPError:
+                    continue
+            collected[out_file] = {"data": vm_results}
+            manifest.append({"file": out_file, "path": ep_path, "status": 200, "result": "ok", "items": len(vm_results)})
+
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    collected["collection-date.json"] = {"collected_utc": ts, "host": args.host, "port": args.port}
+    collected["collection_manifest.json"] = {
+        "collector": "collect_proxmox_api.py",
+        "host": args.host,
+        "port": args.port,
+        "collected_utc": ts,
+        "online_nodes": online_nodes,
+        "results": manifest,
+    }
+    zip_name = f"proxmox_ve_raw_{args.host.replace(':', '_')}_{ts}.zip"
+    with zipfile.ZipFile(zip_name, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for fname, obj in collected.items():
+            zf.writestr(fname, json.dumps(obj, indent=2) + "\\n")
+    print(f"[DONE] Archive written: {zip_name} ({len(collected)} files)")
+
+
+if __name__ == "__main__":
+    main()
+`,
+  };
+}
+
+function getPveCliRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_proxmox_pvesh.sh',
+    content: `#!/usr/bin/env bash
+# Proxmox VE (9.x / 8.x / 7.x) — Read-Only SSH pvesh Fallback Collector (TCP 22)
+# Uses pvesh get <path> --output-format json (exact same schema as :8006 REST API).
+set -euo pipefail
+
+HOST=""
+USER_NAME="root"
+CMD_FILE="proxmox_pvesh_paths.txt"
+TEST_ONLY=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --host) HOST="$2"; shift 2 ;;
+    --user) USER_NAME="$2"; shift 2 ;;
+    --commands) CMD_FILE="$2"; shift 2 ;;
+    --test) TEST_ONLY=1; shift ;;
+    *) echo "Unknown arg: $1" >&2; exit 1 ;;
+  esac
+done
+
+if [[ -z "$HOST" ]]; then
+  echo "Usage: $0 --host <PVE_NODE_IP> [--user root] [--commands proxmox_pvesh_paths.txt] [--test]" >&2
+  exit 1
+fi
+
+SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new)
+
+if [[ "$TEST_ONLY" -eq 1 ]]; then
+  ssh "\${SSH_OPTS[@]}" "\${USER_NAME}@\${HOST}" "pvesh get /version --output-format json"
+  exit 0
+fi
+
+TS="$(date -u +%Y%m%dT%H%M%SZ)"
+OUT_DIR="proxmox_pvesh_\${HOST}_\${TS}"
+mkdir -p "$OUT_DIR"
+printf '{"collected_utc":"%s","host":"%s","method":"ssh_cli"}\n' "$TS" "$HOST" > "$OUT_DIR/collection-date.json"
+
+while IFS='|' read -r OUT_FILE PVESH_CMD; do
+  [[ -z "\${OUT_FILE// }" || "$OUT_FILE" == \#* ]] && continue
+  echo "[RUN]  $OUT_FILE <- $PVESH_CMD"
+  ssh "\${SSH_OPTS[@]}" "\${USER_NAME}@\${HOST}" "$PVESH_CMD" > "$OUT_DIR/$OUT_FILE" 2>&1 || true
+done < "$CMD_FILE"
+
+printf '{"collector":"collect_proxmox_pvesh.sh","host":"%s","collected_utc":"%s"}\n' "$HOST" "$TS" > "$OUT_DIR/collection_manifest.json"
+if command -v zip >/dev/null 2>&1; then
+  zip -r "\${OUT_DIR}.zip" "$OUT_DIR" >/dev/null
+  echo "[DONE] Archive ready: \${OUT_DIR}.zip"
+else
+  tar -czf "\${OUT_DIR}.tar.gz" "$OUT_DIR"
+  echo "[DONE] Archive ready: \${OUT_DIR}.tar.gz"
+fi
+`,
+  };
+}
+
+function getDdRestRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_dd_api.py',
+    content: `#!/usr/bin/env python3
+"""
+Dell PowerProtect Data Domain (DDPE & DDVE) — Read-Only REST API Collector (HTTPS TCP 3009)
+Zero external dependencies (Python 3 stdlib only).
+Auth: POST /rest/v1.0/auth -> X-DD-AUTH-TOKEN -> GET endpoints -> DELETE /rest/v1.0/auth in finally:.
+"""
+import argparse
+import datetime
+import getpass
+import json
+import os
+import ssl
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+
+
+def make_ssl_context(insecure: bool) -> ssl.SSLContext:
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return ctx
+
+
+def api_request(url: str, method: str = "GET", headers=None, body=None, ctx=None, timeout: int = 30):
+    data = json.dumps(body).encode("utf-8") if body is not None else None
+    req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)
+    with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        return resp.status, dict(resp.headers), json.loads(raw) if raw.strip() else {}
+
+
+def fetch_paginated(base_url: str, path: str, headers: dict, paginated: bool, ctx):
+    sep = "&" if "?" in path else "?"
+    if not paginated:
+        status, _, payload = api_request(f"{base_url}{path}", headers=headers, ctx=ctx)
+        return status, payload
+
+    page = 0
+    size = 100
+    merged = None
+    list_key = None
+    while True:
+        paged_url = f"{base_url}{path}{sep}page={page}&size={size}"
+        status, _, payload = api_request(paged_url, headers=headers, ctx=ctx)
+        if merged is None:
+            merged = payload
+            for k, v in payload.items():
+                if isinstance(v, list):
+                    list_key = k
+                    break
+        elif list_key and isinstance(payload.get(list_key), list):
+            merged[list_key].extend(payload[list_key])
+
+        pinfo = payload.get("paging_info") or {}
+        total_pages = int(pinfo.get("total_pages", 1) or 1)
+        current_page = int(pinfo.get("current_page", pinfo.get("page", page)) or page)
+        if current_page + 1 >= total_pages or total_pages <= 1:
+            break
+        page += 1
+
+    return 200, merged if merged is not None else {}
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Dell PowerProtect Data Domain Read-Only REST Collector (:3009)")
+    parser.add_argument("--host", required=True, help="Data Domain Management IP or FQDN (RFC 5737 e.g. 192.0.2.80)")
+    parser.add_argument("--port", type=int, default=3009, help="DDOS REST API port (default: 3009, NOT 443)")
+    parser.add_argument("--user", default="collector_ro", help="Read-only DDOS username (role: user)")
+    parser.add_argument("--endpoints", default="dd_endpoints.txt", help="Path to File 1 endpoints list")
+    parser.add_argument("--insecure", action="store_true", help="Allow self-signed TLS certificates")
+    parser.add_argument("--test", action="store_true", help="Pre-assessment check: auth -> /rest/v1.0/system -> logout")
+    args = parser.parse_args()
+
+    password = os.environ.get("DD_PASSWORD") or getpass.getpass(f"Password for {args.user}@{args.host}: ")
+    base_url = f"https://{args.host}:{args.port}"
+    ctx = make_ssl_context(args.insecure)
+    token = None
+    manifest = []
+    collected = {}
+
+    try:
+        # 1. Authenticate (POST /rest/v1.0/auth -> X-DD-AUTH-TOKEN)
+        _, resp_headers, _ = api_request(
+            f"{base_url}/rest/v1.0/auth",
+            method="POST",
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+            body={"username": args.user, "password": password},
+            ctx=ctx,
+        )
+        token = next((v for k, v in resp_headers.items() if k.lower() == "x-dd-auth-token"), None)
+        if not token:
+            raise RuntimeError("Authentication succeeded but X-DD-AUTH-TOKEN header was missing.")
+
+        auth_headers = {"X-DD-AUTH-TOKEN": token, "Accept": "application/json"}
+
+        if args.test:
+            _, _, sys_data = api_request(f"{base_url}/rest/v1.0/system", headers=auth_headers, ctx=ctx)
+            print(f"[OK] Connected to {sys_data.get('name')} ({sys_data.get('model')}) — {sys_data.get('version')}")
+            return
+
+        with open(args.endpoints, "r", encoding="utf-8") as fh:
+            lines = [ln.strip() for ln in fh if ln.strip() and not ln.strip().startswith("#")]
+
+        for line in lines:
+            parts = line.split("|")
+            out_file = parts[0].strip()
+            ep_path = parts[1].strip()
+            paginated = parts[2].strip().lower() == "true" if len(parts) > 2 else False
+            optional = parts[3].strip().lower() == "true" if len(parts) > 3 else False
+
+            try:
+                status, payload = fetch_paginated(base_url, ep_path, auth_headers, paginated, ctx)
+                collected[out_file] = payload
+                manifest.append({"file": out_file, "endpoint": ep_path, "status": status, "result": "ok"})
+                print(f"[OK]   {out_file} <- GET {ep_path}")
+            except urllib.error.HTTPError as exc:
+                # Automatic /rest/v2.0/ -> /rest/v1.0/ HTTP 404 fallback for older DDOS 7.x
+                if exc.code == 404 and "/rest/v2.0/" in ep_path:
+                    v1_path = ep_path.replace("/rest/v2.0/", "/rest/v1.0/")
+                    try:
+                        status, payload = fetch_paginated(base_url, v1_path, auth_headers, paginated, ctx)
+                        collected[out_file] = payload
+                        manifest.append({"file": out_file, "endpoint": v1_path, "status": status, "result": "v1_fallback"})
+                        print(f"[FALLBACK v1.0] {out_file} <- GET {v1_path}")
+                        continue
+                    except Exception as fb_exc:
+                        manifest.append({"file": out_file, "endpoint": ep_path, "status": exc.code, "result": "skipped", "error": str(fb_exc)})
+                else:
+                    manifest.append({"file": out_file, "endpoint": ep_path, "status": exc.code, "result": "skipped" if optional or exc.code in (403, 404) else "error", "error": str(exc)})
+                print(f"[WARN] {out_file} <- HTTP {exc.code} on {ep_path}")
+
+        ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        collected["collection-date.json"] = {"collected_utc": ts, "host": args.host, "port": args.port}
+        collected["collection_manifest.json"] = {
+            "collector": "collect_dd_api.py",
+            "host": args.host,
+            "port": args.port,
+            "collected_utc": ts,
+            "endpoints_processed": len(manifest),
+            "results": manifest,
+        }
+
+        zip_name = f"dell_dd_raw_{args.host.replace(':', '_')}_{ts}.zip"
+        with zipfile.ZipFile(zip_name, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for fname, obj in collected.items():
+                zf.writestr(fname, json.dumps(obj, indent=2) + "\\n")
+        print(f"[DONE] Archive written: {zip_name} ({len(collected)} files)")
+    finally:
+        # Mandatory session logout to prevent exhausting Data Domain concurrent REST session cap
+        if token:
+            try:
+                api_request(f"{base_url}/rest/v1.0/auth", method="DELETE", headers={"X-DD-AUTH-TOKEN": token}, ctx=ctx)
+                print("[LOGOUT] X-DD-AUTH-TOKEN revoked cleanly via DELETE /rest/v1.0/auth")
+            except Exception as logout_exc:
+                print(f"[WARN] Logout failed: {logout_exc}", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()
+`,
+  };
+}
+
+function getDdCliRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_dd_ssh.sh',
+    content: `#!/usr/bin/env bash
+# Dell PowerProtect Data Domain (DDPE & DDVE) — Read-Only SSH CLI Fallback Collector (TCP 22)
+# Role: user (read-only DDOS shell). Non-interactive single-command SSH loop.
+set -euo pipefail
+
+HOST=""
+USER_NAME="collector_ro"
+CMD_FILE="dd_cli_commands.txt"
+TEST_ONLY=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --host) HOST="$2"; shift 2 ;;
+    --user) USER_NAME="$2"; shift 2 ;;
+    --commands) CMD_FILE="$2"; shift 2 ;;
+    --test) TEST_ONLY=1; shift ;;
+    *) echo "Unknown arg: $1" >&2; exit 1 ;;
+  esac
+done
+
+if [[ -z "$HOST" ]]; then
+  echo "Usage: $0 --host <DD_IP_OR_FQDN> [--user collector_ro] [--commands dd_cli_commands.txt] [--test]" >&2
+  exit 1
+fi
+
+SSH_OPTS=(-o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new)
+
+if [[ "$TEST_ONLY" -eq 1 ]]; then
+  ssh "\${SSH_OPTS[@]}" "\${USER_NAME}@\${HOST}" "system show modelno; system show serialno; system show version"
+  exit 0
+fi
+
+TS="$(date -u +%Y%m%dT%H%M%SZ)"
+OUT_DIR="dell_dd_cli_\${HOST}_\${TS}"
+mkdir -p "$OUT_DIR"
+
+printf '{"collected_utc":"%s","host":"%s","method":"ssh_cli"}\n' "$TS" "$HOST" > "$OUT_DIR/collection-date.json"
+MANIFEST_LINES=()
+
+while IFS='|' read -r OUT_FILE CLI_CMD; do
+  [[ -z "\${OUT_FILE// }" || "$OUT_FILE" == \#* ]] && continue
+  echo "[RUN]  $OUT_FILE <- $CLI_CMD"
+  if ssh "\${SSH_OPTS[@]}" "\${USER_NAME}@\${HOST}" "$CLI_CMD" > "$OUT_DIR/$OUT_FILE" 2>&1; then
+    MANIFEST_LINES+=("{\"file\":\"$OUT_FILE\",\"command\":\"$CLI_CMD\",\"status\":\"ok\"}")
+  else
+    MANIFEST_LINES+=("{\"file\":\"$OUT_FILE\",\"command\":\"$CLI_CMD\",\"status\":\"warn\"}")
+  fi
+done < "$CMD_FILE"
+
+{
+  echo "{"
+  echo "  \"collector\": \"collect_dd_ssh.sh\","
+  echo "  \"host\": \"$HOST\","
+  echo "  \"collected_utc\": \"$TS\","
+  echo "  \"results\": ["
+  for i in "\${!MANIFEST_LINES[@]}"; do
+    sep=","
+    [[ "$i" -eq "$(( \${#MANIFEST_LINES[@]} - 1 ))" ]] && sep=""
+    echo "    \${MANIFEST_LINES[$i]}\${sep}"
+  done
+  echo "  ]"
+  echo "}"
+} > "$OUT_DIR/collection_manifest.json"
+
+if command -v zip >/dev/null 2>&1; then
+  zip -r "\${OUT_DIR}.zip" "$OUT_DIR" >/dev/null
+  echo "[DONE] Archive ready: \${OUT_DIR}.zip"
+else
+  tar -czf "\${OUT_DIR}.tar.gz" "$OUT_DIR"
+  echo "[DONE] Archive ready: \${OUT_DIR}.tar.gz"
+fi
+`,
+  };
+}
+
+function getCommvaultRestRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_commvault_api.py',
+    content: `#!/usr/bin/env python3
+"""
+Commvault Cloud / CommCell (Platform Release 11.28 / 11.32 LTS / 11.36+ / HyperScale X)
+Read-Only REST API Collector (HTTPS TCP 443, Role: View).
+Zero external dependencies (Python 3 stdlib only).
+Features: Base64 POST /Login (or QSDK --access-token), strict Accept: application/json header,
+/commandcenter/api vs /webconsole/api --base-path toggle, --test dry-run, mandatory POST /Logout cleanup, collection_manifest.json.
+"""
+import argparse
+import base64
+import datetime
+import getpass
+import json
+import os
+import ssl
+import urllib.error
+import urllib.request
+import zipfile
+
+
+def make_ssl_context(insecure: bool) -> ssl.SSLContext:
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return ctx
+
+
+def http_json(url: str, method: str = "GET", headers: dict | None = None, body: dict | None = None, ctx=None, timeout: int = 30):
+    hdrs = {"Accept": "application/json"}
+    if headers:
+        hdrs.update(headers)
+    data = None
+    if body is not None:
+        hdrs["Content-Type"] = "application/json"
+        data = json.dumps(body).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
+    with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        return resp.status, (json.loads(raw) if raw.strip() else {})
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Commvault Read-Only REST API Collector")
+    ap.add_argument("--host", required=True, help="Commvault WebServer/Command Center FQDN or IP (RFC 5737 e.g. 192.0.2.170)")
+    ap.add_argument("--port", type=int, default=443, help="HTTPS TCP port (default: 443)")
+    ap.add_argument("--base-path", default="/commandcenter/api", help="API base path (/commandcenter/api or /webconsole/api)")
+    ap.add_argument("--user", help="CommCell View-role username (e.g. collector_ro)")
+    ap.add_argument("--password", help="Password (Base64-encoded automatically in POST /Login)")
+    ap.add_argument("--access-token", help="Pre-generated QSDK Access Token (skips /Login password auth)")
+    ap.add_argument("--endpoints", default="commvault_endpoints.txt", help="Endpoint specification file")
+    ap.add_argument("--insecure", action="store_true", help="Skip TLS verification for self-signed certs")
+    ap.add_argument("--test", action="store_true", help="Dry-run: authenticate, query /CommServ with Accept: application/json, then logout")
+    args = ap.parse_args()
+
+    ctx = make_ssl_context(args.insecure)
+    base_prefix = "/" + args.base_path.strip("/")
+    base_url = f"https://{args.host}:{args.port}{base_prefix}"
+    should_logout = False
+
+    if args.access_token:
+        token = args.access_token.strip()
+        auth_headers = {"Authtoken": token}
+    else:
+        if not args.user:
+            args.user = input("CommCell View Username [collector_ro]: ").strip() or "collector_ro"
+        password = args.password or getpass.getpass(f"Password for {args.user}@{args.host}: ")
+        encoded_pw = base64.b64encode(password.encode("utf-8")).decode("ascii")
+        status, login_resp = http_json(
+            f"{base_url}/Login",
+            method="POST",
+            body={"username": args.user, "password": encoded_pw, "timeout": 30},
+            ctx=ctx,
+        )
+        token = login_resp.get("token")
+        if not token:
+            err_code = login_resp.get("errList", login_resp)
+            raise RuntimeError(f"Commvault POST /Login failed (HTTP {status}): {err_code}")
+        auth_headers = {"Authtoken": token}
+        should_logout = True
+
+    try:
+        if args.test:
+            _, cs = http_json(f"{base_url}/CommServ", "GET", headers=auth_headers, ctx=ctx)
+            cs_name = cs.get("commserv", {}).get("commServName") or cs.get("commservName", "unknown")
+            print(f"[PASS] Commvault REST auth & /CommServ JSON probe OK (commserv={cs_name}, base_path={base_prefix})")
+            return
+
+        if not os.path.exists(args.endpoints):
+            raise FileNotFoundError(f"Missing endpoint file: {args.endpoints}")
+
+        ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d_%H%M%SZ")
+        out_dir = f"commvault_rest_{args.host}_{ts}"
+        os.makedirs(out_dir, exist_ok=True)
+        manifest = {"device": "commvault-commcell", "host": args.host, "base_path": base_prefix, "collected_utc": ts, "files": []}
+
+        with open(args.endpoints, "r", encoding="utf-8") as fh:
+            for raw_line in fh:
+                line = raw_line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                out_file, rel_path = line.split("|", 1)
+                try:
+                    _, data = http_json(f"{base_url}{rel_path}", "GET", headers=auth_headers, ctx=ctx)
+                    with open(os.path.join(out_dir, out_file), "w", encoding="utf-8") as out_f:
+                        json.dump(data, out_f, indent=2)
+                    manifest["files"].append({"file": out_file, "status": "ok"})
+                    print(f"[OK]   {out_file}")
+                except urllib.error.HTTPError as exc:
+                    err_body = exc.read().decode("utf-8", errors="replace")
+                    manifest["files"].append({"file": out_file, "status": f"error_http_{exc.code}", "detail": err_body[:240]})
+                    print(f"[WARN] {out_file} failed with HTTP {exc.code}")
+
+        with open(os.path.join(out_dir, "collection-date.json"), "w", encoding="utf-8") as cf:
+            json.dump({"collection_date_utc": datetime.datetime.now(datetime.timezone.utc).isoformat()}, cf, indent=2)
+        with open(os.path.join(out_dir, "collection_manifest.json"), "w", encoding="utf-8") as mf:
+            json.dump(manifest, mf, indent=2)
+
+        zip_path = f"{out_dir}.zip"
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+            for fname in sorted(os.listdir(out_dir)):
+                zf.write(os.path.join(out_dir, fname), arcname=fname)
+        print(f"[DONE] Bundle written: {zip_path}")
+    finally:
+        if should_logout:
+            try:
+                http_json(f"{base_url}/Logout", method="POST", headers=auth_headers, ctx=ctx)
+                print("[OK]   Session closed via POST /Logout")
+            except Exception:
+                pass
+
+
+if __name__ == "__main__":
+    main()
+`,
+  };
+}
+
+function getCommvaultQcliRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_commvault_qcli.sh',
+    content: `#!/usr/bin/env bash
+set -euo pipefail
+
+# Commvault CommCell QCommand (qlogin / qlist / qlogout) Read-Only CLI Collector
+# Bash ONLY — requires Commvault Base/Command Line package on Linux or CommServe host.
+
+COMMSERVE="\${1:-192.0.2.170}"
+USER_NAME="\${CV_USER:-collector_ro}"
+CMD_FILE="commvault_qcommands.txt"
+TEST_ONLY="false"
+
+for arg in "$@"; do
+  case "$arg" in
+    --test) TEST_ONLY="true" ;;
+    --host=*) COMMSERVE="\${arg#*=}" ;;
+    --user=*) USER_NAME="\${arg#*=}" ;;
+  esac
+done
+
+TS="$(date -u +%Y%m%d_%H%M%SZ)"
+OUT_DIR="commvault_qcli_\${COMMSERVE}_\${TS}"
+
+cleanup() {
+  qlogout >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+echo "[INFO] Authenticating to CommServe $COMMSERVE as $USER_NAME via qlogin..."
+qlogin -cs "$COMMSERVE" -u "$USER_NAME"
+
+if [[ "$TEST_ONLY" == "true" ]]; then
+  qlist commserv
+  echo "[PASS] Commvault QCommand qlogin + qlist commserv OK"
+  exit 0
+fi
+
+if [[ ! -f "$CMD_FILE" ]]; then
+  echo "[ERR] Missing $CMD_FILE" >&2
+  exit 1
+fi
+
+mkdir -p "$OUT_DIR"
+while IFS='|' read -r out_file cmd_str; do
+  [[ -z "\${out_file:-}" || "\${out_file}" == \#* ]] && continue
+  echo "[RUN] $cmd_str -> $out_file"
+  bash -c "$cmd_str" > "$OUT_DIR/$out_file" 2>&1 || echo "[WARN] Non-zero exit on $cmd_str" >> "$OUT_DIR/_warnings.log"
+done < "$CMD_FILE"
+
+printf '{"collector":"collect_commvault_qcli.sh","commserve":"%s","collected_utc":"%s"}\\n' "$COMMSERVE" "$TS" > "$OUT_DIR/collection_manifest.json"
+tar -czf "\${OUT_DIR}.tar.gz" "$OUT_DIR"
+echo "[DONE] Archive ready: \${OUT_DIR}.tar.gz"
+`,
+  };
+}
+
+function getPpdmRestRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_ppdm_api.py',
+    content: `#!/usr/bin/env python3
+"""
+Dell PowerProtect Data Manager (PPDM 19.x / 20.x — OVA & DM5500)
+Read-Only REST API v2/v3 Collector (HTTPS TCP 8443, Bearer JWT, Read-Only Role).
+Zero external dependencies (Python 3 stdlib only).
+Features: TCP 8443 enforcement, 1-indexed pagination (?page=1&pageSize=100), auto-refresh JWT (/api/v2/token every 600s),
+mandatory POST /api/v2/logout cleanup, {id} storage-unit fan-out, --days lookback filter, --test dry-run, collection_manifest.json.
+"""
+import argparse
+import datetime
+import getpass
+import json
+import os
+import ssl
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+
+
+def make_ssl_context(insecure: bool) -> ssl.SSLContext:
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return ctx
+
+
+def http_json(url: str, method: str = "GET", headers: dict | None = None, body: dict | None = None, ctx=None, timeout: int = 30):
+    hdrs = {"Accept": "application/json"}
+    if headers:
+        hdrs.update(headers)
+    data = None
+    if body is not None:
+        hdrs["Content-Type"] = "application/json"
+        data = json.dumps(body).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
+    with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        return resp.status, (json.loads(raw) if raw.strip() else {})
+
+
+def encode_filter_query(raw_path: str) -> str:
+    if "?" not in raw_path:
+        return raw_path
+    base_path, query = raw_path.split("?", 1)
+    encoded_pairs = []
+    for part in query.split("&"):
+        if "=" in part:
+            k, v = part.split("=", 1)
+            encoded_pairs.append(f"{urllib.parse.quote(k, safe='')}={urllib.parse.quote(v, safe='\"T:Z-')}")
+        else:
+            encoded_pairs.append(urllib.parse.quote(part, safe=""))
+    return f"{base_path}?{'&'.join(encoded_pairs)}"
+
+
+def fetch_paginated(base_url: str, path: str, headers: dict, ctx) -> tuple[int, dict]:
+    page = 1
+    page_size = 100
+    all_items = []
+    last_meta = {}
+    safe_path = encode_filter_query(path)
+    sep = "&" if "?" in safe_path else "?"
+    while True:
+        paged_url = f"{base_url}{safe_path}{sep}page={page}&pageSize={page_size}"
+        status, payload = http_json(paged_url, "GET", headers=headers, ctx=ctx)
+        if isinstance(payload, dict) and isinstance(payload.get("content"), list):
+            all_items.extend(payload["content"])
+            last_meta = payload.get("page", {})
+            total_pages = int(last_meta.get("totalPages", 1) or 1)
+            if page >= total_pages:
+                payload["content"] = all_items
+                return status, payload
+            page += 1
+        else:
+            return status, payload
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Dell PPDM Read-Only REST API Collector (HTTPS 8443)")
+    ap.add_argument("--host", required=True, help="PPDM appliance FQDN or IP (RFC 5737 e.g. 192.0.2.150)")
+    ap.add_argument("--port", type=int, default=8443, help="PPDM REST API port (default: 8443 — NOT 443 UI)")
+    ap.add_argument("--user", default="collector_ro", help="PPDM Read-Only username (or Security Admin for /api/v2/users)")
+    ap.add_argument("--password", help="Password (prompted securely if omitted)")
+    ap.add_argument("--endpoints", default="ppdm_endpoints.txt", help="Endpoint specification file")
+    ap.add_argument("--days", type=int, default=7, help="Lookback days for activities/copies filters (default: 7)")
+    ap.add_argument("--insecure", action="store_true", help="Skip TLS verification for self-signed certs")
+    ap.add_argument("--test", action="store_true", help="Dry-run: login, query /api/v2/nodes?page=1&pageSize=1, then logout")
+    args = ap.parse_args()
+
+    password = args.password or getpass.getpass(f"Password for {args.user}@{args.host}: ")
+    ctx = make_ssl_context(args.insecure)
+    base_url = f"https://{args.host}:{args.port}"
+    days_ago_iso = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=args.days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    status, login_resp = http_json(
+        f"{base_url}/api/v2/login",
+        method="POST",
+        body={"username": args.user, "password": password},
+        ctx=ctx,
+    )
+    access_token = login_resp.get("access_token")
+    refresh_token = login_resp.get("refresh_token")
+    if not access_token:
+        raise RuntimeError(f"PPDM login failed (HTTP {status}): no access_token returned")
+
+    token_issued_at = time.monotonic()
+    headers = {"Authorization": f"Bearer {access_token}"}
+
+    def maybe_refresh():
+        nonlocal access_token, refresh_token, token_issued_at, headers
+        if time.monotonic() - token_issued_at >= 600 and refresh_token:
+            _, ref_resp = http_json(
+                f"{base_url}/api/v2/token",
+                method="POST",
+                headers=headers,
+                body={"refresh_token": refresh_token},
+                ctx=ctx,
+            )
+            access_token = ref_resp.get("access_token", access_token)
+            refresh_token = ref_resp.get("refresh_token", refresh_token)
+            headers = {"Authorization": f"Bearer {access_token}"}
+            token_issued_at = time.monotonic()
+
+    try:
+        if args.test:
+            _, node_test = http_json(f"{base_url}/api/v2/nodes?page=1&pageSize=1", "GET", headers=headers, ctx=ctx)
+            count = len(node_test.get("content", []))
+            print(f"[PASS] PPDM Auth & /api/v2/nodes probe OK (items={count}, port={args.port})")
+            return
+
+        if not os.path.exists(args.endpoints):
+            raise FileNotFoundError(f"Missing endpoint file: {args.endpoints}")
+
+        ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d_%H%M%SZ")
+        out_dir = f"dell_ppdm_{args.host}_{ts}"
+        os.makedirs(out_dir, exist_ok=True)
+        manifest = {"device": "dell-ppdm", "host": args.host, "port": args.port, "collected_utc": ts, "days": args.days, "files": []}
+        storage_system_ids = []
+
+        with open(args.endpoints, "r", encoding="utf-8") as fh:
+            for raw_line in fh:
+                line = raw_line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                parts = line.split("|")
+                out_file, raw_path = parts[0], parts[1]
+                optional = len(parts) > 2 and parts[2].lower() == "true"
+                maybe_refresh()
+                resolved_path = raw_path.replace("{DAYS_AGO_ISO}", days_ago_iso)
+
+                try:
+                    if "{id}" in resolved_path:
+                        merged = []
+                        for sys_id in storage_system_ids:
+                            _, sub_data = fetch_paginated(base_url, resolved_path.replace("{id}", str(sys_id)), headers, ctx)
+                            for item in sub_data.get("content", []):
+                                item.setdefault("storageSystemId", sys_id)
+                                merged.append(item)
+                        data = {"content": merged, "page": {"size": len(merged), "totalElements": len(merged), "totalPages": 1, "number": 1}}
+                    else:
+                        _, data = fetch_paginated(base_url, resolved_path, headers, ctx)
+                        if out_file == "storage_systems.json":
+                            storage_system_ids = [s.get("id") for s in data.get("content", []) if s.get("id")]
+
+                    with open(os.path.join(out_dir, out_file), "w", encoding="utf-8") as out_f:
+                        json.dump(data, out_f, indent=2)
+                    manifest["files"].append({"file": out_file, "status": "ok"})
+                    print(f"[OK]   {out_file}")
+                except urllib.error.HTTPError as exc:
+                    err_body = exc.read().decode("utf-8", errors="replace")
+                    if optional and exc.code in (403, 404):
+                        manifest["files"].append({"file": out_file, "status": f"skipped_http_{exc.code}"})
+                        print(f"[SKIP] {out_file} (HTTP {exc.code} — optional Tier 3 privilege)")
+                    else:
+                        manifest["files"].append({"file": out_file, "status": f"error_http_{exc.code}", "detail": err_body[:240]})
+                        print(f"[WARN] {out_file} failed with HTTP {exc.code}")
+
+        with open(os.path.join(out_dir, "collection-date.json"), "w", encoding="utf-8") as cf:
+            json.dump({"collection_date_utc": datetime.datetime.now(datetime.timezone.utc).isoformat()}, cf, indent=2)
+        with open(os.path.join(out_dir, "collection_manifest.json"), "w", encoding="utf-8") as mf:
+            json.dump(manifest, mf, indent=2)
+
+        zip_path = f"{out_dir}.zip"
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+            for fname in sorted(os.listdir(out_dir)):
+                zf.write(os.path.join(out_dir, fname), arcname=fname)
+        print(f"[DONE] Bundle written: {zip_path}")
+    finally:
+        try:
+            http_json(f"{base_url}/api/v2/logout", method="POST", headers=headers, ctx=ctx)
+            print("[OK]   Session closed via POST /api/v2/logout")
+        except Exception:
+            pass
+
+
+if __name__ == "__main__":
+    main()
+`,
+  };
+}
+
+function getPowerMaxRestRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_powermax_api.py',
+    content: `#!/usr/bin/env python3
+"""
+Dell PowerMax & VMAX All Flash (PowerMaxOS 10.x / 5978 / HYPERMAX 5977)
+Read-Only Unisphere for PowerMax REST API Collector (HTTPS TCP 8443, Role: Monitor).
+Zero external dependencies (Python 3 stdlib only).
+Features: Dynamic {VER} (/101/, /100/, /92/) probe, {SID} discovery loop, Unisphere Iterator pagination on /volume, --test, collection_manifest.json.
+"""
+import argparse
+import base64
+import datetime
+import getpass
+import json
+import os
+import ssl
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+
+
+def make_ssl_context(insecure: bool) -> ssl.SSLContext:
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return ctx
+
+
+def api_get(url: str, headers: dict, ctx, timeout: int = 30):
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        return resp.status, json.loads(raw) if raw.strip() else {}
+
+
+def fetch_volume_iterator(base_url: str, ver: str, path: str, headers: dict, ctx):
+    status, payload = api_get(f"{base_url}{path}", headers, ctx)
+    it_id = payload.get("id")
+    count = int(payload.get("count", 0) or 0)
+    if not it_id or count <= 0:
+        return status, payload
+
+    all_pages = []
+    start = 1
+    step = 1000
+    while start <= count:
+        end = min(start + step - 1, count)
+        page_url = f"{base_url}/univmax/restapi/{ver}/common/Iterator/{urllib.parse.quote(str(it_id))}/page?from={start}&to={end}"
+        _, page_data = api_get(page_url, headers, ctx)
+        all_pages.extend(page_data.get("result", []))
+        start = end + 1
+    payload["result"] = all_pages
+    return 200, payload
+
+
+def detect_api_ver(ver_payload: dict) -> str:
+    raw = str(ver_payload.get("version", "V10.1.0"))
+    if "10.2" in raw:
+        return "102"
+    if "10.1" in raw:
+        return "101"
+    if "10.0" in raw:
+        return "100"
+    return "92"
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Dell PowerMax / VMAX Unisphere REST Collector (:8443)")
+    parser.add_argument("--host", required=True, help="Unisphere IP or FQDN (e.g. 192.0.2.140)")
+    parser.add_argument("--port", type=int, default=8443, help="Unisphere HTTPS port (default: 8443, NOT 443)")
+    parser.add_argument("--user", default="collector_ro", help="Read-only Unisphere user (Monitor role)")
+    parser.add_argument("--endpoints", default="powermax_endpoints.txt", help="Path to File 1 endpoints list")
+    parser.add_argument("--insecure", action="store_true", help="Allow self-signed TLS certificates")
+    parser.add_argument("--test", action="store_true", help="Pre-assessment check: /version + /system/symmetrix")
+    args = parser.parse_args()
+
+    password = os.environ.get("UNISPHERE_PASSWORD") or getpass.getpass(f"Password for {args.user}@{args.host}: ")
+    token = base64.b64encode(f"{args.user}:{password}".encode("utf-8")).decode("ascii")
+    headers = {"Authorization": f"Basic {token}", "Accept": "application/json"}
+    base_url = f"https://{args.host}:{args.port}"
+    ctx = make_ssl_context(args.insecure)
+
+    _, ver_payload = api_get(f"{base_url}/univmax/restapi/version", headers, ctx)
+    api_ver = detect_api_ver(ver_payload)
+    _, sym_list = api_get(f"{base_url}/univmax/restapi/{api_ver}/system/symmetrix", headers, ctx)
+    sids = sym_list.get("symmetrixId", [])
+
+    if args.test:
+        print(f"[OK] Unisphere {ver_payload.get('version')} (/{api_ver}/) — Managed SIDs: {sids}")
+        return
+
+    collected = {"unisphere_version.json": ver_payload, "symmetrix_list.json": sym_list}
+    manifest = []
+
+    with open(args.endpoints, "r", encoding="utf-8") as fh:
+        lines = [ln.strip() for ln in fh if ln.strip() and not ln.strip().startswith("#")]
+
+    for line in lines:
+        parts = line.split("|")
+        scope = parts[0].strip()
+        out_file = parts[1].strip()
+        ep_tpl = parts[2].strip().replace("{VER}", api_ver)
+        optional = parts[3].strip().lower() == "true" if len(parts) > 3 else False
+
+        if scope == "global":
+            try:
+                status, payload = api_get(f"{base_url}{ep_tpl}", headers, ctx)
+                collected[out_file] = payload
+                manifest.append({"file": out_file, "path": ep_tpl, "status": status, "result": "ok"})
+            except urllib.error.HTTPError as exc:
+                manifest.append({"file": out_file, "path": ep_tpl, "status": exc.code, "result": "skipped" if optional or exc.code in (403, 404) else "error"})
+        else:
+            per_sid = []
+            for sid in sids:
+                ep_path = ep_tpl.replace("{SID}", sid)
+                try:
+                    if "/sloprovisioning/" in ep_path and ep_path.endswith("/volume"):
+                        _, payload = fetch_volume_iterator(base_url, api_ver, ep_path, headers, ctx)
+                    else:
+                        _, payload = api_get(f"{base_url}{ep_path}", headers, ctx)
+                    if isinstance(payload, dict):
+                        payload.setdefault("symmetrixId", sid)
+                    per_sid.append(payload)
+                except urllib.error.HTTPError as exc:
+                    manifest.append({"file": out_file, "sid": sid, "path": ep_path, "status": exc.code, "result": "skipped"})
+            collected[out_file] = per_sid[0] if len(per_sid) == 1 else {"symmetrix": per_sid}
+            manifest.append({"file": out_file, "path": ep_tpl, "status": 200, "result": "ok", "sids": len(per_sid)})
+
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    collected["collection-date.json"] = {"collected_utc": ts, "host": args.host, "port": args.port, "api_ver": api_ver}
+    collected["collection_manifest.json"] = {"collector": "collect_powermax_api.py", "host": args.host, "port": args.port, "api_ver": api_ver, "sids": sids, "collected_utc": ts, "results": manifest}
+
+    zip_name = f"dell_powermax_raw_{args.host.replace(':', '_')}_{ts}.zip"
+    with zipfile.ZipFile(zip_name, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for fname, obj in collected.items():
+            zf.writestr(fname, json.dumps(obj, indent=2) + "\\n")
+    print(f"[DONE] Archive written: {zip_name} ({len(collected)} files)")
+
+
+if __name__ == "__main__":
+    main()
+`,
+  };
+}
+
+function getPowerMaxCliRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_powermax_symcli.sh',
+    content: `#!/usr/bin/env bash
+# Dell PowerMax & VMAX All Flash — Read-Only Solutions Enabler (SYMAPI) Collector
+# Outputs structured XML (-output xml_e) using Gatekeeper LUNs or storsrvd (TCP 2707).
+set -euo pipefail
+
+SID=""
+CMD_FILE="symapi_commands.txt"
+TEST_ONLY=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --sid) SID="$2"; shift 2 ;;
+    --commands) CMD_FILE="$2"; shift 2 ;;
+    --test) TEST_ONLY=1; shift ;;
+    *) echo "Unknown arg: $1" >&2; exit 1 ;;
+  esac
+done
+
+if [[ "$TEST_ONLY" -eq 1 ]]; then
+  symcfg list -output xml_e
+  exit 0
+fi
+
+if [[ -z "$SID" ]]; then
+  echo "Usage: $0 --sid <12_DIGIT_SID> [--commands symapi_commands.txt] [--test]" >&2
+  exit 1
+fi
+
+TS="$(date -u +%Y%m%dT%H%M%SZ)"
+OUT_DIR="dell_powermax_symcli_\${SID}_\${TS}"
+mkdir -p "$OUT_DIR"
+printf '{"collected_utc":"%s","sid":"%s","method":"ssh_cli"}\n' "$TS" "$SID" > "$OUT_DIR/collection-date.json"
+
+while IFS='|' read -r OUT_FILE SYM_CMD; do
+  [[ -z "\${OUT_FILE// }" || "$OUT_FILE" == \#* ]] && continue
+  RUN_CMD="\${SYM_CMD//<SID>/$SID}"
+  echo "[RUN]  $OUT_FILE <- $RUN_CMD"
+  eval "$RUN_CMD" > "$OUT_DIR/$OUT_FILE" 2>&1 || true
+done < "$CMD_FILE"
+
+printf '{"collector":"collect_powermax_symcli.sh","sid":"%s","collected_utc":"%s"}\n' "$SID" "$TS" > "$OUT_DIR/collection_manifest.json"
+zip -r "\${OUT_DIR}.zip" "$OUT_DIR" >/dev/null 2>&1 || tar -czf "\${OUT_DIR}.tar.gz" "$OUT_DIR"
+echo "[DONE] SYMAPI pack collected under $OUT_DIR"
+`,
+  };
+}
+
 export function generateScriptPair(
   view: ResolvedBlueprintView,
   selection: SelectionState,
   language: ScriptLanguage,
   methodOverride?: CollectionMethodId,
+  activeScopeLabel?: string,
 ): GeneratedScriptPair {
   const effectiveMethod: CollectionMethodId = methodOverride ?? view.methodMeta.id;
   const activeMeta =
@@ -4328,7 +6089,33 @@ export function generateScriptPair(
     view.methodMeta;
   const preset: ScriptPresetId =
     activeMeta.scriptConfig.scriptPreset ??
-    (view.blueprint.id === 'hpe-msa'
+    (view.blueprint.id === 'commvault-commcell'
+      ? effectiveMethod === 'ssh_cli'
+        ? 'commvault_qcli'
+        : 'commvault_rest_py'
+      : view.blueprint.id === 'dell-ppdm'
+      ? 'ppdm_rest_py'
+      : view.blueprint.id === 'dell-powermax-vmax'
+      ? effectiveMethod === 'ssh_cli'
+        ? 'powermax_symcli'
+        : 'powermax_rest_py'
+      : view.blueprint.id === 'dell-powerscale-isilon'
+      ? effectiveMethod === 'ssh_cli'
+        ? 'onefs_ssh_cli'
+        : 'onefs_rest_py'
+      : view.blueprint.id === 'proxmox-ve'
+      ? effectiveMethod === 'ssh_cli'
+        ? 'pve_ssh_cli'
+        : 'pve_rest_py'
+      : view.blueprint.id === 'dell-data-domain'
+      ? effectiveMethod === 'ssh_cli'
+        ? 'dd_ssh_cli'
+        : 'dd_rest_py'
+      : view.blueprint.id === 'veeam-vbr'
+      ? effectiveMethod === 'veeam_ps'
+        ? 'veeam_ps_module'
+        : 'veeam_rest_py'
+      : view.blueprint.id === 'hpe-msa'
       ? effectiveMethod === 'ssh_cli'
         ? 'msa_ssh_cli'
         : 'msa_native_api_py'
@@ -4382,7 +6169,33 @@ export function generateScriptPair(
 
   const file1 = buildCommandsFileContent(view, selection, effectiveMethod, preset);
   const file2 =
-    preset === 'msa_native_api_py'
+    preset === 'commvault_rest_py'
+      ? getCommvaultRestRunner()
+      : preset === 'commvault_qcli'
+        ? getCommvaultQcliRunner()
+        : preset === 'ppdm_rest_py'
+      ? getPpdmRestRunner()
+      : preset === 'powermax_rest_py'
+      ? getPowerMaxRestRunner()
+      : preset === 'powermax_symcli'
+        ? getPowerMaxCliRunner()
+        : preset === 'onefs_rest_py'
+      ? getOneFsRestRunner()
+      : preset === 'onefs_ssh_cli'
+        ? getOneFsCliRunner()
+        : preset === 'pve_rest_py'
+      ? getPveRestRunner()
+      : preset === 'pve_ssh_cli'
+        ? getPveCliRunner()
+        : preset === 'dd_rest_py'
+      ? getDdRestRunner()
+      : preset === 'dd_ssh_cli'
+        ? getDdCliRunner()
+        : preset === 'veeam_rest_py'
+      ? getVeeamRestRunner()
+      : preset === 'veeam_ps_module'
+        ? getVeeamPsRunner()
+        : preset === 'msa_native_api_py'
       ? getMsaNativeApiRunner()
       : preset === 'msa_ssh_cli'
         ? getMsaCliRunner()
@@ -4441,6 +6254,11 @@ export function generateScriptPair(
         ? `chmod +x ${file2.fileName} && ./${file2.fileName}`
         : `powershell -ExecutionPolicy Bypass -File .\\${file2.fileName}`;
 
+  const isPowerMax = preset === 'powermax_rest_py' || preset === 'powermax_symcli';
+  const isOneFs = preset === 'onefs_rest_py' || preset === 'onefs_ssh_cli';
+  const isPve = preset === 'pve_rest_py' || preset === 'pve_ssh_cli';
+  const isDd = preset === 'dd_rest_py' || preset === 'dd_ssh_cli';
+  const isVeeam = preset === 'veeam_rest_py' || preset === 'veeam_ps_module';
   const isMsa = preset === 'msa_native_api_py' || preset === 'msa_ssh_cli';
   const isNimble = preset === 'nimble_rest_py' || preset === 'nimble_ssh_cli';
   const isMe5 = preset === 'me5_native_api_py' || preset === 'me5_ssh_cli';
@@ -4455,7 +6273,35 @@ export function generateScriptPair(
   const isWin = preset === 'win_ps_cim' || preset === 'win_native_cli';
   const isBrocade = preset === 'brocade_fos_rest' || preset === 'brocade_ssh_cli';
   const isNw = preset === 'nw_rest_v3' || preset === 'nw_ssh_cli';
-  const howToRunCmd = isMsa
+  const isCommvault = preset === 'commvault_rest_py' || preset === 'commvault_qcli';
+  const isPpdm = preset === 'ppdm_rest_py';
+  const howToRunCmd = isCommvault
+    ? preset === 'commvault_rest_py'
+      ? `python3 ${file2.fileName} --host 192.0.2.170 --base-path /commandcenter/api --user collector_ro --insecure --test`
+      : `chmod +x ${file2.fileName} && ./${file2.fileName} --host=192.0.2.170 --user=collector_ro --test`
+    : isPpdm
+    ? `python3 ${file2.fileName} --host 192.0.2.150 --port 8443 --user collector_ro --days 7 --insecure --test`
+    : isPowerMax
+    ? preset === 'powermax_rest_py'
+      ? `python3 ${file2.fileName} --host 192.0.2.140 --port 8443 --user collector_ro --insecure --test`
+      : `chmod +x ${file2.fileName} && ./${file2.fileName} --sid 000197801234 --test`
+    : isOneFs
+    ? preset === 'onefs_rest_py'
+      ? `python3 ${file2.fileName} --host 192.0.2.90 --port 8080 --user collector_ro --insecure --test`
+      : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.90 --user collector_ro --test`
+    : isPve
+    ? preset === 'pve_rest_py'
+      ? `python3 ${file2.fileName} --host 192.0.2.70 --port 8006 --token-id "collector_ro@pve!infra_ro" --insecure --test`
+      : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.70 --user root --test`
+    : isDd
+    ? preset === 'dd_rest_py'
+      ? `python3 ${file2.fileName} --host 192.0.2.80 --port 3009 --user collector_ro --insecure --test`
+      : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.80 --user collector_ro --test`
+    : isVeeam
+    ? preset === 'veeam_rest_py'
+      ? `python3 ${file2.fileName} --host 192.0.2.120 --port 9419 --api-version 1.3-rev2 --insecure --test`
+      : `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass; .\\${file2.fileName} -Server localhost -TestOnly`
+    : isMsa
     ? preset === 'msa_native_api_py'
       ? `python3 ${file2.fileName} --host 192.0.2.98 --user collector_ro --insecure --test`
       : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.98 --user collector_ro --test`
@@ -4513,7 +6359,31 @@ export function generateScriptPair(
                   ? `export PURE_VIP=192.0.2.10 PURE_USER=collector_ro && python3 ${file2.fileName}`
                   : `export PURE_VIP=192.0.2.10 PURE_USER=collector_ro && chmod +x ${file2.fileName} && ./${file2.fileName}`;
 
-  const readmeContent = isMsa
+  const readmeContent = isVeeam
+    ? [
+        `# InfraBlueprint — Veeam Backup & Replication Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+        '',
+        `- Method: ${effectiveMethod === 'veeam_rest' ? 'VBR REST API (HTTPS TCP 9419 · OAuth2 Bearer + mandatory x-api-version · auto refresh_token · graceful HTTP 403 · finally: logout)' : 'Veeam.Backup.PowerShell Module (Windows VBR / Remote Console · Connect-VBRServer · UTF-8 JSON -Depth 4 · Disconnect-VBRServer)'}`,
+        `- Deployment Tier: ${view.tier.name}`,
+        `- Version Track: ${view.version.label}`,
+        `- Report Mode: ${selection.reportMode}`,
+        `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
+        `- File 2 (Collector): ${file2.fileName}`,
+        '',
+        '## Quick Start',
+        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+        `2. Dry-run connectivity test: \`${howToRunCmd}\``,
+        effectiveMethod === 'veeam_rest'
+          ? `3. Collect full JSON ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.120 --port 9419 --api-version 1.3-rev2 --days 7 --endpoints ${file1.fileName} --insecure\``
+          : `3. Collect full PowerShell JSON ZIP bundle: \`.\\${file2.fileName} -Server localhost -Days 7 -CommandsFile ${file1.fileName}\``,
+        '',
+        '## Key Guardrails',
+        '- Always include x-api-version (1.3-rev2 on v13.2; 1.2-rev1 on v12.3) on every REST call.',
+        '- HTTP 403 on /license, /configBackup, or /securityAnalyzer/bestPractices under Veeam Backup Viewer is logged cleanly to collection_manifest.json.',
+        '- Linux VSA (v13+) does not host Windows PowerShell locally — use REST API TCP 9419.',
+        '',
+      ].join('\n')
+    : isMsa
     ? [
         `# InfraBlueprint — HPE MSA 2070 / 2060 / 2050 Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
         '',
@@ -4836,12 +6706,34 @@ export function generateScriptPair(
         '',
       ].join('\n');
 
+  const perms = view.activePermissions;
+  const scopeTitle = activeScopeLabel ?? 'Active Scope';
+  const tierLabel = PERMISSION_TIER_META[perms.highestTier].bannerLabel;
+  const rolesText = perms.activeRoles.map((r) => r.roleOrScope).join(', ');
+  const scopeHeaderLines = [
+    `# ==============================================================================`,
+    `# Active Scope    : ${scopeTitle} (${perms.selectedCount} / ${perms.totalCount} endpoints selected)`,
+    `# Permission Tier : ${tierLabel}`,
+    `# Required Roles  : ${rolesText}`,
+    `# ==============================================================================`,
+  ];
+
+  const injectScopeHeader = (rawContent: string): string => {
+    if (rawContent.startsWith('#!')) {
+      const nl = rawContent.indexOf('\n');
+      if (nl !== -1) {
+        return `${rawContent.slice(0, nl + 1)}${scopeHeaderLines.join('\n')}\n${rawContent.slice(nl + 1)}`;
+      }
+    }
+    return `${scopeHeaderLines.join('\n')}\n${rawContent}`;
+  };
+
   return {
     effectiveMethod,
     commandsFileName: file1.fileName,
     commandsFileContent: file1.content,
     runnerFileName: file2.fileName,
-    runnerFileContent: file2.content,
+    runnerFileContent: injectScopeHeader(file2.content),
     readmeContent,
     howToRunCmd,
     targetCount: file1.count,

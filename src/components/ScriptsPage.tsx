@@ -19,6 +19,7 @@ import { CopyButton } from './CopyButton';
 interface ScriptsPageProps {
   view: ResolvedBlueprintView;
   selection: SelectionState;
+  activeScopeLabel?: string;
 }
 
 const LANGUAGE_LABELS: Record<ScriptLanguage, string> = {
@@ -27,7 +28,11 @@ const LANGUAGE_LABELS: Record<ScriptLanguage, string> = {
   powershell: 'PowerShell (.ps1)',
 };
 
-export function ScriptsPage({ view, selection }: ScriptsPageProps) {
+export function ScriptsPage({
+  view,
+  selection,
+  activeScopeLabel,
+}: ScriptsPageProps) {
   const { scriptConfig } = view.methodMeta;
   const supportedLanguages: ScriptLanguage[] =
     scriptConfig.supportedLanguages && scriptConfig.supportedLanguages.length > 0
@@ -51,9 +56,9 @@ export function ScriptsPage({ view, selection }: ScriptsPageProps) {
   const scriptPair = useMemo(
     () =>
       scriptConfig.mode === 'two-file-script'
-        ? generateScriptPair(view, selection, effectiveLang)
+        ? generateScriptPair(view, selection, effectiveLang, undefined, activeScopeLabel)
         : null,
-    [scriptConfig.mode, view, selection, effectiveLang],
+    [scriptConfig.mode, view, selection, effectiveLang, activeScopeLabel],
   );
 
   const manualRunbookText = useMemo(() => {

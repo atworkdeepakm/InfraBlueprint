@@ -12,9 +12,28 @@ import {
   writeDeviceRequests,
   type DeviceRequestItem,
 } from './data/deviceCatalogDirectory';
-import type { ReportMode, SelectionState } from './types/blueprint';
+import type {
+  CollectionPurpose,
+  ReportMode,
+  ScopeSelectionState,
+  SelectionState,
+} from './types/blueprint';
 import { resolveBlueprintView } from './utils/blueprintResolver';
+import {
+  COLLECTION_PURPOSE_META,
+  applyPurposePreset,
+  buildInitialScopeState,
+  resetScopeToLeastPrivilege,
+  setEndpointsInScope,
+  setIncludeExtendedFieldsInScope,
+  setSheetHeadersInScope,
+  syncScopeToBaseline,
+  toggleEndpointInScope,
+  toggleHeaderInScope,
+  toggleSheetInScope,
+} from './utils/scopePermissionEngine';
 import { WizardView } from './components/WizardView';
+import { ApiScopePage } from './components/ApiScopePage';
 import { RequirementsPage } from './components/RequirementsPage';
 import { ReportPage } from './components/ReportPage';
 import { CommandsPage } from './components/CommandsPage';
@@ -23,9 +42,17 @@ import { ArchitecturePage } from './components/ArchitecturePage';
 import { ScriptsPage } from './components/ScriptsPage';
 import { DeviceCatalogPage } from './components/DeviceCatalogPage';
 
-export type PageId = 'requirements' | 'report' | 'commands' | 'raw' | 'architecture' | 'scripts';
+export type PageId =
+  | 'scope'
+  | 'requirements'
+  | 'report'
+  | 'commands'
+  | 'raw'
+  | 'architecture'
+  | 'scripts';
 
 const PAGES: { id: PageId; label: string }[] = [
+  { id: 'scope', label: 'API & Scope' },
   { id: 'requirements', label: 'Requirements' },
   { id: 'report', label: 'Report' },
   { id: 'commands', label: 'Commands / APIs' },
@@ -82,33 +109,41 @@ export function App() {
     reportMode: 'detailed',
   });
 
-  const [customEnabledSheets, setCustomEnabledSheets] = useState<Set<string>>(
-    () => new Set(initialBlueprint.reportTabs.map((t) => t.reportName)),
-  );
-  const [customSelectedHeaderIds, setCustomSelectedHeaderIds] = useState<Set<string>>(
-    () => new Set(initialBlueprint.reportHeaders.map((h) => h.id)),
+  const [scopeState, setScopeState] = useState<ScopeSelectionState>(() =>
+    buildInitialScopeState(
+      initialBlueprint,
+      initialBlueprint.versions[0].id,
+      'rest_v2',
+    ),
   );
   const [activeReportSheet, setActiveReportSheet] = useState<string>('Systeminfo');
+  const [deepLinkRawFileName, setDeepLinkRawFileName] = useState<string | null>(null);
 
   const blueprint = useMemo(
     () => getBlueprintById(selection.deviceId),
     [selection.deviceId],
   );
 
-  // Sync Custom sheet/column sets and initial active sheet when switching between device blueprints
+  // Reset unified scope cleanly whenever Device, Version Track, or Collection Method changes
   useEffect(() => {
-    setCustomEnabledSheets(new Set(blueprint.reportTabs.map((t) => t.reportName)));
-    setCustomSelectedHeaderIds(new Set(blueprint.reportHeaders.map((h) => h.id)));
+    const nextScope = buildInitialScopeState(
+      blueprint,
+      selection.versionId,
+      selection.method,
+    );
+    setScopeState(nextScope);
     setActiveReportSheet(blueprint.reportTabs[0]?.reportName ?? '');
-  }, [blueprint]);
+    setDeepLinkRawFileName(null);
+  }, [blueprint, selection.versionId, selection.method]);
 
   const view = useMemo(
     () =>
       resolveBlueprintView(blueprint, selection, {
-        enabledSheets: customEnabledSheets,
-        selectedHeaderIds: customSelectedHeaderIds,
+        enabledSheets: scopeState.selectedSheetNames,
+        selectedHeaderIds: scopeState.selectedHeaderIds,
+        scopeState,
       }),
-    [blueprint, selection, customEnabledSheets, customSelectedHeaderIds],
+    [blueprint, selection, scopeState],
   );
 
   useEffect(() => {
@@ -240,50 +275,123 @@ export function App() {
     setDeviceRequests([]);
   };
 
+  const handleApplyPurpose = (purpose: CollectionPurpose) => {
+    setScopeState(
+      applyPurposePreset(blueprint, selection.versionId, selection.method, purpose),
+    );
+  };
+
+  const handleToggleEndpoint = (endpointId: string) => {
+    setScopeState((prev) =>
+      toggleEndpointInScope(
+        prev,
+        blueprint,
+        selection.versionId,
+        selection.method,
+        endpointId,
+      ),
+    );
+  };
+
+  const handleSetEndpoints = (endpointIds: string[], checked: boolean) => {
+    setScopeState((prev) =>
+      setEndpointsInScope(
+        prev,
+        blueprint,
+        selection.versionId,
+        selection.method,
+        endpointIds,
+        checked,
+      ),
+    );
+  };
+
+  const handleResetToLeastPrivilege = () => {
+    setScopeState((prev) =>
+      resetScopeToLeastPrivilege(
+        prev,
+        blueprint,
+        selection.versionId,
+        selection.method,
+      ),
+    );
+  };
+
+  const handleToggleIncludeExtendedFields = (enabled: boolean) => {
+    setScopeState((prev) => setIncludeExtendedFieldsInScope(prev, blueprint, enabled));
+  };
+
   const handleToggleCustomSheet = (sheetName: string) => {
-    setCustomEnabledSheets((prev) => {
-      const next = new Set(prev);
-      if (next.has(sheetName)) next.delete(sheetName);
-      else next.add(sheetName);
-      return next;
-    });
+    setScopeState((prev) =>
+      toggleSheetInScope(
+        prev,
+        blueprint,
+        selection.versionId,
+        selection.method,
+        sheetName,
+      ),
+    );
+  };
+
+  const handleEnableSheetInScope = (sheetName: string) => {
+    setScopeState((prev) =>
+      toggleSheetInScope(
+        prev,
+        blueprint,
+        selection.versionId,
+        selection.method,
+        sheetName,
+        true,
+      ),
+    );
   };
 
   const handleToggleCustomHeader = (headerId: string) => {
-    setCustomSelectedHeaderIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(headerId)) next.delete(headerId);
-      else next.add(headerId);
-      return next;
-    });
+    setScopeState((prev) => toggleHeaderInScope(prev, headerId));
   };
 
   const handleSetCustomSheetColumns = (rowIds: string[], checked: boolean) => {
-    setCustomSelectedHeaderIds((prev) => {
-      const next = new Set(prev);
-      for (const id of rowIds) {
-        if (checked) next.add(id);
-        else next.delete(id);
-      }
-      return next;
-    });
+    setScopeState((prev) => setSheetHeadersInScope(prev, rowIds, checked));
   };
 
   const handleChangeReportMode = (mode: ReportMode) => {
     handleSelectionChange({ reportMode: mode });
   };
 
+  const handleSyncScopeToBaseline = () => {
+    setScopeState(
+      syncScopeToBaseline(blueprint, selection.versionId, selection.method),
+    );
+  };
+
   const handleJumpToReportSheet = (sheetName: string) => {
-    if (!view.activeTabNames.has(sheetName)) {
-      if (selection.reportMode === 'general') {
-        handleSelectionChange({ reportMode: 'detailed' });
-      } else if (selection.reportMode === 'custom') {
-        setCustomEnabledSheets((prev) => new Set([...prev, sheetName]));
-      }
+    if (!scopeState.selectedSheetNames.has(sheetName)) {
+      handleEnableSheetInScope(sheetName);
+    }
+    if (
+      !view.activeTabNames.has(sheetName) &&
+      (selection.reportMode === 'general' || selection.reportMode === 'baseline')
+    ) {
+      handleSelectionChange({ reportMode: 'detailed' });
     }
     setActiveReportSheet(sheetName);
     navigateToPage('report');
   };
+
+  const handleJumpToRawSample = (fileName: string) => {
+    // Ensure the endpoint backing this file is enabled so it shows up in Raw Output
+    const backing = view.allMethodDataCommands.find((c) => c.targetFileName === fileName);
+    if (backing && !scopeState.selectedEndpointIds.has(backing.id)) {
+      handleSetEndpoints([backing.id], true);
+    }
+    setDeepLinkRawFileName(fileName);
+    navigateToPage('raw');
+  };
+
+  const activeScopeLabel =
+    scopeState.activePurpose === 'custom'
+      ? 'Custom Scope'
+      : COLLECTION_PURPOSE_META[scopeState.activePurpose].label;
 
   const activeDomain =
     DOMAINS.find((d) => d.id === selection.domainId) ?? DOMAINS[0];
@@ -307,11 +415,13 @@ export function App() {
     currentPageIndex < PAGES.length - 1 ? PAGES[currentPageIndex + 1] : null;
 
   const modeBadgeLabel =
-    selection.reportMode === 'general'
-      ? 'General'
-      : selection.reportMode === 'detailed'
-        ? 'Detailed'
-        : 'Custom';
+    selection.reportMode === 'baseline'
+      ? 'Baseline'
+      : selection.reportMode === 'general'
+        ? 'General'
+        : selection.reportMode === 'detailed'
+          ? 'Detailed'
+          : 'Custom';
 
   const scriptsBadgeLabel = isManualRunbook ? 'Manual' : '2 Files';
 
@@ -442,8 +552,13 @@ export function App() {
             {PAGES.map((page) => {
               const isActive = activePage === page.id;
               let badge: string | null = null;
+              if (page.id === 'scope') {
+                badge = `${view.activePermissions.selectedCount}/${view.activePermissions.totalCount}`;
+              }
               if (page.id === 'report') badge = modeBadgeLabel;
-              if (page.id === 'commands') badge = String(view.dataCommands.length);
+              if (page.id === 'commands') {
+                badge = `${view.activePermissions.selectedCount}/${view.activePermissions.totalCount}`;
+              }
               if (page.id === 'raw') badge = String(view.syntheticFiles.length);
               if (page.id === 'scripts') badge = scriptsBadgeLabel;
 
@@ -503,11 +618,29 @@ export function App() {
         />
       ) : (
         <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
+          {activePage === 'scope' && (
+            <ApiScopePage
+              view={view}
+              selection={selection}
+              scopeState={scopeState}
+              onApplyPurpose={handleApplyPurpose}
+              onToggleEndpoint={handleToggleEndpoint}
+              onSetEndpoints={handleSetEndpoints}
+              onToggleIncludeExtendedFields={handleToggleIncludeExtendedFields}
+              onResetToLeastPrivilege={handleResetToLeastPrivilege}
+              onViewRequirements={() => navigateToPage('requirements')}
+              onViewRawSample={handleJumpToRawSample}
+              onViewInReport={handleJumpToReportSheet}
+            />
+          )}
+
           {activePage === 'requirements' && (
             <RequirementsPage
               view={view}
               selection={selection}
               onSwitchMethod={(method) => handleSelectionChange({ method })}
+              onRemoveEndpoint={handleToggleEndpoint}
+              onResetToLeastPrivilege={handleResetToLeastPrivilege}
             />
           )}
 
@@ -516,13 +649,20 @@ export function App() {
               view={view}
               selection={selection}
               activeSheet={activeReportSheet}
-              customEnabledSheets={customEnabledSheets}
-              customSelectedHeaderIds={customSelectedHeaderIds}
+              customEnabledSheets={scopeState.selectedSheetNames}
+              customSelectedHeaderIds={scopeState.selectedHeaderIds}
+              includeExtendedFields={scopeState.includeExtendedFields}
               onSelectSheet={setActiveReportSheet}
               onChangeReportMode={handleChangeReportMode}
               onToggleCustomSheet={handleToggleCustomSheet}
+              onEnableSheetInScope={handleEnableSheetInScope}
               onToggleCustomHeader={handleToggleCustomHeader}
               onSetCustomSheetColumns={handleSetCustomSheetColumns}
+              onToggleIncludeExtendedFields={handleToggleIncludeExtendedFields}
+              onSyncScopeToBaseline={handleSyncScopeToBaseline}
+              onRemoveEndpoint={handleToggleEndpoint}
+              onResetToLeastPrivilege={handleResetToLeastPrivilege}
+              onViewRequirements={() => navigateToPage('requirements')}
             />
           )}
 
@@ -531,11 +671,18 @@ export function App() {
               view={view}
               selection={selection}
               onSwitchMethod={(method) => handleSelectionChange({ method })}
+              onToggleEndpoint={handleToggleEndpoint}
+              onConfigureScope={() => navigateToPage('scope')}
             />
           )}
 
           {activePage === 'raw' && (
-            <RawOutputPage view={view} selection={selection} />
+            <RawOutputPage
+              view={view}
+              selection={selection}
+              initialFileName={deepLinkRawFileName}
+              onConsumeInitialFile={() => setDeepLinkRawFileName(null)}
+            />
           )}
 
           {activePage === 'architecture' && (
@@ -547,7 +694,11 @@ export function App() {
           )}
 
           {activePage === 'scripts' && (
-            <ScriptsPage view={view} selection={selection} />
+            <ScriptsPage
+              view={view}
+              selection={selection}
+              activeScopeLabel={activeScopeLabel}
+            />
           )}
 
           {/* Subtle Bottom Previous / Next Page Links */}

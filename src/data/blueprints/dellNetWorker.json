@@ -597,7 +597,27 @@
         "Server Summary",
         "Vulnerabilities"
       ],
-      "description": "Server hostname, NetWorker release build, OS platform, active sessions, and protected bytes."
+      "description": "Server hostname, NetWorker release build, OS platform, active sessions, and protected bytes.",
+      "category": "core_identity",
+      "purposes": [
+        "least_core",
+        "infra_inventory",
+        "migration_sizing",
+        "capacity_finops",
+        "security_audit",
+        "health_sla",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "Monitor NetWorker",
+        "View Application Settings"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Server Summary",
+        "Vulnerabilities"
+      ]
     },
     {
       "id": "nw-rest-clients",
@@ -612,7 +632,24 @@
         "Server Summary",
         "Protected Clients"
       ],
-      "description": "Protected backup clients, clientIds, save sets, parallelism, BBB flags, and storage node affinity."
+      "description": "Protected backup clients, clientIds, save sets, parallelism, BBB flags, and storage node affinity.",
+      "category": "workloads_compute",
+      "purposes": [
+        "least_core",
+        "infra_inventory",
+        "migration_sizing",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "Monitor NetWorker",
+        "View Application Settings"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Server Summary",
+        "Protected Clients"
+      ]
     },
     {
       "id": "nw-rest-pgroups",
@@ -627,7 +664,24 @@
         "Protected Clients",
         "Policies & Workflows"
       ],
-      "description": "Protection Groups linking clients and VMware work items into policies."
+      "description": "Protection Groups linking clients and VMware work items into policies.",
+      "category": "protection_backup",
+      "purposes": [
+        "least_core",
+        "infra_inventory",
+        "migration_sizing",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "Monitor NetWorker",
+        "View Application Settings"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Protected Clients",
+        "Policies & Workflows"
+      ]
     },
     {
       "id": "nw-rest-policies",
@@ -641,7 +695,23 @@
       "feedsTabs": [
         "Policies & Workflows"
       ],
-      "description": "Protection Policies, Workflows, schedules, retention periods, and target media pools."
+      "description": "Protection Policies, Workflows, schedules, retention periods, and target media pools.",
+      "category": "protection_backup",
+      "purposes": [
+        "least_core",
+        "infra_inventory",
+        "migration_sizing",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "Monitor NetWorker",
+        "View Application Settings"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Policies & Workflows"
+      ]
     },
     {
       "id": "nw-rest-devices",
@@ -656,7 +726,25 @@
         "Server Summary",
         "Storage Devices & DD"
       ],
-      "description": "DD Boost, AFTD, CloudBoost, and tape devices with target pool and maxSession limits."
+      "description": "DD Boost, AFTD, CloudBoost, and tape devices with target pool and maxSession limits.",
+      "category": "capacity_storage",
+      "purposes": [
+        "least_core",
+        "infra_inventory",
+        "capacity_finops",
+        "migration_sizing",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "Monitor NetWorker",
+        "View Application Settings"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Server Summary",
+        "Storage Devices & DD"
+      ]
     },
     {
       "id": "nw-rest-pools",
@@ -670,7 +758,23 @@
       "feedsTabs": [
         "Media Pools & Volumes"
       ],
-      "description": "Media pools (Backup vs Backup Clone), label templates, and index storage settings."
+      "description": "Media pools (Backup vs Backup Clone), label templates, and index storage settings.",
+      "category": "capacity_storage",
+      "purposes": [
+        "least_core",
+        "infra_inventory",
+        "capacity_finops",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "Monitor NetWorker",
+        "View Application Settings"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Media Pools & Volumes"
+      ]
     },
     {
       "id": "nw-rest-volumes",
@@ -684,7 +788,24 @@
       "feedsTabs": [
         "Media Pools & Volumes"
       ],
-      "description": "Mounted media volumes with pool binding, state, and raw writtenBytes."
+      "description": "Mounted media volumes with pool binding, state, and raw writtenBytes.",
+      "category": "capacity_storage",
+      "purposes": [
+        "least_core",
+        "infra_inventory",
+        "capacity_finops",
+        "migration_sizing",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "Monitor NetWorker",
+        "View Application Settings"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Media Pools & Volumes"
+      ]
     },
     {
       "id": "nw-rest-snodes",
@@ -699,7 +820,24 @@
         "Server Summary",
         "Storage Nodes"
       ],
-      "description": "Primary and dedicated Storage Nodes with OS, NetWorker version, and maxSessions."
+      "description": "Primary and dedicated Storage Nodes with OS, NetWorker version, and maxSessions.",
+      "category": "workloads_compute",
+      "purposes": [
+        "least_core",
+        "infra_inventory",
+        "migration_sizing",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "Monitor NetWorker",
+        "View Application Settings"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Server Summary",
+        "Storage Nodes"
+      ]
     },
     {
       "id": "nw-rest-dd",
@@ -713,7 +851,24 @@
       "feedsTabs": [
         "Storage Devices & DD"
       ],
-      "description": "Integrated PowerProtect Data Domain appliances, DDOS versions, serials, and capacity."
+      "description": "Integrated PowerProtect Data Domain appliances, DDOS versions, serials, and capacity.",
+      "category": "capacity_storage",
+      "purposes": [
+        "least_core",
+        "infra_inventory",
+        "capacity_finops",
+        "migration_sizing",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "Monitor NetWorker",
+        "View Application Settings"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Storage Devices & DD"
+      ]
     },
     {
       "id": "nw-rest-backups",
@@ -727,7 +882,24 @@
       "feedsTabs": [
         "Save Set Catalog (7d)"
       ],
-      "description": "Time-bounded 7-day Save Set (backup) catalog preventing Tomcat JVM timeouts."
+      "description": "Time-bounded 7-day Save Set (backup) catalog preventing Tomcat JVM timeouts.",
+      "category": "protection_backup",
+      "purposes": [
+        "least_core",
+        "migration_sizing",
+        "capacity_finops",
+        "health_sla",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "Monitor NetWorker",
+        "View Application Settings"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Save Set Catalog (7d)"
+      ]
     },
     {
       "id": "nw-rest-jobs",
@@ -742,7 +914,24 @@
         "Server Summary",
         "Backup Jobs & Alerts"
       ],
-      "description": "Time-bounded 24-hour workflow & savegroup execution status and completion results."
+      "description": "Time-bounded 24-hour workflow & savegroup execution status and completion results.",
+      "category": "operations_jobs",
+      "purposes": [
+        "least_core",
+        "health_sla",
+        "migration_sizing",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "Monitor NetWorker",
+        "View Application Settings"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Server Summary",
+        "Backup Jobs & Alerts"
+      ]
     },
     {
       "id": "nw-rest-alerts",
@@ -756,7 +945,23 @@
       "feedsTabs": [
         "Backup Jobs & Alerts"
       ],
-      "description": "Active and historical NetWorker server health alerts and severity codes."
+      "description": "Active and historical NetWorker server health alerts and severity codes.",
+      "category": "operations_jobs",
+      "purposes": [
+        "least_core",
+        "health_sla",
+        "security_audit",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "Monitor NetWorker",
+        "View Application Settings"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Backup Jobs & Alerts"
+      ]
     },
     {
       "id": "nw-rest-ugrp",
@@ -770,7 +975,23 @@
       "feedsTabs": [
         "RBAC User Groups"
       ],
-      "description": "NetWorker RBAC user groups confirming least-privilege Monitors assignment."
+      "description": "NetWorker RBAC user groups confirming least-privilege Monitors assignment.",
+      "category": "security_audit",
+      "purposes": [
+        "security_audit",
+        "all_readonly"
+      ],
+      "permissionTier": "multi_readonly",
+      "requiredPermissions": [
+        "Monitor NetWorker",
+        "View Application Settings",
+        "Auditors (View Security Settings)"
+      ],
+      "permissionNote": "Requires Auditors (View Security Settings); returns HTTP 403 under Monitor NetWorker alone.",
+      "isExtended": true,
+      "unlocksSheets": [
+        "RBAC User Groups"
+      ]
     },
     {
       "id": "nw-cli-server",
@@ -951,6 +1172,126 @@
         "Backup Jobs & Alerts"
       ],
       "description": "Export recent job statuses and active warnings."
+    },
+    {
+      "id": "nw-rest-securityconfig",
+      "method": "rest_v3",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/nwrestapi/v3/global/securityconfig",
+      "apiPathSuffix": "securityconfig",
+      "targetFileName": "securityconfig.json",
+      "feedsTabs": [
+        "RBAC User Groups"
+      ],
+      "unlocksSheets": [
+        "RBAC User Groups"
+      ],
+      "description": "NetWorker global security configuration, TLS/FIPS posture, and AUTHC integration settings.",
+      "category": "security_audit",
+      "purposes": [
+        "security_audit",
+        "all_readonly"
+      ],
+      "permissionTier": "multi_readonly",
+      "requiredPermissions": [
+        "Monitor NetWorker",
+        "View Application Settings",
+        "Auditors (View Security Settings)"
+      ],
+      "permissionNote": "Requires Auditors (View Security Settings); returns HTTP 403 under Monitor NetWorker alone.",
+      "isExtended": true
+    },
+    {
+      "id": "nw-rest-auditlogconfig",
+      "method": "rest_v3",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/nwrestapi/v3/global/auditlogconfig",
+      "apiPathSuffix": "auditlogconfig",
+      "targetFileName": "auditlogconfig.json",
+      "feedsTabs": [
+        "RBAC User Groups"
+      ],
+      "unlocksSheets": [
+        "RBAC User Groups"
+      ],
+      "description": "Audit log configuration, retention size, and syslog/file forwarding target.",
+      "category": "security_audit",
+      "purposes": [
+        "security_audit",
+        "all_readonly"
+      ],
+      "permissionTier": "multi_readonly",
+      "requiredPermissions": [
+        "Monitor NetWorker",
+        "View Application Settings",
+        "Auditors (View Security Settings)"
+      ],
+      "permissionNote": "Requires Auditors (View Security Settings); returns HTTP 403 under Monitor NetWorker alone.",
+      "isExtended": true
+    },
+    {
+      "id": "nw-rest-rdz",
+      "method": "rest_v3",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/nwrestapi/v3/global/restricteddatazones",
+      "apiPathSuffix": "restricteddatazones",
+      "targetFileName": "restricteddatazones.json",
+      "feedsTabs": [
+        "RBAC User Groups"
+      ],
+      "unlocksSheets": [
+        "RBAC User Groups"
+      ],
+      "description": "Multi-tenant Restricted Data Zones (RDZ) isolation boundaries and tenant resource mapping.",
+      "category": "extended_config",
+      "purposes": [
+        "security_audit",
+        "all_readonly"
+      ],
+      "permissionTier": "elevated_optional",
+      "requiredPermissions": [
+        "Monitor NetWorker",
+        "View Application Settings",
+        "Application Administrators / Security Administrators (May Be Required)"
+      ],
+      "permissionNote": "Multi-tenant RDZ config may require elevated Admin privileges and return HTTP 403 on standard read-only roles. Uncheck if RDZs are unused.",
+      "isExtended": true
+    },
+    {
+      "id": "nw-rest-lockboxes",
+      "method": "rest_v3",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/nwrestapi/v3/global/lockboxes",
+      "apiPathSuffix": "lockboxes",
+      "targetFileName": "lockboxes.json",
+      "feedsTabs": [
+        "RBAC User Groups"
+      ],
+      "unlocksSheets": [
+        "RBAC User Groups"
+      ],
+      "description": "Credential lockbox metadata (host grants & lockbox names only — zero secret material).",
+      "category": "extended_config",
+      "purposes": [
+        "security_audit",
+        "all_readonly"
+      ],
+      "permissionTier": "elevated_optional",
+      "requiredPermissions": [
+        "Monitor NetWorker",
+        "View Application Settings",
+        "Application Administrators / Security Administrators (May Be Required)"
+      ],
+      "permissionNote": "Credential lockbox metadata may require Security/Application Administrators and return HTTP 403 on standard read-only roles.",
+      "isExtended": true
     }
   ],
   "syntheticFiles": [
@@ -1332,6 +1673,78 @@
         "Covers last 24h job status"
       ],
       "content": "Job Name,Completion Status,Start Time,End Time\nWF_SQL_Oracle,Succeeded,2026-11-30T20:00:00Z,2026-11-30T21:42:00Z\nWF_VMware_Images,Failed,2026-11-30T22:00:00Z,2026-11-30T22:18:00Z"
+    },
+    {
+      "id": "nw-sf-securityconfig",
+      "fileName": "securityconfig.json",
+      "method": "rest_v3",
+      "minUseCase": "pre_migration",
+      "format": "json",
+      "sourceCommandOrPath": "GET /nwrestapi/v3/global/securityconfig",
+      "description": "Synthetic NetWorker global security & TLS posture (requires Auditors role).",
+      "schemaHighlights": [
+        "fipsCompliant",
+        "authcServer",
+        "tlsMinVersion"
+      ],
+      "content": "{\n  \"securityConfig\": {\n    \"authcServer\": \"nw-prod-01.corp.example.com\",\n    \"authcPort\": 9090,\n    \"fipsCompliant\": true,\n    \"tlsMinVersion\": \"TLSv1.2\",\n    \"strongAuthEnabled\": true,\n    \"managementHostIp\": \"192.0.2.50\"\n  }\n}"
+    },
+    {
+      "id": "nw-sf-auditlogconfig",
+      "fileName": "auditlogconfig.json",
+      "method": "rest_v3",
+      "minUseCase": "pre_migration",
+      "format": "json",
+      "sourceCommandOrPath": "GET /nwrestapi/v3/global/auditlogconfig",
+      "description": "Synthetic NetWorker audit log configuration (requires Auditors role).",
+      "schemaHighlights": [
+        "auditLogEnabled",
+        "auditLogPath",
+        "maxFileSizeMB"
+      ],
+      "content": "{\n  \"auditLogConfig\": {\n    \"auditLogEnabled\": true,\n    \"auditLogPath\": \"/nsr/logs/sec_audit.raw\",\n    \"auditLogSeverity\": \"Information\",\n    \"maxFileSizeMB\": 100,\n    \"maxVersions\": 10,\n    \"syslogHost\": \"198.51.100.51\"\n  }\n}"
+    },
+    {
+      "id": "nw-sf-rdz",
+      "fileName": "restricteddatazones.json",
+      "method": "rest_v3",
+      "minUseCase": "pre_migration",
+      "format": "json",
+      "sourceCommandOrPath": "GET /nwrestapi/v3/global/restricteddatazones",
+      "description": "Synthetic Restricted Data Zones (RDZ) multi-tenant configuration (Tier 3 optional).",
+      "schemaHighlights": [
+        "restrictedDataZones[].name",
+        "restrictedDataZones[].description"
+      ],
+      "content": "{\n  \"count\": 1,\n  \"restrictedDataZones\": [\n    {\n      \"resourceId\": {\n        \"id\": \"rdz-001\"\n      },\n      \"name\": \"RDZ-TENANT-FINANCE\",\n      \"description\": \"Isolated multi-tenant backup zone for Finance workloads\",\n      \"clients\": [\n        \"fin-sql-01.corp.example.com\"\n      ]\n    }\n  ]\n}"
+    },
+    {
+      "id": "nw-sf-lockboxes",
+      "fileName": "lockboxes.json",
+      "method": "rest_v3",
+      "minUseCase": "pre_migration",
+      "format": "json",
+      "sourceCommandOrPath": "GET /nwrestapi/v3/global/lockboxes",
+      "description": "Synthetic NetWorker credential lockbox metadata (host grants only, zero secrets; Tier 3 optional).",
+      "schemaHighlights": [
+        "lockboxes[].name",
+        "lockboxes[].users"
+      ],
+      "content": "{\n  \"count\": 1,\n  \"lockboxes\": [\n    {\n      \"resourceId\": {\n        \"id\": \"lb-001\"\n      },\n      \"name\": \"nw-prod-01.corp.example.com\",\n      \"description\": \"Primary NetWorker server lockbox metadata\",\n      \"users\": [\n        \"user=root,host=nw-prod-01.corp.example.com\",\n        \"user=nsrnmc,host=192.0.2.50\"\n      ]\n    }\n  ]\n}"
+    },
+    {
+      "id": "nw-sf-error-403",
+      "fileName": "nw_error_403_rbac.json",
+      "method": "rest_v3",
+      "minUseCase": "infra",
+      "format": "json",
+      "sourceCommandOrPath": "Expected HTTP 403 Forbidden under Monitor NetWorker without Auditors / Admin role",
+      "description": "Sample NetWorker REST API HTTP 403 RBAC response when extended security/admin endpoints are queried without Auditors or Admin group membership.",
+      "schemaHighlights": [
+        "status: 403",
+        "message: User does not have View Security Settings privilege"
+      ],
+      "content": "{\n  \"status\": 403,\n  \"message\": \"User 'collector_ro' does not have the required 'View Security Settings' (Auditors) privilege to access /nwrestapi/v3/global/auditlogconfig.\",\n  \"version\": \"19.11.0.2\"\n}"
     }
   ],
   "reportTabs": [
@@ -3148,6 +3561,121 @@
       "depth": "full",
       "minUseCase": "migration",
       "sourceType": "on_device"
+    },
+    {
+      "id": "nw-hdr-ext-audit-enabled",
+      "reportName": "RBAC User Groups",
+      "mainColumnName": "Audit & Security (Extended)",
+      "columnName": "Audit Log Enabled",
+      "rawFieldPath": "auditLogConfig.auditLogEnabled",
+      "cliFieldPath": "NSR auditlog resource -> auditlog enabled",
+      "webUiFieldPath": "NMC -> Server Properties -> Audit Log",
+      "fileName": "auditlogconfig.json",
+      "cliFileName": "nw_usergroups.txt",
+      "webUiFileName": "nwui_rbac_groups.csv",
+      "metricUnitType": "Boolean",
+      "logicsIfAny": "[WHAT] Whether security audit logging is enabled [WHY] Governance & compliance verification [RULE] Direct boolean (requires Auditors role)",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device",
+      "isExtendedField": true,
+      "purposes": [
+        "security_audit",
+        "all_readonly"
+      ]
+    },
+    {
+      "id": "nw-hdr-ext-audit-path",
+      "reportName": "RBAC User Groups",
+      "mainColumnName": "Audit & Security (Extended)",
+      "columnName": "Audit Log Path",
+      "rawFieldPath": "auditLogConfig.auditLogPath",
+      "cliFieldPath": "NSR auditlog resource -> auditlog filepath",
+      "webUiFieldPath": "NMC -> Server Properties -> Audit Log Path",
+      "fileName": "auditlogconfig.json",
+      "cliFileName": "nw_usergroups.txt",
+      "webUiFileName": "nwui_rbac_groups.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "[WHAT] Local file path for security audit log [WHY] SIEM ingestion & log retention check [RULE] Direct string",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device",
+      "isExtendedField": true,
+      "purposes": [
+        "security_audit",
+        "all_readonly"
+      ]
+    },
+    {
+      "id": "nw-hdr-ext-tls-ver",
+      "reportName": "RBAC User Groups",
+      "mainColumnName": "Audit & Security (Extended)",
+      "columnName": "Minimum TLS Version",
+      "rawFieldPath": "securityConfig.tlsMinVersion",
+      "cliFieldPath": "authc_config -> TLS policy",
+      "webUiFieldPath": "NMC -> Security Configuration -> TLS",
+      "fileName": "securityconfig.json",
+      "cliFileName": "nw_usergroups.txt",
+      "webUiFileName": "nwui_rbac_groups.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "[WHAT] Enforced minimum TLS protocol version [WHY] Security hardening & compliance audit [RULE] Direct string (requires Auditors role)",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device",
+      "isExtendedField": true,
+      "purposes": [
+        "security_audit",
+        "all_readonly"
+      ]
+    },
+    {
+      "id": "nw-hdr-ext-rdz-name",
+      "reportName": "RBAC User Groups",
+      "mainColumnName": "Multi-Tenancy & Lockboxes (Extended)",
+      "columnName": "Restricted Data Zone Name",
+      "rawFieldPath": "restrictedDataZones[].name",
+      "cliFieldPath": "NSR restricted data zone -> name",
+      "webUiFieldPath": "NMC -> Server -> Restricted Data Zones",
+      "fileName": "restricteddatazones.json",
+      "cliFileName": "nw_usergroups.txt",
+      "webUiFileName": "nwui_rbac_groups.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "[WHAT] Multi-tenant RDZ boundary name [WHY] Identifies tenant isolation scope [RULE] Direct string (Tier 3 optional — may 403 on standard RO)",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device",
+      "isExtendedField": true,
+      "purposes": [
+        "security_audit",
+        "all_readonly"
+      ]
+    },
+    {
+      "id": "nw-hdr-ext-lockbox-name",
+      "reportName": "RBAC User Groups",
+      "mainColumnName": "Multi-Tenancy & Lockboxes (Extended)",
+      "columnName": "Lockbox Name",
+      "rawFieldPath": "lockboxes[].name",
+      "cliFieldPath": "NSR lockbox -> name",
+      "webUiFieldPath": "NMC -> Server -> Lockboxes",
+      "fileName": "lockboxes.json",
+      "cliFileName": "nw_usergroups.txt",
+      "webUiFileName": "nwui_rbac_groups.csv",
+      "metricUnitType": "String",
+      "logicsIfAny": "[WHAT] Credential lockbox metadata name (zero secrets) [WHY] Verifies lockbox host grants prior to migration [RULE] Direct string (Tier 3 optional)",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "on_device",
+      "isExtendedField": true,
+      "purposes": [
+        "security_audit",
+        "all_readonly"
+      ]
     }
   ],
   "traps": [
@@ -3521,6 +4049,38 @@
           "detail": "Target Data Domain systems providing inline deduplicated DD Boost devices and replication clone targets.",
           "accent": "cyan"
         }
+      ]
+    }
+  ],
+  "permissionCatalog": [
+    {
+      "tier": "least_readonly",
+      "roleOrScope": "Monitor NetWorker",
+      "summary": "Core least-privilege read-only privilege (Monitors group) covering server stats, clients, policies, devices, pools, volumes, jobs, and alerts."
+    },
+    {
+      "tier": "least_readonly",
+      "roleOrScope": "View Application Settings",
+      "summary": "Read-only visibility into NetWorker application configuration metadata alongside Monitor NetWorker."
+    },
+    {
+      "tier": "multi_readonly",
+      "roleOrScope": "Auditors (View Security Settings)",
+      "summary": "Additional 100% read-only group required for /usergroups, /securityconfig, and /auditlogconfig (returns HTTP 403 under Monitor NetWorker alone).",
+      "setupSteps": [
+        "Open NetWorker Management Console (NMC) or NWUI as a Security Administrator.",
+        "Navigate to Server -> User Groups -> Auditors -> Properties -> External Roles.",
+        "Add the Collector User DN or AD Group DN (e.g., cn=svc_nw_ro,ou=service,dc=corp,dc=example,dc=com) and click Save.",
+        "Reference: Dell NetWorker Security Configuration Guide (Auditors / View Security Settings privilege)."
+      ]
+    },
+    {
+      "tier": "elevated_optional",
+      "roleOrScope": "Application Administrators / Security Administrators (May Be Required)",
+      "summary": "Optional elevated scope that may be required for multi-tenant /restricteddatazones or /lockboxes; standard RO accounts may receive HTTP 403.",
+      "setupSteps": [
+        "WARNING: Avoid granting Change Security Settings — it grants remote recovery and privilege-escalation rights. Only assign temporarily if RDZ or lockbox metadata is strictly required.",
+        "Alternatively, uncheck /restricteddatazones and /lockboxes in API & Scope (or click Reset to Least-Privilege) to stay strictly read-only."
       ]
     }
   ]

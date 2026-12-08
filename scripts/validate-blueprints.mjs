@@ -26,7 +26,7 @@ try {
   });
 
   const { BLUEPRINTS, DOMAINS, resolveBlueprintView } = require(tmpOut);
-  assert.ok(BLUEPRINTS.length >= 15, `Expected >= 15 registered blueprints, found ${BLUEPRINTS.length}`);
+  assert.ok(BLUEPRINTS.length >= 16, `Expected >= 16 registered blueprints, found ${BLUEPRINTS.length}`);
 
   const activeDomainIds = DOMAINS.filter((d) => d.active).map((d) => d.id);
   for (const expectedDomain of ['storage_san', 'backup', 'network_san', 'compute_os', 'virtualization']) {
@@ -79,6 +79,88 @@ try {
           cmd.httpMethod,
           'POST',
           `ibm-flashsystem: all REST endpoints must use POST, found ${cmd.httpMethod} on ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'veeam-vbr' && cmd.method === 'veeam_rest' && cmd.kind === 'data') {
+        assert.equal(
+          cmd.httpMethod,
+          'GET',
+          `veeam-vbr: all REST data endpoints must use GET, found ${cmd.httpMethod} on ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'dell-data-domain' && cmd.method === 'dd_rest' && cmd.kind === 'data') {
+        assert.equal(
+          cmd.httpMethod,
+          'GET',
+          `dell-data-domain: all REST data endpoints must use GET, found ${cmd.httpMethod} on ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'proxmox-ve' && cmd.method === 'pve_rest' && cmd.kind === 'data') {
+        assert.equal(
+          cmd.httpMethod,
+          'GET',
+          `proxmox-ve: all REST data endpoints must use GET, found ${cmd.httpMethod} on ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'dell-powerscale-isilon' && cmd.method === 'onefs_rest' && cmd.kind === 'data') {
+        assert.equal(
+          cmd.httpMethod,
+          'GET',
+          `dell-powerscale-isilon: all REST data endpoints must use GET, found ${cmd.httpMethod} on ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'dell-powermax-vmax' && cmd.method === 'powermax_rest' && cmd.kind === 'data') {
+        assert.equal(
+          cmd.httpMethod,
+          'GET',
+          `dell-powermax-vmax: all REST data endpoints must use GET, found ${cmd.httpMethod} on ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'dell-ppdm' && cmd.method === 'ppdm_rest' && cmd.kind === 'data') {
+        assert.equal(
+          cmd.httpMethod,
+          'GET',
+          `dell-ppdm: all REST data endpoints must use GET, found ${cmd.httpMethod} on ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'commvault-commcell' && cmd.method === 'commvault_rest' && cmd.kind === 'data') {
+        assert.equal(
+          cmd.httpMethod,
+          'GET',
+          `commvault-commcell: all REST data endpoints must use GET, found ${cmd.httpMethod} on ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'veeam-vbr' && cmd.method === 'veeam_ps') {
+        assert.ok(
+          !/Export-VBR.*Password|Get-VBRCredential\s*$/i.test(cmd.commandOrPath),
+          `veeam-vbr: PowerShell credential command must project metadata only, found ${cmd.commandOrPath}`,
+        );
+      }
+
+      // Validate optional 3-tier permission & extended endpoint metadata
+      if (cmd.permissionTier !== undefined) {
+        assert.ok(
+          ['least_readonly', 'multi_readonly', 'elevated_optional'].includes(cmd.permissionTier),
+          `${bp.id} (${cmd.id}): invalid permissionTier ${cmd.permissionTier}`,
+        );
+        if (cmd.permissionTier === 'multi_readonly' || cmd.permissionTier === 'elevated_optional') {
+          assert.ok(
+            Array.isArray(cmd.requiredPermissions) && cmd.requiredPermissions.length > 0,
+            `${bp.id} (${cmd.id}): Tier 2/3 command must specify non-empty requiredPermissions`,
+          );
+          assert.ok(
+            typeof cmd.permissionNote === 'string' && cmd.permissionNote.trim().length > 0,
+            `${bp.id} (${cmd.id}): Tier 2/3 command must specify non-empty permissionNote`,
+          );
+        }
+      }
+      if (cmd.isExtended) {
+        const hasSynthetic = bp.syntheticFiles.some(
+          (f) => f.method === cmd.method && f.fileName === cmd.targetFileName,
+        );
+        assert.ok(
+          hasSynthetic,
+          `${bp.id} (${cmd.id}): extended endpoint outputFile ${cmd.targetFileName} missing from syntheticFiles`,
         );
       }
     }

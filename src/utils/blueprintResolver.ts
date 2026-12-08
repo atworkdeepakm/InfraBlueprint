@@ -1,4 +1,11 @@
 import { isUseCaseIncluded } from '../data/registry';
+import {
+  calculateActivePermissions,
+  getBaselineMethodRole,
+  getBaselineTabs,
+  isHeaderInBaseline,
+  normalizeCommandScopeMeta,
+} from './scopePermissionEngine';
 import type {
   CollectionMethodMeta,
   DeviceBlueprint,
@@ -9,12 +16,14 @@ import type {
   ResolvedHeaderRow,
   ResolvedMethodRequirements,
   ResolvedReportTab,
+  ScopeSelectionState,
   SelectionState,
 } from '../types/blueprint';
 
 export interface CustomReportConfig {
   enabledSheets: Set<string>;
   selectedHeaderIds: Set<string>;
+  scopeState?: ScopeSelectionState;
 }
 
 function buildMethodPlainTextGuide(params: {
@@ -241,23 +250,49 @@ export function resolveBlueprintView(
     effectiveMethodId === 'msa_native_api' ||
     effectiveMethodId === 'nimble_rest' ||
     effectiveMethodId === 'unity_rest' ||
-    effectiveMethodId === 'ibm_sv_rest';
+    effectiveMethodId === 'ibm_sv_rest' ||
+    effectiveMethodId === 'veeam_rest' ||
+    effectiveMethodId === 'dd_rest' ||
+    effectiveMethodId === 'pve_rest' ||
+    effectiveMethodId === 'onefs_rest' ||
+    effectiveMethodId === 'powermax_rest' ||
+    effectiveMethodId === 'ppdm_rest' ||
+    effectiveMethodId === 'commvault_rest';
 
   const methodSupport = version.methodSupport[effectiveMethodId] ?? {
     status: 'supported',
     badge: 'Supported',
   };
 
+  const isBaselineMode = selection.reportMode === 'baseline';
+
   const resolveHeaderRow = (
     row: DeviceBlueprint['reportHeaders'][number],
     activeTabNames: Set<string>,
   ): ResolvedHeaderRow => {
+    const effectiveMainColumnName = isBaselineMode
+      ? (row.baselineSection ?? row.mainColumnName)
+      : row.mainColumnName;
+    const effectiveColumnName = isBaselineMode
+      ? (row.baselineColumnName ?? row.columnName)
+      : row.columnName;
+    const effectiveLogicsIfAny =
+      isBaselineMode && row.baselineLogic !== undefined
+        ? row.baselineLogic
+        : row.logicsIfAny;
+    const rawClickable =
+      isBaselineMode && row.baselineClickable !== undefined
+        ? row.baselineClickable
+        : row.clickable;
     const effectiveClickable =
-      row.clickable && activeTabNames.has(row.clickable) ? row.clickable : '';
+      rawClickable && activeTabNames.has(rawClickable) ? rawClickable : '';
 
     if (row.sourceType === 'external_db') {
       return {
         ...row,
+        effectiveMainColumnName,
+        effectiveColumnName,
+        effectiveLogicsIfAny,
         effectiveRawFieldPath: row.rawFieldPath,
         effectiveFileName: row.fileName,
         effectiveClickable,
@@ -275,6 +310,7 @@ export function resolveBlueprintView(
       effectiveMethodId === 'bmc_cli' ||
       effectiveMethodId === 'pstcli' ||
       effectiveMethodId === 'uemcli' ||
+      effectiveMethodId === 'veeam_ps' ||
       effectiveMethodId === 'vcenter_rest' ||
       effectiveMethodId === 'sos_bundle'
     ) {
@@ -296,6 +332,9 @@ export function resolveBlueprintView(
     if (isRestUnsupportedOnVersion) {
       return {
         ...row,
+        effectiveMainColumnName,
+        effectiveColumnName,
+        effectiveLogicsIfAny,
         effectiveRawFieldPath: `UNMAPPED (${methodMeta.shortLabel} unavailable on ${version.shortLabel})`,
         effectiveFileName: methodFile,
         effectiveClickable,
@@ -310,6 +349,9 @@ export function resolveBlueprintView(
     if (headerOverride && !headerOverride.available) {
       return {
         ...row,
+        effectiveMainColumnName,
+        effectiveColumnName,
+        effectiveLogicsIfAny,
         effectiveRawFieldPath: `UNMAPPED (Unavailable in ${version.shortLabel})`,
         effectiveFileName: headerOverride.fileNameOverride ?? methodFile,
         effectiveClickable,
@@ -323,6 +365,9 @@ export function resolveBlueprintView(
       const requiresCli = isRestMethod && Boolean(row.cliFieldPath);
       return {
         ...row,
+        effectiveMainColumnName,
+        effectiveColumnName,
+        effectiveLogicsIfAny,
         effectiveRawFieldPath: requiresCli
           ? 'UNMAPPED (Requires SSH CLI)'
           : `UNMAPPED (Not exposed via ${methodMeta.shortLabel})`,
@@ -338,6 +383,9 @@ export function resolveBlueprintView(
 
     return {
       ...row,
+      effectiveMainColumnName,
+      effectiveColumnName,
+      effectiveLogicsIfAny,
       effectiveRawFieldPath: headerOverride?.rawFieldPathOverride ?? methodPath,
       effectiveFileName: headerOverride?.fileNameOverride ?? methodFile,
       effectiveClickable,
@@ -346,33 +394,76 @@ export function resolveBlueprintView(
     };
   };
 
-  // Determine which sheets are active for the current reportMode
-  const activeTabSpecs = blueprint.reportTabs.filter((tab) => {
-    if (selection.reportMode === 'detailed') return true;
-    if (selection.reportMode === 'custom') {
-      return customConfig ? customConfig.enabledSheets.has(tab.reportName) : true;
-    }
-    // General mode respects useCase scope while keeping only core general sheets
-    return tab.isGeneralSheet && (selection.useCase !== 'infra' || isUseCaseIncluded(tab.minUseCase, 'infra'));
-  });
+  const scopeState = customConfig?.scopeState;
+  const includeExtendedFields = scopeState?.includeExtendedFields ?? false;
+  const baselineRole = getBaselineMethodRole(blueprint, effectiveMethodId);
+
+  const allMethodCommands: ResolvedCommand[] = blueprint.commands
+    .filter((cmd) => cmd.method === effectiveMethodId)
+    .map((cmd) => {
+      const override = version.endpointOverrides?.[cmd.id];
+      return {
+        ...cmd,
+        effectiveStatus: override?.status ?? 'available',
+        effectiveCommandOrPath: override?.pathOverride ?? cmd.commandOrPath,
+        versionNote: override?.note,
+      };
+    });
+
+  const discoveryAuthCommands = allMethodCommands.filter(
+    (c) => c.kind === 'discovery' || c.kind === 'auth',
+  );
+  const allMethodDataCommands = allMethodCommands.filter((c) => c.kind === 'data');
+
+  // Determine which sheets are active for the current reportMode & unified scopeState
+  const activeTabSpecs = isBaselineMode
+    ? getBaselineTabs(blueprint)
+    : blueprint.reportTabs.filter((tab) => {
+        if (scopeState) {
+          if (selection.reportMode === 'custom') {
+            return scopeState.selectedSheetNames.has(tab.reportName);
+          }
+          if (!scopeState.selectedSheetNames.has(tab.reportName)) {
+            return false;
+          }
+          if (selection.reportMode === 'detailed') return true;
+          return tab.isGeneralSheet && (selection.useCase !== 'infra' || isUseCaseIncluded(tab.minUseCase, 'infra'));
+        }
+
+        if (selection.reportMode === 'detailed') return true;
+        if (selection.reportMode === 'custom') {
+          return customConfig ? customConfig.enabledSheets.has(tab.reportName) : true;
+        }
+        // General mode respects useCase scope while keeping only core general sheets
+        return tab.isGeneralSheet && (selection.useCase !== 'infra' || isUseCaseIncluded(tab.minUseCase, 'infra'));
+      });
 
   const activeTabNames = new Set(activeTabSpecs.map((t) => t.reportName));
 
   // Build allReportTabs (for Custom picker UI) and active reportTabs
   const buildTabEntry = (spec: DeviceBlueprint['reportTabs'][number]): ResolvedReportTab => {
-    const allRowsForTab = blueprint.reportHeaders
-      .filter((h) => h.reportName === spec.reportName)
-      .map((h) => resolveHeaderRow(h, activeTabNames));
+    const tabDefinedHeaders = blueprint.reportHeaders.filter((h) => h.reportName === spec.reportName);
+    const isExtendedOnlyTab =
+      tabDefinedHeaders.length > 0 && tabDefinedHeaders.every((h) => Boolean(h.isExtendedField));
+    const allRowsForTab = (
+      isBaselineMode
+        ? tabDefinedHeaders.filter((h) => isHeaderInBaseline(blueprint, h))
+        : tabDefinedHeaders.filter((h) => !h.isExtendedField || includeExtendedFields || isExtendedOnlyTab)
+    ).map((h) => resolveHeaderRow(h, activeTabNames));
 
     let rows: ResolvedHeaderRow[];
-    if (selection.reportMode === 'general') {
+    if (isBaselineMode) {
+      rows = allRowsForTab;
+    } else if (selection.reportMode === 'general') {
       rows = allRowsForTab.filter(
         (h) =>
-          h.depth === 'general' &&
+          (h.depth === 'general' ||
+            ((includeExtendedFields || isExtendedOnlyTab) && Boolean(h.isExtendedField))) &&
           (selection.useCase !== 'infra' || isUseCaseIncluded(h.minUseCase, 'infra')),
       );
-    } else if (selection.reportMode === 'custom' && customConfig) {
-      rows = allRowsForTab.filter((h) => customConfig.selectedHeaderIds.has(h.id));
+    } else if (selection.reportMode === 'custom' && (scopeState || customConfig)) {
+      const headerSet = scopeState?.selectedHeaderIds ?? customConfig!.selectedHeaderIds;
+      rows = allRowsForTab.filter((h) => headerSet.has(h.id));
     } else {
       rows = allRowsForTab;
     }
@@ -401,6 +492,7 @@ export function resolveBlueprintView(
       effectiveMethodId === 'bmc_cli' ||
       effectiveMethodId === 'pstcli' ||
       effectiveMethodId === 'uemcli' ||
+      effectiveMethodId === 'veeam_ps' ||
       effectiveMethodId === 'vcenter_rest' ||
       effectiveMethodId === 'sos_bundle'
     ) {
@@ -410,34 +502,35 @@ export function resolveBlueprintView(
     }
   }
 
-  const allMethodCommands: ResolvedCommand[] = blueprint.commands
-    .filter((cmd) => cmd.method === effectiveMethodId)
-    .map((cmd) => {
-      const override = version.endpointOverrides?.[cmd.id];
-      return {
-        ...cmd,
-        effectiveStatus: override?.status ?? 'available',
-        effectiveCommandOrPath: override?.pathOverride ?? cmd.commandOrPath,
-        versionNote: override?.note,
-      };
-    });
+  // Data commands synced dynamically to unified scopeState (or fallback to report rows when scopeState omitted)
+  const dataCommands = scopeState
+    ? allMethodDataCommands.filter((c) => scopeState.selectedEndpointIds.has(c.id))
+    : allMethodDataCommands.filter((c) => {
+        const meta = normalizeCommandScopeMeta(c, baselineRole);
+        if (meta.isExtended) return false;
+        return (
+          neededTargetFiles.has(c.targetFileName) ||
+          ((effectiveMethodId === 'web_ui' ||
+            effectiveMethodId === 'rvtools' ||
+            effectiveMethodId === 'bmc_cli' ||
+            effectiveMethodId === 'pstcli' ||
+            effectiveMethodId === 'uemcli' ||
+            effectiveMethodId === 'veeam_rest' ||
+            effectiveMethodId === 'veeam_ps' ||
+            effectiveMethodId === 'sos_bundle') &&
+            c.feedsTabs.some((t) => activeTabNames.has(t)))
+        );
+      });
 
-  const discoveryAuthCommands = allMethodCommands.filter(
-    (c) => c.kind === 'discovery' || c.kind === 'auth',
-  );
+  const selectedEndpointIds = scopeState
+    ? scopeState.selectedEndpointIds
+    : new Set(dataCommands.map((c) => c.id));
 
-  // Data commands synced dynamically to active sheets & columns
-  const dataCommands = allMethodCommands.filter(
-    (c) =>
-      c.kind === 'data' &&
-      (neededTargetFiles.has(c.targetFileName) ||
-        ((effectiveMethodId === 'web_ui' ||
-          effectiveMethodId === 'rvtools' ||
-          effectiveMethodId === 'bmc_cli' ||
-          effectiveMethodId === 'pstcli' ||
-          effectiveMethodId === 'uemcli' ||
-          effectiveMethodId === 'sos_bundle') &&
-          c.feedsTabs.some((t) => activeTabNames.has(t)))),
+  const activePermissions = calculateActivePermissions(
+    blueprint,
+    version.id,
+    effectiveMethodId,
+    selectedEndpointIds,
   );
 
   const commands = [...discoveryAuthCommands, ...dataCommands];
@@ -445,6 +538,24 @@ export function resolveBlueprintView(
   if (isRestMethod || effectiveMethodId === 'vcenter_rest') {
     activeCommandTargets.add('api_version.json');
     activeCommandTargets.add('nw_api_version.json');
+    if (effectiveMethodId === 'veeam_rest') {
+      activeCommandTargets.add('empty_data_normal.json');
+      activeCommandTargets.add('error_403_rbac.json');
+    }
+    if (effectiveMethodId === 'dd_rest') {
+      activeCommandTargets.add('ddve_empty_enclosures.json');
+      activeCommandTargets.add('empty_cloud_units.json');
+    }
+    if (effectiveMethodId === 'powermax_rest') {
+      activeCommandTargets.add('error_404_wrong_api_ver.json');
+    }
+    if (effectiveMethodId === 'ppdm_rest') {
+      activeCommandTargets.add('empty_alerts.json');
+      activeCommandTargets.add('error_403_rbac.json');
+    }
+    if (effectiveMethodId === 'commvault_rest') {
+      activeCommandTargets.add('error_401_xml_default.json');
+    }
     if (
       neededTargetFiles.has('collection-date.json') ||
       effectiveMethodId === 'fos_rest' ||
@@ -460,14 +571,26 @@ export function resolveBlueprintView(
       effectiveMethodId === 'msa_native_api' ||
       effectiveMethodId === 'nimble_rest' ||
       effectiveMethodId === 'unity_rest' ||
-      effectiveMethodId === 'ibm_sv_rest'
+      effectiveMethodId === 'ibm_sv_rest' ||
+      effectiveMethodId === 'veeam_rest' ||
+      effectiveMethodId === 'dd_rest' ||
+      effectiveMethodId === 'pve_rest' ||
+      effectiveMethodId === 'onefs_rest' ||
+      effectiveMethodId === 'powermax_rest' ||
+      effectiveMethodId === 'ppdm_rest' ||
+      effectiveMethodId === 'commvault_rest'
     ) {
       activeCommandTargets.add('collection-date.json');
     }
   }
 
+  const retain403Sample = activePermissions.highestTier !== 'least_readonly';
+
   const syntheticFiles = blueprint.syntheticFiles.filter(
-    (f) => f.method === effectiveMethodId && activeCommandTargets.has(f.fileName),
+    (f) =>
+      f.method === effectiveMethodId &&
+      (activeCommandTargets.has(f.fileName) ||
+        (retain403Sample && /403/i.test(f.fileName))),
   );
 
   const objectModelNodes = blueprint.objectModelNodes.filter((n) =>
@@ -520,6 +643,10 @@ export function resolveBlueprintView(
     methodRequirements,
     discoveryAuthCommands,
     dataCommands,
+    allMethodDataCommands,
+    selectedEndpointIds,
+    activePermissions,
+    includeExtendedFields,
     commands,
     syntheticFiles,
     allReportTabs,

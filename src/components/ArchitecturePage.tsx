@@ -2950,6 +2950,1046 @@ export function ArchitecturePage({
     );
   };
 
+  const renderCommvaultSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.72)';
+    const borderColor = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentAmber = '#d97706';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        preserveAspectRatio="xMidYMid meet"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="Commvault Cloud CommCell 2D Collection Architecture Diagram"
+      >
+        <defs>
+          <marker id="cv-arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+          <marker id="cv-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentCyan} />
+          </marker>
+        </defs>
+
+        <rect x="0" y="0" width="1240" height="620" rx="10" fill={bg} />
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          Commvault Cloud / CommCell ({view.tier.shortName ?? view.tier.name}) — REST API (/commandcenter/api) &amp; QCommand Architecture
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11">
+          Read-Only View Role · Base64 POST /Login + Accept: application/json (Prevent XML Default!) · qlogin/qlist Fallback · RFC 5737: 192.0.2.170
+        </text>
+
+        {/* TOP LANE */}
+        <rect x="20" y="64" width="1200" height="168" rx="10" fill={laneTopBg} stroke="#c7d2fe" strokeWidth="1.2" />
+        <text x="36" y="84" fill={accentIndigo} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          TOP — COMMAND CENTER REST API (:443) &amp; QCOMMAND CLI (qlogin / qlist)
+        </text>
+
+        <rect x="36" y="98" width="235" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.6" />
+        <text x="50" y="119" fill={accentIndigo} fontSize="10" fontWeight="700">COLLECTOR HOST</text>
+        <text x="50" y="138" fill={textMain} fontSize="12.5" fontWeight="700">Python REST / Bash QCLI</text>
+        <text x="50" y="156" fill={textSub} fontSize="10.5">collect_commvault_api.py</text>
+        <text x="50" y="172" fill={textSub} fontSize="10">Base64 pw + Accept: json</text>
+        <rect x="50" y="184" width="206" height="22" rx="4" fill="#eef2ff" />
+        <text x="58" y="199" fill={accentIndigo} fontSize="10" fontWeight="600">Role: View (Read-Only CommCell)</text>
+
+        <line x1="271" y1="156" x2="365" y2="156" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#cv-arrow-indigo)" />
+        <text x="318" y="140" textAnchor="middle" fill={accentIndigo} fontSize="10" fontWeight="700">HTTPS TCP 443</text>
+        <text x="318" y="173" textAnchor="middle" fill={textSub} fontSize="9.5">Authtoken / QSDK</text>
+
+        <rect x="373" y="114" width="160" height="84" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="453" y="138" textAnchor="middle" fill={textMain} fontSize="11.5" fontWeight="700">Command Center</text>
+        <text x="453" y="156" textAnchor="middle" fill={textSub} fontSize="10">/commandcenter/api</text>
+        <text x="453" y="173" textAnchor="middle" fill={accentAmber} fontSize="9.5" fontWeight="600">No Accept -&gt; XML!</text>
+
+        <line x1="533" y1="156" x2="604" y2="156" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#cv-arrow-indigo)" />
+
+        <rect x="612" y="96" width="592" height="122" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.8" />
+        <text x="628" y="117" fill={accentEmerald} fontSize="10" fontWeight="700">COMMSERVE CONTROL PLANE (cs-prd-01.example.local · 192.0.2.170)</text>
+        <text x="628" y="135" fill={textMain} fontSize="13" fontWeight="700">Commvault {view.version.shortLabel} ({view.tier.shortName ?? view.tier.name})</text>
+
+        <rect x="628" y="146" width="180" height="60" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+        <text x="638" y="164" fill={textMain} fontSize="10.5" fontWeight="700">CommCell Identity</text>
+        <text x="638" y="180" fill={textSub} fontSize="9.5">commserv.json</text>
+        <text x="638" y="194" fill={accentEmerald} fontSize="9.5" fontWeight="600">license_summary.json</text>
+
+        <rect x="818" y="146" width="184" height="60" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+        <text x="828" y="164" fill={textMain} fontSize="10.5" fontWeight="700">SLA &amp; Alerting</text>
+        <text x="828" y="180" fill={textSub} fontSize="9.5">sla_summary.json (/V4/SLA)</text>
+        <text x="828" y="194" fill={textSub} fontSize="9.5">alerts.json · schedules.json</text>
+
+        <rect x="1012" y="146" width="178" height="60" rx="6" fill="#fffbeb" stroke="#fde68a" />
+        <text x="1022" y="164" fill={textMain} fontSize="10.5" fontWeight="700">QCommand Fallback</text>
+        <text x="1022" y="180" fill={textSub} fontSize="9.5">qlogin + qlist *</text>
+        <text x="1022" y="194" fill={accentAmber} fontSize="9.5" fontWeight="600">POST /Logout cleanup</text>
+
+        {/* MIDDLE LANE */}
+        <rect x="20" y="248" width="1200" height="172" rx="10" fill={laneMidBg} stroke={borderColor} strokeWidth="1.2" />
+        <text x="36" y="268" fill={textSub} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          MIDDLE — MEDIAAGENTS, DDB STORAGE POOLS, PLANS &amp; PROTECTED CLIENTS
+        </text>
+
+        <rect x="36" y="284" width="280" height="118" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.5" />
+        <text x="50" y="305" fill={accentEmerald} fontSize="10.5" fontWeight="700">MEDIAAGENTS &amp; LIBRARIES</text>
+        <text x="50" y="325" fill={textMain} fontSize="11.5" fontWeight="700">media_agents.json · libraries.json</text>
+        <text x="50" y="344" fill={textSub} fontSize="10">HyperScale X Nodes · Disk / Tape / Cloud</text>
+        <text x="50" y="362" fill={textSub} fontSize="10">OS Type · Version · Ready / Offline State</text>
+        <text x="50" y="380" fill={accentEmerald} fontSize="10" fontWeight="600">Feeds: MediaAgents &amp; Storage Pools</text>
+
+        <rect x="340" y="284" width="280" height="118" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.5" />
+        <text x="354" y="305" fill={accentCyan} fontSize="10.5" fontWeight="700">DDB STORAGE POOLS (PHYSICAL)</text>
+        <text x="354" y="325" fill={textMain} fontSize="11.5" fontWeight="700">storage_pools.json</text>
+        <text x="354" y="344" fill={textSub} fontSize="10">Total vs Free Capacity · Dedup Savings %</text>
+        <text x="354" y="362" fill={textSub} fontSize="10">WORM / Air-Gap Copy Status</text>
+        <text x="354" y="380" fill={accentCyan} fontSize="10" fontWeight="600">True Physical Capacity Source</text>
+
+        <rect x="644" y="284" width="275" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="658" y="305" fill={accentIndigo} fontSize="10.5" fontWeight="700">SERVER PLANS &amp; POLICIES</text>
+        <text x="658" y="325" fill={textMain} fontSize="11.5" fontWeight="700">plans.json · storage_policies.json</text>
+        <text x="658" y="344" fill={textSub} fontSize="10">/V2/Plan RPO · Retention · Schedules</text>
+        <text x="658" y="362" fill={textSub} fontSize="10">Legacy Storage Policy &amp; Copy Mappings</text>
+        <text x="658" y="380" fill={accentIndigo} fontSize="10" fontWeight="600">Subclients bound via subclients.json</text>
+
+        <rect x="942" y="284" width="262" height="118" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="956" y="305" fill={textSub} fontSize="10.5" fontWeight="700">CLIENTS, VMs &amp; SUBCLIENTS</text>
+        <text x="956" y="325" fill={textMain} fontSize="11.5" fontWeight="700">clients.json · vm_clients.json</text>
+        <text x="956" y="344" fill={textSub} fontSize="10">Filter out isDeconfigured: true!</text>
+        <text x="956" y="362" fill={textSub} fontSize="10">Subclient App Size (FETB) vs Dedup</text>
+        <text x="956" y="380" fill={textSub} fontSize="9.5">Feeds: Protected Clients</text>
+
+        {/* BOTTOM LANE */}
+        <rect x="20" y="436" width="1200" height="164" rx="10" fill={laneBotBg} stroke="#a5f3fc" strokeWidth="1.2" />
+        <text x="36" y="456" fill={accentCyan} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          BOTTOM — 7-DAY BOUNDED JOBS, ACTIVE JOBS, SLA &amp; EOS / VULNERABILITY MATRIX
+        </text>
+
+        <rect x="36" y="472" width="380" height="112" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.4" />
+        <text x="50" y="493" fill={accentCyan} fontSize="10.5" fontWeight="700">BOUNDED JOB WINDOW (7 DAYS = 604800s)</text>
+        <text x="50" y="514" fill={textMain} fontSize="11.5" fontWeight="700">jobs_7d.json · jobs_active.json</text>
+        <text x="50" y="534" fill={textSub} fontSize="10">Strict ?completedJobLookupTime=604800 filter</text>
+        <text x="50" y="554" fill={textSub} fontSize="10">Tracks sizeOfApplication vs sizeOfMediaOnDisk</text>
+
+        <rect x="438" y="472" width="370" height="112" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.4" />
+        <text x="452" y="493" fill={accentIndigo} fontSize="10.5" fontWeight="700">SLA COMPLIANCE &amp; LICENSING</text>
+        <text x="452" y="514" fill={textMain} fontSize="11.5" fontWeight="700">sla_summary.json · license_summary.json</text>
+        <text x="452" y="534" fill={textSub} fontSize="10">Met vs Missed SLA % · FETB Capacity Licensing</text>
+        <text x="452" y="554" fill={textSub} fontSize="10">Feeds: CommCell Summary + Alerts &amp; SLA</text>
+
+        <rect x="830" y="472" width="374" height="112" rx="8" fill={cardBg} stroke={accentAmber} strokeWidth="1.4" />
+        <text x="844" y="493" fill={accentAmber} fontSize="10.5" fontWeight="700">FEATURE RELEASE LIFECYCLE &amp; CVEs</text>
+        <text x="844" y="514" fill={textMain} fontSize="11.5" fontWeight="700">External Master DB (joined on Version)</text>
+        <text x="844" y="534" fill={textSub} fontSize="10">11.36 / 11.32 LTS Active vs 11.24 EOS Alert</text>
+        <text x="844" y="554" fill={accentAmber} fontSize="10" fontWeight="600">Feeds: Vulnerabilities &amp; EOL</text>
+      </svg>
+    );
+  };
+
+  const renderDellPpdmSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.72)';
+    const borderColor = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentAmber = '#d97706';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        preserveAspectRatio="xMidYMid meet"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="Dell PowerProtect Data Manager 2D Collection Architecture Diagram"
+      >
+        <defs>
+          <marker id="ppdm-arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+          <marker id="ppdm-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentCyan} />
+          </marker>
+        </defs>
+
+        <rect x="0" y="0" width="1240" height="620" rx="10" fill={bg} />
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          Dell PowerProtect Data Manager ({view.tier.shortName ?? view.tier.name}) — REST API v2/v3 Control Plane vs. Protection Data Path
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11">
+          API-First Appliance · HTTPS TCP 8443 (/api/v2/login -&gt; Bearer JWT -&gt; /api/v2/logout) · 1-Indexed Pagination · RFC 5737: 192.0.2.150
+        </text>
+
+        {/* TOP LANE */}
+        <rect x="20" y="64" width="1200" height="168" rx="10" fill={laneTopBg} stroke="#c7d2fe" strokeWidth="1.2" />
+        <text x="36" y="84" fill={accentIndigo} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          TOP — READ-ONLY REST API CONTROL PLANE (HTTPS TCP 8443 · ZERO SSH INVENTORY CLI)
+        </text>
+
+        <rect x="36" y="98" width="235" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.6" />
+        <text x="50" y="119" fill={accentIndigo} fontSize="10" fontWeight="700">COLLECTOR HOST</text>
+        <text x="50" y="138" fill={textMain} fontSize="12.5" fontWeight="700">Python 3 Stdlib Collector</text>
+        <text x="50" y="156" fill={textSub} fontSize="10.5">collect_ppdm_api.py (:8443)</text>
+        <text x="50" y="172" fill={textSub} fontSize="10">?page=1&amp;pageSize=100 · JOB_GROUP</text>
+        <rect x="50" y="184" width="206" height="22" rx="4" fill="#eef2ff" />
+        <text x="58" y="199" fill={accentIndigo} fontSize="10" fontWeight="600">Role: Read-Only (Tier 1 Base)</text>
+
+        <line x1="271" y1="156" x2="365" y2="156" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#ppdm-arrow-indigo)" />
+        <text x="318" y="140" textAnchor="middle" fill={accentIndigo} fontSize="10" fontWeight="700">HTTPS TCP 8443</text>
+        <text x="318" y="173" textAnchor="middle" fill={textSub} fontSize="9.5">Bearer JWT + /logout</text>
+
+        <rect x="373" y="114" width="155" height="84" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="450" y="138" textAnchor="middle" fill={textMain} fontSize="11.5" fontWeight="700">API Gateway (:8443)</text>
+        <text x="450" y="156" textAnchor="middle" fill={textSub} fontSize="10">/api/v2/ &amp; /api/v3/</text>
+        <text x="450" y="173" textAnchor="middle" fill={accentAmber} fontSize="9.5" fontWeight="600">443 = HTML5 UI Only!</text>
+
+        <line x1="528" y1="156" x2="604" y2="156" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#ppdm-arrow-indigo)" />
+
+        <rect x="612" y="96" width="592" height="122" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.8" />
+        <text x="628" y="117" fill={accentEmerald} fontSize="10" fontWeight="700">PPDM MANAGEMENT APPLIANCE (ppdm-prd-01.example.local · 192.0.2.150)</text>
+        <text x="628" y="135" fill={textMain} fontSize="13" fontWeight="700">PowerProtect Data Manager ({view.version.label})</text>
+
+        <rect x="628" y="146" width="180" height="60" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+        <text x="638" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Appliance &amp; DR</text>
+        <text x="638" y="180" fill={textSub} fontSize="9.5">nodes.json · licenses.json</text>
+        <text x="638" y="194" fill={accentEmerald} fontSize="9.5" fontWeight="600">server_dr_config.json</text>
+
+        <rect x="818" y="146" width="184" height="60" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+        <text x="828" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Token &amp; Pagination</text>
+        <text x="828" y="180" fill={textSub} fontSize="9.5">Auto-refresh @ 600s</text>
+        <text x="828" y="194" fill={textSub} fontSize="9.5">1-Indexed (page=1..N)</text>
+
+        <rect x="1012" y="146" width="178" height="60" rx="6" fill="#fffbeb" stroke="#fde68a" />
+        <text x="1022" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Identities (Tier 3)</text>
+        <text x="1022" y="180" fill={textSub} fontSize="9.5">identities.json (403 RO)</text>
+        <text x="1022" y="194" fill={accentAmber} fontSize="9.5" fontWeight="600">Optional Sec Admin</text>
+
+        {/* MIDDLE LANE */}
+        <rect x="20" y="248" width="1200" height="172" rx="10" fill={laneMidBg} stroke={borderColor} strokeWidth="1.2" />
+        <text x="36" y="268" fill={textSub} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          MIDDLE — POLICY, SLA, INVENTORY SOURCES &amp; STORAGE TARGETS
+        </text>
+
+        <rect x="36" y="284" width="270" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="50" y="305" fill={accentIndigo} fontSize="10.5" fontWeight="700">PROTECTION POLICIES &amp; SLAs</text>
+        <text x="50" y="325" fill={textMain} fontSize="11.5" fontWeight="700">protection_policies.json · sla_policies.json</text>
+        <text x="50" y="344" fill={textSub} fontSize="10">Stages · Schedules · Retention · Cyber Lock</text>
+        <text x="50" y="362" fill={textSub} fontSize="10">Rule Matching: protection_rules.json</text>
+        <text x="50" y="380" fill={accentEmerald} fontSize="10" fontWeight="600">Maps assetPolicyName &amp; RPO</text>
+
+        <rect x="330" y="284" width="280" height="118" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="344" y="305" fill={textSub} fontSize="10.5" fontWeight="700">INVENTORY SOURCES &amp; HOSTS</text>
+        <text x="344" y="325" fill={textMain} fontSize="11.5" fontWeight="700">inventory_sources.json · hosts.json</text>
+        <text x="344" y="344" fill={textSub} fontSize="10">vCenter · Kubernetes · SQL/Oracle/SAP</text>
+        <text x="344" y="362" fill={textSub} fontSize="10">Agent Heartbeats &amp; Registration Status</text>
+        <text x="344" y="380" fill={textSub} fontSize="9.5">Feeds: Infrastructure &amp; Sources</text>
+
+        <rect x="634" y="284" width="275" height="118" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.5" />
+        <text x="648" y="305" fill={accentEmerald} fontSize="10.5" fontWeight="700">PROTECTION ENGINES (PROXIES)</text>
+        <text x="648" y="325" fill={textMain} fontSize="11.5" fontWeight="700">protection_engines.json</text>
+        <text x="648" y="344" fill={textSub} fontSize="10">vProxy · Cloud/NAS/NAS-Proxy Pools</text>
+        <text x="648" y="362" fill={textSub} fontSize="10">External VM Direct Transport Agents</text>
+        <text x="648" y="380" fill={accentEmerald} fontSize="10" fontWeight="600">State · Load · Version Compliance</text>
+
+        <rect x="932" y="284" width="272" height="118" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.5" />
+        <text x="946" y="305" fill={accentCyan} fontSize="10.5" fontWeight="700">DATA DOMAIN STORAGE TARGETS</text>
+        <text x="946" y="325" fill={textMain} fontSize="11.5" fontWeight="700">storage_systems.json · storage_units.json</text>
+        <text x="946" y="344" fill={textSub} fontSize="10">Physical Used vs. Capacity · Dedup Ratio</text>
+        <text x="946" y="362" fill={textSub} fontSize="10">Per-System DD Boost Storage Unit fan-out</text>
+        <text x="946" y="380" fill={accentCyan} fontSize="10" fontWeight="600">True Physical Footprint Source</text>
+
+        {/* BOTTOM LANE */}
+        <rect x="20" y="436" width="1200" height="164" rx="10" fill={laneBotBg} stroke="#a5f3fc" strokeWidth="1.2" />
+        <text x="36" y="456" fill={accentCyan} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          BOTTOM — ASSETS, COPIES (IMMUTABILITY), JOB GROUPS &amp; HEALTH TELEMETRY
+        </text>
+
+        <rect x="36" y="472" width="375" height="112" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.4" />
+        <text x="50" y="493" fill={accentCyan} fontSize="10.5" fontWeight="700">PROTECTED ASSETS &amp; COPIES</text>
+        <text x="50" y="514" fill={textMain} fontSize="11.5" fontWeight="700">assets.json · copies.json (--days 7)</text>
+        <text x="50" y="534" fill={textSub} fontSize="10">Logical asset.size vs copy retentionLockMode</text>
+        <text x="50" y="554" fill={textSub} fontSize="10">COMPLIANCE / GOVERNANCE lock &amp; expiration</text>
+
+        <rect x="434" y="472" width="375" height="112" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.4" />
+        <text x="448" y="493" fill={accentIndigo} fontSize="10.5" fontWeight="700">PROTECTION ACTIVITIES (JOB_GROUP)</text>
+        <text x="448" y="514" fill={textMain} fontSize="11.5" fontWeight="700">activities.json (classType eq &quot;JOB_GROUP&quot;)</text>
+        <text x="448" y="534" fill={textSub} fontSize="10">Filters out sub-task noise (bytesTransferred, duration)</text>
+        <text x="448" y="554" fill={textSub} fontSize="10">OK / OK_WITH_ERRORS / FAILED rollup KPIs</text>
+
+        <rect x="832" y="472" width="372" height="112" rx="8" fill={cardBg} stroke={accentAmber} strokeWidth="1.4" />
+        <text x="846" y="493" fill={accentAmber} fontSize="10.5" fontWeight="700">ALERTS, LICENSING &amp; VULNERABILITY AUDIT</text>
+        <text x="846" y="514" fill={textMain} fontSize="11.5" fontWeight="700">alerts.json (UNACKNOWLEDGED) · licenses.json</text>
+        <text x="846" y="534" fill={textSub} fontSize="10">Capacity/Socket Entitlement + Alert Remediation</text>
+        <text x="846" y="554" fill={accentAmber} fontSize="10" fontWeight="600">Version Matrix: 20.x vs 19.14 EOS/EOL</text>
+      </svg>
+    );
+  };
+
+  const renderDellPowerMaxSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.72)';
+    const borderColor = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentAmber = '#d97706';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        preserveAspectRatio="xMidYMid meet"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="Dell PowerMax and VMAX All Flash 2D Collection Architecture Diagram"
+      >
+        <defs>
+          <marker id="pmax-arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+          <marker id="pmax-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentCyan} />
+          </marker>
+        </defs>
+
+        <rect x="0" y="0" width="1240" height="620" rx="10" fill={bg} />
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          Dell PowerMax / VMAX ({view.tier.shortName ?? view.tier.name}) — Unisphere &amp; SYMAPI Control Plane vs. SRP / TDEV Matrix
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11">
+          Read-Only Unisphere REST over HTTPS TCP 8443 (Basic Auth, Monitor Role, Iterator Pagination) or SYMAPI CLI · SID 000197801234 · IP 192.0.2.140
+        </text>
+
+        {/* TOP LANE */}
+        <rect x="20" y="64" width="1200" height="168" rx="10" fill={laneTopBg} stroke="#c7d2fe" strokeWidth="1.2" />
+        <text x="36" y="84" fill={accentIndigo} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          TOP — UNISPHERE (:8443) &amp; SOLUTIONS ENABLER (SYMAPI) CONTROL PLANE
+        </text>
+
+        <rect x="36" y="98" width="235" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.6" />
+        <text x="50" y="119" fill={accentIndigo} fontSize="10" fontWeight="700">COLLECTOR JUMP HOST</text>
+        <text x="50" y="138" fill={textMain} fontSize="12.5" fontWeight="700">Python REST / Bash SYMCLI</text>
+        <text x="50" y="156" fill={textSub} fontSize="10.5">collect_powermax_api.py (:8443)</text>
+        <text x="50" y="172" fill={textSub} fontSize="10.5">collect_powermax_symcli.sh (xml_e)</text>
+        <rect x="50" y="184" width="206" height="22" rx="4" fill="#eef2ff" />
+        <text x="58" y="199" fill={accentIndigo} fontSize="10" fontWeight="600">Role: Monitor (Tier 1 Read-Only)</text>
+
+        <line x1="271" y1="156" x2="365" y2="156" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#pmax-arrow-indigo)" />
+        <text x="318" y="140" textAnchor="middle" fill={accentIndigo} fontSize="10" fontWeight="700">HTTPS TCP 8443</text>
+        <text x="318" y="173" textAnchor="middle" fill={textSub} fontSize="9.5">Gatekeeper / SYMAPI</text>
+
+        <rect x="373" y="114" width="155" height="84" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="450" y="138" textAnchor="middle" fill={textMain} fontSize="11.5" fontWeight="700">Unisphere (eMgmt)</text>
+        <text x="450" y="156" textAnchor="middle" fill={textSub} fontSize="10">/univmax/restapi/{'{ver}'}</text>
+        <text x="450" y="173" textAnchor="middle" fill={accentAmber} fontSize="9.5" fontWeight="600">Probe /version First!</text>
+
+        <line x1="528" y1="156" x2="604" y2="156" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#pmax-arrow-indigo)" />
+
+        <rect x="612" y="96" width="592" height="122" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.8" />
+        <text x="628" y="117" fill={accentEmerald} fontSize="10" fontWeight="700">SYMMETRIX ARRAY IDENTITY (SID: 000197801234 · 192.0.2.140)</text>
+        <text x="628" y="135" fill={textMain} fontSize="13" fontWeight="700">PowerMax 2500/8500 · PowerMax 2000/8000 · VMAX All Flash</text>
+
+        <rect x="628" y="146" width="180" height="60" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+        <text x="638" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Array &amp; Health</text>
+        <text x="638" y="180" fill={textSub} fontSize="9.5">symmetrix_detail.json</text>
+        <text x="638" y="194" fill={accentEmerald} fontSize="9.5" fontWeight="600">12-Digit SID Text Key</text>
+
+        <rect x="818" y="146" width="180" height="60" rx="6" fill="#f8fafc" stroke={borderColor} />
+        <text x="828" y="164" fill={textMain} fontSize="10.5" fontWeight="700">SYMAPI / storsrvd</text>
+        <text x="828" y="180" fill={textSub} fontSize="9.5">In-Band FC Gatekeepers</text>
+        <text x="828" y="194" fill={textSub} fontSize="9.5">alerts.json · health.json</text>
+
+        <rect x="1008" y="146" width="180" height="60" rx="6" fill="#f8fafc" stroke={borderColor} />
+        <text x="1018" y="164" fill={textMain} fontSize="10.5" fontWeight="700">External EoSecS DB</text>
+        <text x="1018" y="180" fill={textSub} fontSize="9.5">VMAX 250F Sep 2026</text>
+        <text x="1018" y="194" fill={accentAmber} fontSize="9.5">VMAX 950F Jul 2027</text>
+
+        {/* MIDDLE LANE */}
+        <rect x="20" y="248" width="1200" height="164" rx="10" fill={laneMidBg} stroke={borderColor} strokeWidth="1.2" />
+        <text x="36" y="268" fill={textSub} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          MIDDLE — AUTO-PROVISIONING &amp; 3-WAY MASKING VIEW LAYER (MV = SG + PG + IG)
+        </text>
+
+        <rect x="36" y="282" width="365" height="116" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.6" />
+        <text x="52" y="303" fill={accentCyan} fontSize="10" fontWeight="700">STORAGE GROUPS (storage_groups.json)</text>
+        <text x="52" y="322" fill={textMain} fontSize="12" fontWeight="700">Cascading Parent → Child SGs + SLO</text>
+        <text x="52" y="341" fill={textSub} fontSize="10">• Service Levels: Diamond / Platinum / Gold</text>
+        <text x="52" y="358" fill={accentAmber} fontSize="10" fontWeight="700">NEVER sum Parent + Child SG cap_gb together!</text>
+        <text x="52" y="375" fill={textSub} fontSize="10">• Compression enabled flag &amp; Masking View count</text>
+
+        <line x1="401" y1="340" x2="452" y2="340" stroke={accentCyan} strokeWidth="2" markerEnd="url(#pmax-arrow-cyan)" />
+
+        <rect x="460" y="282" width="365" height="116" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="476" y="303" fill={accentIndigo} fontSize="10" fontWeight="700">MASKING VIEWS &amp; HOSTS (masking_views.json)</text>
+        <text x="476" y="322" fill={textMain} fontSize="12" fontWeight="700">Binds Storage Group + Host/IG + Port Group</text>
+        <text x="476" y="341" fill={textSub} fontSize="10">• Hosts &amp; Cluster Host Groups (hostgroup[])</text>
+        <text x="476" y="358" fill={textSub} fontSize="10">• Initiator WWPNs &amp; Fabric Login State (initiators.json)</text>
+        <text x="476" y="375" fill={textSub} fontSize="10">• Cross-references Brocade / Cisco MDS SAN zoning</text>
+
+        <rect x="845" y="282" width="359" height="116" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.5" />
+        <text x="861" y="303" fill={accentEmerald} fontSize="10" fontWeight="700">FRONT-END DIRECTORS &amp; PORTS (directors_ports.json)</text>
+        <text x="861" y="322" fill={textMain} fontSize="12" fontWeight="700">FA / OR / SE Director Ports &amp; Port Groups</text>
+        <text x="861" y="341" fill={textSub} fontSize="10">• Target Port WWPN (identifier) &amp; Port Status</text>
+        <text x="861" y="358" fill={textSub} fontSize="10">• Negotiated Link Speed (16Gb / 32Gb FC, NVMe)</text>
+        <text x="861" y="375" fill={textSub} fontSize="10">• Port Group bindings inside Masking Views</text>
+
+        {/* BOTTOM LANE */}
+        <rect x="20" y="428" width="1200" height="172" rx="10" fill={laneBotBg} stroke="#a5f3fc" strokeWidth="1.2" />
+        <text x="36" y="448" fill={accentCyan} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          BOTTOM — STORAGE RESOURCE POOL (SRP), TDEVs &amp; SNAPVX / SRDF DATA PLANE
+        </text>
+
+        <rect x="36" y="462" width="380" height="122" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.5" />
+        <text x="52" y="483" fill={accentCyan} fontSize="10" fontWeight="700">STORAGE RESOURCE POOL (SRP_1 · srp_list.json)</text>
+        <text x="52" y="502" fill={textMain} fontSize="12" fontWeight="700">Usable, Subscribed &amp; Inline DRR (TiB Base-2)</text>
+        <text x="52" y="521" fill={textSub} fontSize="10">• Usable Total vs. Effective Used % vs. DRR (2.9:1)</text>
+        <text x="52" y="538" fill={textSub} fontSize="10">• PowerMax Base-2 GiB/TiB (÷ 1024 conversions)</text>
+
+        <rect x="436" y="462" width="372" height="122" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="452" y="483" fill={accentIndigo} fontSize="10" fontWeight="700">THIN DEVICES — TDEVs (volumes.json + Iterator)</text>
+        <text x="452" y="502" fill={textMain} fontSize="12" fontWeight="700">Hex volumeId (001E4 = Text!) + 60000970 WWN</text>
+        <text x="452" y="521" fill={textSub} fontSize="10">• Uses Common Iterator /page?from=1&amp;to=1000 &gt; 1K LUNs</text>
+        <text x="452" y="538" fill={textSub} fontSize="10">• Allocated % &amp; Base-2 Provisioned Cap (GiB)</text>
+
+        <rect x="828" y="462" width="376" height="122" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="844" y="483" fill={accentEmerald} fontSize="10" fontWeight="700">SNAPVX &amp; SRDF DR (srdf_groups.json)</text>
+        <text x="844" y="502" fill={textMain} fontSize="12" fontWeight="700">SRDF/S · SRDF/A · SRDF/Metro + TimeFinder SnapVX</text>
+        <text x="844" y="521" fill={textSub} fontSize="10">• Remote Symmetrix R1 ↔ R2 Replication Groups</text>
+        <text x="844" y="538" fill={textSub} fontSize="10">• Local Pointer-Based SnapVX Generations</text>
+      </svg>
+    );
+  };
+
+  const renderDellPowerScaleSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.72)';
+    const borderColor = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentAmber = '#d97706';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        preserveAspectRatio="xMidYMid meet"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="Dell PowerScale Isilon OneFS 2D Collection Architecture Diagram"
+      >
+        <defs>
+          <marker id="isi-arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+          <marker id="isi-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentCyan} />
+          </marker>
+        </defs>
+
+        <rect x="0" y="0" width="1240" height="620" rx="10" fill={bg} />
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          Dell PowerScale / Isilon ({view.tier.shortName ?? view.tier.name}) — OneFS PAPI Control Plane vs. /ifs Scale-Out Namespace
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11">
+          Read-Only PAPI over HTTPS TCP 8080 (isisessid + X-CSRF-Token + ?zone= + ?resume= + DELETE /session) · RFC 5737 Test IP 192.0.2.90
+        </text>
+
+        {/* TOP LANE */}
+        <rect x="20" y="64" width="1200" height="168" rx="10" fill={laneTopBg} stroke="#c7d2fe" strokeWidth="1.2" />
+        <text x="36" y="84" fill={accentIndigo} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          TOP — COLLECTION &amp; ONEFS PAPI CONTROL PLANE (PORT 8080 REST / PORT 22 ISI JSON)
+        </text>
+
+        <rect x="36" y="98" width="235" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.6" />
+        <text x="50" y="119" fill={accentIndigo} fontSize="10" fontWeight="700">COLLECTOR JUMP HOST</text>
+        <text x="50" y="138" fill={textMain} fontSize="12.5" fontWeight="700">Python PAPI / Bash isi</text>
+        <text x="50" y="156" fill={textSub} fontSize="10.5">collect_onefs_api.py (:8080)</text>
+        <text x="50" y="172" fill={textSub} fontSize="10.5">collect_onefs_ssh.sh (:22)</text>
+        <rect x="50" y="184" width="206" height="22" rx="4" fill="#eef2ff" />
+        <text x="58" y="199" fill={accentIndigo} fontSize="10" fontWeight="600">Role: CollectorRO (ISI_PRIV_*)</text>
+
+        <line x1="271" y1="156" x2="365" y2="156" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#isi-arrow-indigo)" />
+        <text x="318" y="140" textAnchor="middle" fill={accentIndigo} fontSize="10" fontWeight="700">HTTPS TCP 8080</text>
+        <text x="318" y="173" textAnchor="middle" fill={textSub} fontSize="9.5">isisessid + X-CSRF</text>
+
+        <rect x="373" y="114" width="155" height="84" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="450" y="138" textAnchor="middle" fill={textMain} fontSize="11.5" fontWeight="700">SmartConnect VIP</text>
+        <text x="450" y="156" textAnchor="middle" fill={textSub} fontSize="10">Groupnet0 / Subnet0</text>
+        <text x="450" y="173" textAnchor="middle" fill={accentAmber} fontSize="9.5" fontWeight="600">NOT Port 443 for PAPI</text>
+
+        <line x1="528" y1="156" x2="604" y2="156" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#isi-arrow-indigo)" />
+
+        <rect x="612" y="96" width="592" height="122" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.8" />
+        <text x="628" y="117" fill={accentEmerald} fontSize="10" fontWeight="700">POWERSCALE / ISILON ONEFS CLUSTER (isilon-prod-01 · 192.0.2.90)</text>
+        <text x="628" y="135" fill={textMain} fontSize="13" fontWeight="700">OneFS 9.10–9.15+ / 9.7 LTS — Platform API (/platform/*)</text>
+
+        <rect x="628" y="146" width="180" height="60" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+        <text x="638" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Cluster &amp; Zones</text>
+        <text x="638" y="180" fill={textSub} fontSize="9.5">cluster_config.json</text>
+        <text x="638" y="194" fill={accentEmerald} fontSize="9.5" fontWeight="600">?zone= Loop Required</text>
+
+        <rect x="818" y="146" width="180" height="60" rx="6" fill="#f8fafc" stroke={borderColor} />
+        <text x="828" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Pagination &amp; Logout</text>
+        <text x="828" y="180" fill={textSub} fontSize="9.5">?resume=&lt;token&gt; Loop</text>
+        <text x="828" y="194" fill={textSub} fontSize="9.5">DELETE /session/1/session</text>
+
+        <rect x="1008" y="146" width="180" height="60" rx="6" fill="#f8fafc" stroke={borderColor} />
+        <text x="1018" y="164" fill={textMain} fontSize="10.5" fontWeight="700">3-Tier OneFS RBAC</text>
+        <text x="1018" y="180" fill={textSub} fontSize="9.5">CollectorRO (Tier 1)</text>
+        <text x="1018" y="194" fill={accentAmber} fontSize="9.5">AuditAdmin / SecurityAdmin</text>
+
+        {/* MIDDLE LANE */}
+        <rect x="20" y="248" width="1200" height="164" rx="10" fill={laneMidBg} stroke={borderColor} strokeWidth="1.2" />
+        <text x="36" y="268" fill={textSub} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          MIDDLE — MULTI-TENANT ACCESS ZONES, PROTOCOL SHARES &amp; SMARTQUOTAS
+        </text>
+
+        <rect x="36" y="282" width="365" height="116" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.6" />
+        <text x="52" y="303" fill={accentCyan} fontSize="10" fontWeight="700">ACCESS ZONES (access_zones.json)</text>
+        <text x="52" y="322" fill={textMain} fontSize="12" fontWeight="700">System + Zone_Finance + Tenant Zones</text>
+        <text x="52" y="341" fill={textSub} fontSize="10">• SMB Shares (smb_shares.json?zone=)</text>
+        <text x="52" y="358" fill={textSub} fontSize="10">• NFS Exports (nfs_exports.json?zone=)</text>
+        <text x="52" y="375" fill={textSub} fontSize="10">• S3 Buckets &amp; AD/LDAP Auth Providers</text>
+
+        <line x1="401" y1="340" x2="452" y2="340" stroke={accentCyan} strokeWidth="2" markerEnd="url(#isi-arrow-cyan)" />
+
+        <rect x="460" y="282" width="365" height="116" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="476" y="303" fill={accentIndigo} fontSize="10" fontWeight="700">SMARTQUOTAS (quotas.json)</text>
+        <text x="476" y="322" fill={textMain} fontSize="12" fontWeight="700">Directory &amp; Tenant Capacity Accounting</text>
+        <text x="476" y="341" fill={textSub} fontSize="10">• usage.fslogical (User Data) vs. usage.fsphysical (FEC)</text>
+        <text x="476" y="358" fill={accentAmber} fontSize="10" fontWeight="700">NEVER sum fslogical + fsphysical!</text>
+        <text x="476" y="375" fill={textSub} fontSize="10">• Loop ?resume= for 1,000+ directory quotas</text>
+
+        <rect x="845" y="282" width="359" height="116" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.5" />
+        <text x="861" y="303" fill={accentEmerald} fontSize="10" fontWeight="700">SYNCIQ DR, SNAPSHOTS &amp; SMARTLOCK</text>
+        <text x="861" y="322" fill={textMain} fontSize="12" fontWeight="700">Replication &amp; WORM Compliance</text>
+        <text x="861" y="341" fill={textSub} fontSize="10">• SyncIQ Policies &amp; Reports (synciq_policies.json)</text>
+        <text x="861" y="358" fill={textSub} fontSize="10">• SnapshotIQ &amp; Schedules (snapshots.json)</text>
+        <text x="861" y="375" fill={textSub} fontSize="10">• SmartLock WORM Domains (Tier 3 SecurityAdmin)</text>
+
+        {/* BOTTOM LANE */}
+        <rect x="20" y="428" width="1200" height="172" rx="10" fill={laneBotBg} stroke="#a5f3fc" strokeWidth="1.2" />
+        <text x="36" y="448" fill={accentCyan} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          BOTTOM — SINGLE /ifs GLOBAL NAMESPACE, SMARTPOOLS TIERS &amp; CLUSTER HARDWARE
+        </text>
+
+        <rect x="36" y="462" width="380" height="122" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.5" />
+        <text x="52" y="483" fill={accentCyan} fontSize="10" fontWeight="700">/ifs GLOBAL NAMESPACE (cluster_statfs.json)</text>
+        <text x="52" y="502" fill={textMain} fontSize="12" fontWeight="700">f_blocks × f_bsize = Raw Capacity Bytes</text>
+        <text x="52" y="521" fill={textSub} fontSize="10">• Single unified scale-out filesystem across all nodes</text>
+        <text x="52" y="538" fill={textSub} fontSize="10">• FilePool Policies &amp; CloudPools Tiering (Extended)</text>
+
+        <rect x="436" y="462" width="372" height="122" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="452" y="483" fill={accentIndigo} fontSize="10" fontWeight="700">NODE POOLS &amp; HARDWARE (cluster_nodes.json)</text>
+        <text x="452" y="502" fill={textMain} fontSize="12" fontWeight="700">F210/F710/F910 · H700 · A300 · Gen6</text>
+        <text x="452" y="521" fill={textSub} fontSize="10">• Erasure Coding Protection (+2d:1n, +2n)</text>
+        <text x="452" y="538" fill={textSub} fontSize="10">• Node LNN, Serial Numbers &amp; Drive Bays</text>
+
+        <rect x="828" y="462" width="376" height="122" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="844" y="483" fill={accentEmerald} fontSize="10" fontWeight="700">NETWORKING &amp; EVENTS (network_pools.json)</text>
+        <text x="844" y="502" fill={textMain} fontSize="12" fontWeight="700">Groupnets · Subnets · SmartConnect IP Pools</text>
+        <text x="844" y="521" fill={textSub} fontSize="10">• Active Unresolved Events (active_events.json)</text>
+        <text x="844" y="538" fill={textSub} fontSize="10">• Protocol Audit &amp; TLS Certs (Tier 2 / Tier 3)</text>
+      </svg>
+    );
+  };
+
+  const renderProxmoxVeSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.72)';
+    const borderColor = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentAmber = '#d97706';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        preserveAspectRatio="xMidYMid meet"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="Proxmox VE 2D Collection Architecture Diagram"
+      >
+        <defs>
+          <marker id="pve-arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+          <marker id="pve-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentCyan} />
+          </marker>
+        </defs>
+
+        <rect x="0" y="0" width="1240" height="620" rx="10" fill={bg} />
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          Proxmox VE ({view.tier.shortName ?? view.tier.name}) — Multi-Master pmxcfs Control Plane vs. Compute &amp; Storage
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11">
+          Stateless PVEAPIToken Collection over HTTPS TCP 8006 (PVEAuditor on /, --privsep 0) or SSH pvesh · RFC 5737 Test IP 192.0.2.70
+        </text>
+
+        {/* TOP LANE */}
+        <rect x="20" y="64" width="1200" height="168" rx="10" fill={laneTopBg} stroke="#c7d2fe" strokeWidth="1.2" />
+        <text x="36" y="84" fill={accentIndigo} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          TOP — COLLECTION &amp; MULTI-MASTER CONTROL PLANE (PORT 8006 REST / PORT 22 PVESH)
+        </text>
+
+        <rect x="36" y="98" width="235" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.6" />
+        <text x="50" y="119" fill={accentIndigo} fontSize="10" fontWeight="700">COLLECTOR JUMP HOST</text>
+        <text x="50" y="138" fill={textMain} fontSize="12.5" fontWeight="700">Python REST / Bash pvesh</text>
+        <text x="50" y="156" fill={textSub} fontSize="10.5">collect_proxmox_api.py (:8006)</text>
+        <text x="50" y="172" fill={textSub} fontSize="10.5">collect_proxmox_pvesh.sh (:22)</text>
+        <rect x="50" y="184" width="206" height="22" rx="4" fill="#eef2ff" />
+        <text x="58" y="199" fill={accentIndigo} fontSize="10" fontWeight="600">PVEAuditor on / (--privsep 0)</text>
+
+        <line x1="271" y1="156" x2="365" y2="156" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#pve-arrow-indigo)" />
+        <text x="318" y="140" textAnchor="middle" fill={accentIndigo} fontSize="10" fontWeight="700">HTTPS TCP 8006</text>
+        <text x="318" y="173" textAnchor="middle" fill={textSub} fontSize="9.5">PVEAPIToken (Stateless)</text>
+
+        <rect x="373" y="114" width="155" height="84" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="450" y="138" textAnchor="middle" fill={textMain} fontSize="11.5" fontWeight="700">Management VLAN</text>
+        <text x="450" y="156" textAnchor="middle" fill={textSub} fontSize="10">Any 1 Online PVE Node</text>
+        <text x="450" y="173" textAnchor="middle" fill={textSub} fontSize="10">Proxies Cluster Queries</text>
+
+        <line x1="528" y1="156" x2="604" y2="156" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#pve-arrow-indigo)" />
+
+        <rect x="612" y="96" width="592" height="122" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.8" />
+        <text x="628" y="117" fill={accentEmerald} fontSize="10" fontWeight="700">PROXMOX VE CLUSTER (PVE-CLU-01 · pmxcfs / COROSYNC · 192.0.2.70)</text>
+        <text x="628" y="135" fill={textMain} fontSize="13" fontWeight="700">pveproxy (:8006/api2/json/*) — No Separate vCenter Required</text>
+
+        <rect x="628" y="146" width="180" height="60" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+        <text x="638" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Cluster Resources</text>
+        <text x="638" y="180" fill={textSub} fontSize="9.5">cluster_resources.json</text>
+        <text x="638" y="194" fill={accentEmerald} fontSize="9.5" fontWeight="600">All Nodes/VMs/Storage</text>
+
+        <rect x="818" y="146" width="180" height="60" rx="6" fill="#f8fafc" stroke={borderColor} />
+        <text x="828" y="164" fill={textMain} fontSize="10.5" fontWeight="700">HA, Backups &amp; Tasks</text>
+        <text x="828" y="180" fill={textSub} fontSize="9.5">ha_resources.json</text>
+        <text x="828" y="194" fill={textSub} fontSize="9.5">backup_jobs.json</text>
+
+        <rect x="1008" y="146" width="180" height="60" rx="6" fill="#f8fafc" stroke={borderColor} />
+        <text x="1018" y="164" fill={textMain} fontSize="10.5" fontWeight="700">RBAC, Firewall &amp; Logs</text>
+        <text x="1018" y="180" fill={textSub} fontSize="9.5">access_rbac.json</text>
+        <text x="1018" y="194" fill={accentAmber} fontSize="9.5">Sys.Syslog (Tier 2)</text>
+
+        {/* MIDDLE LANE */}
+        <rect x="20" y="248" width="1200" height="164" rx="10" fill={laneMidBg} stroke={borderColor} strokeWidth="1.2" />
+        <text x="36" y="268" fill={textSub} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          MIDDLE — COMPUTE NODES &amp; WORKLOAD LAYER (QEMU KVM VMs + LXC CONTAINERS)
+        </text>
+
+        <rect x="36" y="282" width="365" height="116" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="52" y="303" fill={accentIndigo} fontSize="10" fontWeight="700">PHYSICAL PVE NODES (nodes.json)</text>
+        <text x="52" y="322" fill={textMain} fontSize="12" fontWeight="700">pve-node-01 / pve-node-02 / pve-node-03</text>
+        <text x="52" y="341" fill={textSub} fontSize="10">• CPU Cores, RAM Bytes, Kernel &amp; PVE Version</text>
+        <text x="52" y="358" fill={textSub} fontSize="10">• Enterprise Subscription Status (Active/NotFound)</text>
+        <text x="52" y="375" fill={textSub} fontSize="10">• APT Pending Security Updates (Extended)</text>
+
+        <line x1="401" y1="340" x2="452" y2="340" stroke={accentCyan} strokeWidth="2" markerEnd="url(#pve-arrow-cyan)" />
+
+        <rect x="460" y="282" width="365" height="116" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.6" />
+        <text x="476" y="303" fill={accentCyan} fontSize="10" fontWeight="700">QEMU / KVM VIRTUAL MACHINES (qemu_vms.json)</text>
+        <text x="476" y="322" fill={textMain} fontSize="12" fontWeight="700">vmid: 100..999 (Exclude template == 1)</text>
+        <text x="476" y="341" fill={textSub} fontSize="10">• vCPU, RAM, Provisioned Disk &amp; Hardware Config</text>
+        <text x="476" y="358" fill={textSub} fontSize="10">• VM Snapshots (qemu_snapshots.json)</text>
+        <text x="476" y="375" fill={textSub} fontSize="10">• Guest Agent IPv4 (Optional; HTTP 500 if agentless)</text>
+
+        <rect x="845" y="282" width="359" height="116" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.5" />
+        <text x="861" y="303" fill={accentEmerald} fontSize="10" fontWeight="700">LXC LINUX CONTAINERS (lxc_containers.json)</text>
+        <text x="861" y="322" fill={textMain} fontSize="12" fontWeight="700">vmid: 200..999 (Shared Host Kernel)</text>
+        <text x="861" y="341" fill={textSub} fontSize="10">• Separate from QEMU for Migration Sizing</text>
+        <text x="861" y="358" fill={textSub} fontSize="10">• RootFS, CPU, RAM &amp; Resource Pools</text>
+        <text x="861" y="375" fill={textSub} fontSize="10">• HA Managed Services &amp; ZFS Replication</text>
+
+        {/* BOTTOM LANE */}
+        <rect x="20" y="428" width="1200" height="172" rx="10" fill={laneBotBg} stroke="#a5f3fc" strokeWidth="1.2" />
+        <text x="36" y="448" fill={accentCyan} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          BOTTOM — STORAGE POOLS, CEPH HCI &amp; HOST NETWORKING / SDN DATA PLANE
+        </text>
+
+        <rect x="36" y="462" width="380" height="122" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.5" />
+        <text x="52" y="483" fill={accentCyan} fontSize="10" fontWeight="700">SHARED &amp; LOCAL STORAGE (node_storage.json)</text>
+        <text x="52" y="502" fill={textMain} fontSize="12" fontWeight="700">Ceph RBD · NFS · iSCSI · ZFS · LVM-Thin · PBS</text>
+        <text x="52" y="521" fill={textSub} fontSize="10">• Raw Total / Used Bytes per Storage Pool</text>
+        <text x="52" y="538" fill={accentAmber} fontSize="10" fontWeight="700">CRITICAL: Deduplicate shared == 1 across nodes!</text>
+        <text x="52" y="555" fill={textSub} fontSize="10">• Prevents Nx capacity multiplication in clusters</text>
+
+        <rect x="436" y="462" width="372" height="122" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="452" y="483" fill={accentIndigo} fontSize="10" fontWeight="700">PHYSICAL DISKS &amp; CEPH HCI (node_disks.json)</text>
+        <text x="452" y="502" fill={textMain} fontSize="12" fontWeight="700">NVMe / SSD / HDD SMART Health &amp; Wearout</text>
+        <text x="452" y="521" fill={textSub} fontSize="10">• Optional Ceph Health &amp; Pools (ceph_status.json)</text>
+        <text x="452" y="538" fill={textSub} fontSize="10">• Local LVM &amp; ZFS Pool Inspection (Extended)</text>
+
+        <rect x="828" y="462" width="376" height="122" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="844" y="483" fill={accentEmerald} fontSize="10" fontWeight="700">BRIDGES, BONDS &amp; PROXMOX SDN (node_network.json)</text>
+        <text x="844" y="502" fill={textMain} fontSize="12" fontWeight="700">vmbr0 (VLAN-Aware) · bond0 · VXLAN / EVPN</text>
+        <text x="844" y="521" fill={textSub} fontSize="10">• Physical NICs, CIDRs, Gateways &amp; DNS</text>
+        <text x="844" y="538" fill={textSub} fontSize="10">• Cluster SDN VNets (sdn_vnets.json — PVE 8/9)</text>
+      </svg>
+    );
+  };
+
+  const renderDellDataDomainSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.72)';
+    const borderColor = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentAmber = '#d97706';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        preserveAspectRatio="xMidYMid meet"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="Dell PowerProtect Data Domain 2D Collection Architecture Diagram"
+      >
+        <defs>
+          <marker id="dd-arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+          <marker id="dd-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentCyan} />
+          </marker>
+          <marker id="dd-arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentEmerald} />
+          </marker>
+        </defs>
+
+        <rect x="0" y="0" width="1240" height="620" rx="10" fill={bg} />
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          Dell PowerProtect Data Domain ({view.tier.shortName ?? view.tier.name}) — Control Plane vs. Deduplicated Data Plane
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11">
+          Read-Only Metadata Collection over HTTPS TCP 3009 (X-DD-AUTH-TOKEN + DELETE /auth) or SSH TCP 22 · RFC 5737 Test IP 192.0.2.80
+        </text>
+
+        {/* TOP LANE — COLLECTION & CONTROL PLANE */}
+        <rect x="20" y="64" width="1200" height="170" rx="10" fill={laneTopBg} stroke="#c7d2fe" strokeWidth="1.2" />
+        <text x="36" y="84" fill={accentIndigo} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          TOP — COLLECTION &amp; CONTROL PLANE (PORT 3009 REST / PORT 22 SSH)
+        </text>
+
+        <rect x="36" y="98" width="235" height="120" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.6" />
+        <text x="50" y="119" fill={accentIndigo} fontSize="10" fontWeight="700">COLLECTOR JUMP HOST</text>
+        <text x="50" y="138" fill={textMain} fontSize="12.5" fontWeight="700">Python 2-File REST / Bash</text>
+        <text x="50" y="156" fill={textSub} fontSize="10.5">collect_dd_api.py (Stdlib :3009)</text>
+        <text x="50" y="172" fill={textSub} fontSize="10.5">collect_dd_ssh.sh (TCP 22 Fallback)</text>
+        <rect x="50" y="184" width="206" height="22" rx="4" fill="#eef2ff" />
+        <text x="58" y="199" fill={accentIndigo} fontSize="10" fontWeight="600">Role: user (Tier 1 Read-Only)</text>
+
+        <line x1="271" y1="158" x2="365" y2="158" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#dd-arrow-indigo)" />
+        <text x="318" y="142" textAnchor="middle" fill={accentIndigo} fontSize="10" fontWeight="700">HTTPS TCP 3009</text>
+        <text x="318" y="175" textAnchor="middle" fill={textSub} fontSize="9.5">X-DD-AUTH-TOKEN</text>
+
+        <rect x="373" y="114" width="155" height="88" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="450" y="138" textAnchor="middle" fill={textMain} fontSize="11.5" fontWeight="700">Management VLAN</text>
+        <text x="450" y="156" textAnchor="middle" fill={textSub} fontSize="10">Inbound TCP 3009 / 22</text>
+        <text x="450" y="173" textAnchor="middle" fill={textSub} fontSize="10">ethMa Management IP</text>
+        <text x="450" y="190" textAnchor="middle" fill={accentAmber} fontSize="9.5" fontWeight="600">NOT Port 443 for REST</text>
+
+        <line x1="528" y1="158" x2="604" y2="158" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#dd-arrow-indigo)" />
+
+        <rect x="612" y="96" width="592" height="124" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.8" />
+        <text x="628" y="117" fill={accentEmerald} fontSize="10" fontWeight="700">DELL POWERPROTECT DATA DOMAIN (192.0.2.80 · DDPE OR DDVE)</text>
+        <text x="628" y="135" fill={textMain} fontSize="13" fontWeight="700">dd9400-prod-01.corp.local — DDOS 8.6 LTS / 8.3 LTS / 7.13 LTS</text>
+
+        <rect x="628" y="146" width="180" height="62" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+        <text x="638" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Embedded REST (:3009)</text>
+        <text x="638" y="180" fill={textSub} fontSize="9.5">/rest/v1.0 &amp; /rest/v2.0</text>
+        <text x="638" y="195" fill={accentEmerald} fontSize="9.5" fontWeight="600">DELETE /auth in finally:</text>
+
+        <rect x="818" y="146" width="180" height="62" rx="6" fill="#f8fafc" stroke={borderColor} />
+        <text x="828" y="164" fill={textMain} fontSize="10.5" fontWeight="700">System, Licenses &amp; Alerts</text>
+        <text x="828" y="180" fill={textSub} fontSize="9.5">system.json · licenses.json</text>
+        <text x="828" y="195" fill={textSub} fontSize="9.5">alerts.json · users.json</text>
+
+        <rect x="1008" y="146" width="180" height="62" rx="6" fill="#f8fafc" stroke={borderColor} />
+        <text x="1018" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Network &amp; RBAC Engine</text>
+        <text x="1018" y="180" fill={textSub} fontSize="9.5">networks.json · ports.json</text>
+        <text x="1018" y="195" fill={textSub} fontSize="9.5">user / limited-admin / security</text>
+
+        {/* MIDDLE LANE — LOGICAL PROTECTION & ACCESS LAYER */}
+        <rect x="20" y="250" width="1200" height="162" rx="10" fill={laneMidBg} stroke={borderColor} strokeWidth="1.2" />
+        <text x="36" y="270" fill={textSub} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          MIDDLE — LOGICAL PROTECTION &amp; ACCESS LAYER (DDBOOST / NFS / CIFS / VTL → MTREES)
+        </text>
+
+        <rect x="36" y="284" width="275" height="114" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="50" y="305" fill={accentIndigo} fontSize="10" fontWeight="700">BACKUP SERVERS &amp; CLIENTS</text>
+        <text x="50" y="324" fill={textMain} fontSize="12" fontWeight="700">Veeam / NetWorker / PPDM / RMAN</text>
+        <text x="50" y="343" fill={textSub} fontSize="10">• DD Boost (IP / FC) · NFS · CIFS · VTL</text>
+        <text x="50" y="360" fill={textSub} fontSize="10">• ddboost_storage_units.json</text>
+        <text x="50" y="377" fill={textSub} fontSize="10">• ddboost_clients.json (Tier 2)</text>
+
+        <line x1="311" y1="341" x2="365" y2="341" stroke={accentCyan} strokeWidth="2" markerEnd="url(#dd-arrow-cyan)" />
+
+        <rect x="373" y="284" width="430" height="114" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.6" />
+        <text x="389" y="305" fill={accentCyan} fontSize="10" fontWeight="700">MTREES (/data/col1/&lt;name&gt;) — mtrees.json</text>
+        <text x="389" y="324" fill={textMain} fontSize="12" fontWeight="700">RW Primary vs. RO DR Replica Separation</text>
+        <text x="389" y="343" fill={textSub} fontSize="10">• Pre-Comp Logical vs. Post-Comp Physical Accounting</text>
+        <text x="389" y="360" fill={textSub} fontSize="10">• Retention Lock WORM (Governance / Compliance — Tier 3)</text>
+        <text x="389" y="377" fill={textSub} fontSize="10">• Smart Quotas (mtree_quotas.json) &amp; Snapshots</text>
+
+        <line x1="803" y1="341" x2="862" y2="341" stroke={accentEmerald} strokeWidth="2" markerEnd="url(#dd-arrow-emerald)" />
+
+        <rect x="870" y="284" width="334" height="114" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.5" />
+        <text x="886" y="305" fill={accentEmerald} fontSize="10" fontWeight="700">REPLICATION CONTEXTS (replications.json)</text>
+        <text x="886" y="324" fill={textMain} fontSize="12" fontWeight="700">Remote DR Data Domain Vault</text>
+        <text x="886" y="343" fill={textSub} fontSize="10">• Source RW MTree → Destination RO MTree</text>
+        <text x="886" y="360" fill={textSub} fontSize="10">• Synced-As-Of Epoch &amp; Replication Lag (s)</text>
+        <text x="886" y="377" fill={textSub} fontSize="10">• Cyber Recovery Air-Gap Vault Support</text>
+
+        {/* BOTTOM LANE — PHYSICAL / VIRTUAL STORAGE DATA PLANE */}
+        <rect x="20" y="428" width="1200" height="172" rx="10" fill={laneBotBg} stroke="#a5f3fc" strokeWidth="1.2" />
+        <text x="36" y="448" fill={accentCyan} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          BOTTOM — DDOS FILESYSTEM &amp; TIERED STORAGE DATA PLANE (ZERO COLLECTOR DATA-PLANE IMPACT)
+        </text>
+
+        <rect x="36" y="462" width="375" height="122" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.5" />
+        <text x="52" y="483" fill={accentCyan} fontSize="10" fontWeight="700">SISL INLINE DEDUPLICATION ENGINE</text>
+        <text x="52" y="502" fill={textMain} fontSize="12" fontWeight="700">DDOS Filesystem (filesystems.json)</text>
+        <text x="52" y="521" fill={textSub} fontSize="10">• Active Tier Total / Used / Available (Raw Bytes)</text>
+        <text x="52" y="538" fill={textSub} fontSize="10">• Cleanable Space awaiting weekly Cleaning job</text>
+        <text x="52" y="555" fill={textSub} fontSize="10">• Global Compression Factor (e.g. 15.0x)</text>
+        <text x="52" y="572" fill={accentAmber} fontSize="9.5" fontWeight="600">Never sum Pre-Comp + Post-Comp!</text>
+
+        <rect x="431" y="462" width="375" height="122" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="447" y="483" fill={accentIndigo} fontSize="10" fontWeight="700">ACTIVE TIER (DDPE HARDWARE vs. DDVE)</text>
+        <text x="447" y="502" fill={textMain} fontSize="12" fontWeight="700">Enclosures &amp; Disks (enclosures.json / disks.json)</text>
+        <text x="447" y="521" fill={textSub} fontSize="10">• DDPE: ES40 / DS60 Shelves, RAID-6, NVRAM, FC HBAs</text>
+        <text x="447" y="538" fill={textSub} fontSize="10">• DDVE: Virtual Hypervisor / Cloud Disks (Empty Shelves OK)</text>
+        <text x="447" y="555" fill={textSub} fontSize="10">• Drive States: in_use / spare / failed</text>
+
+        <rect x="826" y="462" width="378" height="122" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="842" y="483" fill={accentEmerald} fontSize="10" fontWeight="700">CLOUD TIER LTR (OPTIONAL · cloud_units.json)</text>
+        <text x="842" y="502" fill={textMain} fontSize="12" fontWeight="700">AWS S3 / Azure Blob / Dell ECS</text>
+        <text x="842" y="521" fill={textSub} fontSize="10">• Aged Long-Term Retention Object Buckets</text>
+        <text x="842" y="538" fill={textSub} fontSize="10">• Separate Active vs. Cloud Tier Capacity Columns</text>
+        <text x="842" y="555" fill={textSub} fontSize="10">• Empty cloud_units[] normal when LTR not licensed</text>
+      </svg>
+    );
+  };
+
+  const renderVeeamVbrSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const cardSoft = '#f1f5f9';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.78)';
+    const border = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentAmber = '#d97706';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="Veeam Backup and Replication 2D Collection Architecture Diagram"
+      >
+        <defs>
+          <marker id="vbr-arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+          <marker id="vbr-arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentEmerald} />
+          </marker>
+          <marker id="vbr-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentCyan} />
+          </marker>
+        </defs>
+
+        <rect width="1240" height="620" rx="12" fill={bg} />
+
+        {/* Title */}
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          Veeam Backup &amp; Replication ({view.tier.shortName ?? view.tier.name}) — Control Plane vs. Data Plane
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11">
+          Read-Only Metadata Collection over HTTPS TCP 9419 (Bearer + x-api-version: 1.3-rev2 / 1.2-rev1) · Zero Data-Plane Impact · RFC 5737 Test IPs
+        </text>
+
+        {/* TOP LANE — COLLECTION & CONTROL PLANE */}
+        <rect x="20" y="64" width="1200" height="170" rx="10" fill={laneTopBg} stroke="#c7d2fe" strokeWidth="1" />
+        <text x="36" y="84" fill={accentIndigo} fontSize="11" fontWeight="700" letterSpacing="0.6">
+          TOP — COLLECTION &amp; CONTROL PLANE (METADATA QUERIED READ-ONLY)
+        </text>
+
+        {/* Collector Jump Host */}
+        <rect x="36" y="98" width="235" height="120" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="50" y="119" fill={accentIndigo} fontSize="10" fontWeight="700">COLLECTOR JUMP HOST</text>
+        <text x="50" y="138" fill={textMain} fontSize="12.5" fontWeight="700">Python 2-File REST / PS</text>
+        <text x="50" y="156" fill={textSub} fontSize="10.5">collect_veeam_api.py (Stdlib)</text>
+        <text x="50" y="172" fill={textSub} fontSize="10.5">collect_veeam_ps.ps1 (Win Fallback)</text>
+        <rect x="50" y="184" width="206" height="22" rx="4" fill="#eef2ff" />
+        <text x="58" y="199" fill={accentIndigo} fontSize="10" fontWeight="600">Role: Veeam Backup Viewer (RO)</text>
+
+        {/* Arrow Collector -> Firewall */}
+        <line x1="271" y1="158" x2="365" y2="158" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#vbr-arrow-indigo)" />
+        <text x="318" y="142" textAnchor="middle" fill={accentIndigo} fontSize="10" fontWeight="700">HTTPS TCP 9419</text>
+        <text x="318" y="175" textAnchor="middle" fill={textSub} fontSize="9.5">Bearer + x-api-version</text>
+
+        {/* Firewall / Management VLAN */}
+        <rect x="372" y="114" width="160" height="88" rx="8" fill={cardSoft} stroke={border} strokeWidth="1.5" strokeDasharray="4 3" />
+        <text x="452" y="142" textAnchor="middle" fill={textMain} fontSize="11.5" fontWeight="700">Firewall / Mgmt</text>
+        <text x="452" y="159" textAnchor="middle" fill={textMain} fontSize="11.5" fontWeight="700">VLAN</text>
+        <text x="452" y="180" textAnchor="middle" fill={textSub} fontSize="9.5">Inbound :9419 (REST)</text>
+        <text x="452" y="193" textAnchor="middle" fill={textSub} fontSize="9.5">or :9392 (Win PS)</text>
+
+        {/* Arrow Firewall -> VBR Server */}
+        <line x1="532" y1="158" x2="606" y2="158" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#vbr-arrow-indigo)" />
+
+        {/* Veeam Backup Server */}
+        <rect x="614" y="96" width="590" height="124" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.8" />
+        <text x="630" y="117" fill={accentEmerald} fontSize="10" fontWeight="700">VEEAM BACKUP SERVER (CONTROL PLANE · 192.0.2.120)</text>
+        <text x="630" y="135" fill={textMain} fontSize="13" fontWeight="700">VBR-PROD-01.corp.local — Hardened Linux VSA (v13+) or Windows VBR</text>
+
+        {/* 3 Control Plane Sub-boxes */}
+        <rect x="630" y="146" width="178" height="62" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+        <text x="640" y="164" fill={textMain} fontSize="10.5" fontWeight="700">REST API Service (:9419)</text>
+        <text x="640" y="179" fill={textSub} fontSize="9.5">/api/oauth2/token &amp; logout</text>
+        <text x="640" y="194" fill={textSub} fontSize="9.5">20 GET /api/v1/* endpoints</text>
+
+        <rect x="818" y="146" width="178" height="62" rx="6" fill="#f8fafc" stroke={border} />
+        <text x="828" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Configuration Database</text>
+        <text x="828" y="179" fill={textSub} fontSize="9.5">PostgreSQL / MS SQL</text>
+        <text x="828" y="194" fill={textSub} fontSize="9.5">Encrypted Config Backup</text>
+
+        <rect x="1006" y="146" width="184" height="62" rx="6" fill="#fffbeb" stroke="#fde68a" />
+        <text x="1016" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Security &amp; Malware</text>
+        <text x="1016" y="179" fill={textSub} fontSize="9.5">Security Analyzer Checks</text>
+        <text x="1016" y="194" fill={accentAmber} fontSize="9.5">Ransomware Scan Events</text>
+
+        {/* MIDDLE LANE — ORCHESTRATION & INFRASTRUCTURE */}
+        <rect x="20" y="250" width="1200" height="142" rx="10" fill={laneMidBg} stroke={border} strokeWidth="1" />
+        <text x="36" y="270" fill={textSub} fontSize="11" fontWeight="700" letterSpacing="0.6">
+          MIDDLE — ORCHESTRATION &amp; INFRASTRUCTURE (DATA MOVERS — NEVER QUERIED DIRECTLY BY COLLECTOR)
+        </text>
+
+        {/* Managed Servers */}
+        <rect x="36" y="284" width="350" height="94" rx="8" fill={cardBg} stroke={border} strokeWidth="1.2" />
+        <text x="50" y="305" fill={textMain} fontSize="12" fontWeight="700">Managed Servers (Sources)</text>
+        <text x="50" y="324" fill={textSub} fontSize="10.5">VMware vCenter / ESXi (198.51.100.10)</text>
+        <text x="50" y="340" fill={textSub} fontSize="10.5">Hyper-V · Nutanix AHV · Proxmox VE · NAS</text>
+        <text x="50" y="356" fill={textSub} fontSize="10.5">Physical Windows / Linux Agents · Entra ID</text>
+
+        {/* Arrow Managed -> Proxies */}
+        <line x1="386" y1="331" x2="452" y2="331" stroke={accentEmerald} strokeWidth="2" markerEnd="url(#vbr-arrow-green)" />
+
+        {/* Backup Proxies */}
+        <rect x="460" y="284" width="330" height="94" rx="8" fill={cardBg} stroke={border} strokeWidth="1.2" />
+        <text x="474" y="305" fill={textMain} fontSize="12" fontWeight="700">Backup Proxies (Data Movers)</text>
+        <text x="474" y="324" fill={textSub} fontSize="10.5">PROXY-LNX-01.corp.local (HotAdd / Direct SAN)</text>
+        <text x="474" y="340" fill={textSub} fontSize="10.5">Reads VM/agent blocks, compresses &amp; dedupes</text>
+        <text x="474" y="356" fill={textSub} fontSize="10.5">Parallel task slots tracked via proxies.json</text>
+
+        {/* Arrow Proxies -> Jobs & Sessions */}
+        <line x1="790" y1="331" x2="854" y2="331" stroke={accentEmerald} strokeWidth="2" markerEnd="url(#vbr-arrow-green)" />
+
+        {/* Jobs & Sessions */}
+        <rect x="862" y="284" width="342" height="94" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.4" />
+        <text x="876" y="305" fill={textMain} fontSize="12" fontWeight="700">Backup Jobs &amp; Sessions</text>
+        <text x="876" y="324" fill={textSub} fontSize="10.5">jobs.json + job_states.json (Schedules &amp; SLA)</text>
+        <text x="876" y="340" fill={textSub} fontSize="10.5">sessions.json (createdAfterFilter 7–30 Days)</text>
+        <text x="876" y="356" fill={accentEmerald} fontSize="10" fontWeight="600">Orchestrated by VBR Control Plane ↑</text>
+
+        {/* Vertical control arrow VBR -> Jobs */}
+        <line x1="1032" y1="220" x2="1032" y2="278" stroke={accentEmerald} strokeWidth="1.8" strokeDasharray="4 3" markerEnd="url(#vbr-arrow-green)" />
+        {/* Vertical data arrow Jobs -> Bottom Storage */}
+        <line x1="1032" y1="378" x2="1032" y2="430" stroke={accentCyan} strokeWidth="2" markerEnd="url(#vbr-arrow-cyan)" />
+
+        {/* BOTTOM LANE — STORAGE & PROTECTION DATA PLANE */}
+        <rect x="20" y="408" width="1200" height="196" rx="10" fill={laneBotBg} stroke="#a5f3fc" strokeWidth="1" />
+        <text x="36" y="428" fill={accentCyan} fontSize="11" fontWeight="700" letterSpacing="0.6">
+          BOTTOM — STORAGE &amp; PROTECTION DATA PLANE (SOBR TIERS, BACKUPS &amp; RESTORE POINTS)
+        </text>
+
+        {/* SOBR & Standalone Repositories */}
+        <rect x="36" y="440" width="760" height="148" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.5" />
+        <text x="52" y="460" fill={textMain} fontSize="12" fontWeight="700">
+          Scale-Out Backup Repositories (SOBR) &amp; Standalone Repositories
+        </text>
+        <text x="52" y="476" fill={textSub} fontSize="10">
+          Capacity metrics sourced from repositories/states (never double-count SOBR parent + child extents; S3 capacityGB = 0)
+        </text>
+
+        {/* Performance Tier */}
+        <rect x="52" y="488" width="234" height="86" rx="6" fill="#ecfeff" stroke="#a5f3fc" />
+        <text x="62" y="506" fill={accentCyan} fontSize="10.5" fontWeight="700">Performance Tier</text>
+        <text x="62" y="522" fill={textMain} fontSize="10">Hardened Linux XFS Immutable</text>
+        <text x="62" y="537" fill={textSub} fontSize="9.5">192.0.2.125 · 30d Lock</text>
+        <text x="62" y="552" fill={textSub} fontSize="9.5">Windows ReFS / Dedupe Appliance</text>
+
+        {/* Capacity Tier */}
+        <rect x="298" y="488" width="234" height="86" rx="6" fill="#f0f9ff" stroke="#bae6fd" />
+        <text x="308" y="506" fill={accentCyan} fontSize="10.5" fontWeight="700">Capacity Tier (Object Lock)</text>
+        <text x="308" y="522" fill={textMain} fontSize="10">S3 Compatible / Azure Blob</text>
+        <text x="308" y="537" fill={textSub} fontSize="9.5">Copy &amp; Move Policies · 60d Lock</text>
+        <text x="308" y="552" fill={textSub} fontSize="9.5">capacityGB: 0 (unbounded)</text>
+
+        {/* Archive Tier */}
+        <rect x="544" y="488" width="236" height="86" rx="6" fill={cardSoft} stroke={border} />
+        <text x="554" y="506" fill={textSub} fontSize="10.5" fontWeight="700">Archive Tier</text>
+        <text x="554" y="522" fill={textMain} fontSize="10">Long-Term Cold Storage</text>
+        <text x="554" y="537" fill={textSub} fontSize="9.5">AWS Glacier / Azure Archive</text>
+        <text x="554" y="552" fill={textSub} fontSize="9.5">GFS Yearly Retention</text>
+
+        {/* Arrow Repositories -> Backups / Restore Points */}
+        <line x1="796" y1="514" x2="852" y2="514" stroke={accentCyan} strokeWidth="2" markerEnd="url(#vbr-arrow-cyan)" />
+
+        {/* Backups -> Protected Objects -> Restore Points */}
+        <rect x="860" y="440" width="344" height="148" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.5" />
+        <text x="876" y="460" fill={accentEmerald} fontSize="10.5" fontWeight="700">RECOVERY POSTURE &amp; CYBER RESILIENCE</text>
+        <text x="876" y="480" fill={textMain} fontSize="11.5" fontWeight="700">Backups → Protected Objects → Restore Points</text>
+        <text x="876" y="500" fill={textSub} fontSize="10">• backups.json &amp; backup_objects.json (Counts &amp; Platform)</text>
+        <text x="876" y="518" fill={textSub} fontSize="10">• restore_points.json (Latest RPO creationTime)</text>
+        <text x="876" y="536" fill={textSub} fontSize="10">• immutabilityExpirationDate (Ransomware Lock Proof)</text>
+        <text x="876" y="554" fill={textSub} fontSize="10">• malwareStatus (Clean / Suspicious / Infected)</text>
+        <text x="876" y="572" fill={accentAmber} fontSize="9.5" fontWeight="600">External Master DB: VBR v12 EOS Feb 2027 (KB2053)</text>
+      </svg>
+    );
+  };
+
   const renderIbmFlashSystemSvg = () => {
     const bg = '#f8fafc';
     const cardBg = '#ffffff';
@@ -3159,6 +4199,12 @@ export function ArchitecturePage({
             </button>
           </div>
 
+          {subView === 'infra_2d' && (
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 font-mono text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              Active Scope: {view.activePermissions.selectedCount}/{view.activePermissions.totalCount} endpoints
+            </span>
+          )}
+
           {subView === 'object_model' && (
             <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs dark:border-slate-700 dark:bg-slate-800/70">
               <button
@@ -3313,6 +4359,20 @@ export function ArchitecturePage({
               renderDellUnityXtSvg()
             ) : view.blueprint.id === 'ibm-flashsystem' ? (
               renderIbmFlashSystemSvg()
+            ) : view.blueprint.id === 'commvault-commcell' ? (
+              renderCommvaultSvg()
+            ) : view.blueprint.id === 'dell-ppdm' ? (
+              renderDellPpdmSvg()
+            ) : view.blueprint.id === 'dell-powermax-vmax' ? (
+              renderDellPowerMaxSvg()
+            ) : view.blueprint.id === 'dell-powerscale-isilon' ? (
+              renderDellPowerScaleSvg()
+            ) : view.blueprint.id === 'proxmox-ve' ? (
+              renderProxmoxVeSvg()
+            ) : view.blueprint.id === 'dell-data-domain' ? (
+              renderDellDataDomainSvg()
+            ) : view.blueprint.id === 'veeam-vbr' ? (
+              renderVeeamVbrSvg()
             ) : view.blueprint.id === 'netapp-ontap' ? (
               renderNetappOntapSvg()
             ) : view.blueprint.id === 'hpe-alletra-primera' ? (

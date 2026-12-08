@@ -14,16 +14,21 @@ import type {
 } from '../types/blueprint';
 import { METHOD_INFO } from '../utils/methodMeta';
 import { CopyButton } from './CopyButton';
+import { PermissionStatusBar } from './PermissionStatusBar';
 
 interface RequirementsPageProps {
   view: ResolvedBlueprintView;
   selection: SelectionState;
   onSwitchMethod: (method: CollectionMethodId) => void;
+  onRemoveEndpoint?: (endpointId: string) => void;
+  onResetToLeastPrivilege?: () => void;
 }
 
 export function RequirementsPage({
   view,
   onSwitchMethod,
+  onRemoveEndpoint = () => {},
+  onResetToLeastPrivilege = () => {},
 }: RequirementsPageProps) {
   const { blueprint, version, methodMeta, methodSupport, methodRequirements: req } =
     view;
@@ -58,12 +63,24 @@ export function RequirementsPage({
     ? 'info'
     : (delta?.severity ?? 'info');
 
+  const elevatedRoles = view.activePermissions.activeRoles.filter(
+    (r) => r.tier !== 'least_readonly',
+  );
+
   return (
     <div
       className="space-y-5"
       data-page="requirements"
       data-method={methodMeta.id}
     >
+      {/* Live 3-Tier Permission Bar */}
+      <PermissionStatusBar
+        permissions={view.activePermissions}
+        currentPage="requirements"
+        onRemoveEndpoint={onRemoveEndpoint}
+        onResetToLeastPrivilege={onResetToLeastPrivilege}
+        onViewRequirements={() => {}}
+      />
       {/* Inline Page Title + Active Method & Version Compatibility Pill */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -143,9 +160,21 @@ export function RequirementsPage({
               {req.roleLabel}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
-              <code className="rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-xs font-bold text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
-                {req.roleValue}
-              </code>
+              {view.activePermissions.activeRoles.map((role) => (
+                <code
+                  key={role.roleOrScope}
+                  title={role.summary}
+                  className={`rounded px-1.5 py-0.5 font-mono text-xs font-bold ${
+                    role.tier === 'elevated_optional'
+                      ? 'bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-300'
+                      : role.tier === 'multi_readonly'
+                        ? 'bg-sky-100 text-sky-900 dark:bg-sky-950/70 dark:text-sky-300'
+                        : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'
+                  }`}
+                >
+                  {role.tier !== 'least_readonly' ? `+ ${role.roleOrScope}` : role.roleOrScope}
+                </code>
+              ))}
               {req.neverRolesLabel && (
                 <span className="text-[11px] font-medium text-red-600 dark:text-red-400">
                   {req.neverRolesLabel}
@@ -223,6 +252,82 @@ export function RequirementsPage({
             )}
           </div>
         </div>
+      )}
+
+      {/* Dynamic Additional Role Setup Callout (when Tier 2 or Tier 3 roles are active) */}
+      {elevatedRoles.length > 0 && (
+        <section
+          aria-label="Additional Role Setup for Active Scope"
+          className="rounded-lg border border-sky-200/90 bg-sky-50/40 p-4 dark:border-sky-900/60 dark:bg-sky-950/20 space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 dark:text-slate-100">
+                Additional Role Setup (Active Scope)
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                Required by {view.activePermissions.triggeredEndpointsCount} extended endpoint
+                {view.activePermissions.triggeredEndpointsCount === 1 ? '' : 's'} currently enabled in API &amp; Scope.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onResetToLeastPrivilege}
+              className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+            >
+              Reset to Least-Privilege
+            </button>
+          </div>
+
+          <div className="space-y-2.5">
+            {elevatedRoles.map((role) => (
+              <div
+                key={role.roleOrScope}
+                className={`rounded-lg border p-3 text-xs ${
+                  role.tier === 'elevated_optional'
+                    ? 'border-amber-200 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/30'
+                    : 'border-sky-200 bg-white dark:border-sky-900/60 dark:bg-slate-900'
+                }`}
+              >
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                      role.tier === 'elevated_optional'
+                        ? 'bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-200'
+                        : 'bg-sky-100 text-sky-900 dark:bg-sky-900/60 dark:text-sky-200'
+                    }`}
+                  >
+                    {role.tier === 'elevated_optional' ? 'Elevated (Optional)' : 'Multi-RO'}
+                  </span>
+                  <code className="font-mono font-bold text-slate-900 dark:text-slate-100">
+                    {role.roleOrScope}
+                  </code>
+                </div>
+                <p className="mt-1 text-slate-600 dark:text-slate-300">{role.summary}</p>
+                {role.setupSteps.length > 0 && (
+                  <ol className="mt-2 list-decimal space-y-1 pl-4 text-[11px] text-slate-700 dark:text-slate-300">
+                    {role.setupSteps.map((step, i) => (
+                      <li key={i}>{step}</li>
+                    ))}
+                  </ol>
+                )}
+                {role.triggeredBy.length > 0 && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>Triggered by:</span>
+                    {role.triggeredBy.map((ep) => (
+                      <code
+                        key={ep.id}
+                        className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                      >
+                        {ep.label}
+                      </code>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
       )}
 
       {/* Strictly Method-Scoped Setup Guide & 1-Minute Verification Test */}

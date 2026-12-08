@@ -16,6 +16,8 @@ import { CopyButton } from './CopyButton';
 interface RawOutputPageProps {
   view: ResolvedBlueprintView;
   selection: SelectionState;
+  initialFileName?: string | null;
+  onConsumeInitialFile?: () => void;
 }
 
 function renderJsonLine(line: string) {
@@ -75,10 +77,30 @@ function SyntaxViewer({ file }: { file: SyntheticFile }) {
   );
 }
 
-export function RawOutputPage({ view, selection }: RawOutputPageProps) {
+export function RawOutputPage({
+  view,
+  selection,
+  initialFileName,
+  onConsumeInitialFile,
+}: RawOutputPageProps) {
   const [fileSearch, setFileSearch] = useState('');
-  const [activeFileId, setActiveFileId] = useState<string>(view.syntheticFiles[0]?.id ?? '');
+  const [activeFileId, setActiveFileId] = useState<string>(() => {
+    if (initialFileName) {
+      const found = view.syntheticFiles.find((f) => f.fileName === initialFileName);
+      if (found) return found.id;
+    }
+    return view.syntheticFiles[0]?.id ?? '';
+  });
   const [zipBusy, setZipBusy] = useState(false);
+
+  useEffect(() => {
+    if (!initialFileName) return;
+    const found = view.syntheticFiles.find((f) => f.fileName === initialFileName);
+    if (found) {
+      setActiveFileId(found.id);
+    }
+    onConsumeInitialFile?.();
+  }, [initialFileName, view.syntheticFiles, onConsumeInitialFile]);
 
   const filteredFiles = useMemo(() => {
     const q = fileSearch.trim().toLowerCase();

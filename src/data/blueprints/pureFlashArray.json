@@ -315,7 +315,7 @@
       "deltaAlert": {
         "severity": "info",
         "title": "Purity//FA 6.4 – 6.7+ Verified SAN Block Schema Active",
-        "summary": "All 30 REST API v2 GET endpoints (plus /api/api_version & /api/2.x/login), OAuth 2.0 JWT API Clients, and NVMe-oF NQN / QoS attributes are 100% mapped (0 Unmapped).",
+        "summary": "All 30 core + 12 extended = 42 read-only REST API v2 GET endpoints (plus /api/api_version & /api/2.x/login), OAuth 2.0 JWT API Clients, and NVMe-oF NQN / QoS / SafeMode attributes are 100% mapped (0 Unmapped).",
         "bullets": [
           "Negotiate exact /api/2.x minor version via GET /api/api_version before authenticating.",
           "Always target floating Management VIP (vir0) with built-in readonly role. File/NAS endpoints are intentionally excluded (SAN Block scope)."
@@ -348,7 +348,8 @@
         "summary": "REST API v2 is supported across 6.0–6.3, with minor authentication and early-6.0 NVMe-oF notes.",
         "bullets": [
           "OAuth 2.0 API Client JWT (POST /oauth2/1.0/token) requires Purity//FA 6.1+. On 6.0, use User API Token (POST /api/2.x/login -> x-auth-token).",
-          "Host NVMe-oF NQN fields (items[].nqns[]) are populated on Purity//FA 6.2+ (REST v2.13+) and omitted on 6.0–6.1."
+          "Host NVMe-oF NQN fields (items[].nqns[]) are populated on Purity//FA 6.2+ (REST v2.13+) and omitted on 6.0–6.1.",
+          "Core SAN endpoints work identically; newer 2.26+ extended endpoints (/maintenance-windows, newer /support or /kmip attributes) may return HTTP 404 and are skipped gracefully by the collector."
         ]
       }
     },
@@ -513,6 +514,54 @@
         "rest-api-version": {
           "status": "available",
           "note": "Returns [\"1.0\", ..., \"1.19\"] on Purity//FA 5.3 — confirms REST API v2 is not present."
+        },
+        "fa_software_checks": {
+          "status": "unavailable",
+          "note": "Unavailable on Purity//FA 5.3 — /api/2.x/* requires Purity//FA 6.0+. Switch to SSH CLI (pure* --csv) or legacy REST v1.x (/api/1.19/*)."
+        },
+        "fa_vg_space": {
+          "status": "unavailable",
+          "note": "Unavailable on Purity//FA 5.3 — /api/2.x/* requires Purity//FA 6.0+. Switch to SSH CLI (pure* --csv) or legacy REST v1.x (/api/1.19/*)."
+        },
+        "fa_vol_snaps_tx": {
+          "status": "unavailable",
+          "note": "Unavailable on Purity//FA 5.3 — /api/2.x/* requires Purity//FA 6.0+. Switch to SSH CLI (pure* --csv) or legacy REST v1.x (/api/1.19/*)."
+        },
+        "fa_subnets": {
+          "status": "unavailable",
+          "note": "Unavailable on Purity//FA 5.3 — /api/2.x/* requires Purity//FA 6.0+. Switch to SSH CLI (pure* --csv) or legacy REST v1.x (/api/1.19/*)."
+        },
+        "fa_dns": {
+          "status": "unavailable",
+          "note": "Unavailable on Purity//FA 5.3 — /api/2.x/* requires Purity//FA 6.0+. Switch to SSH CLI (pure* --csv) or legacy REST v1.x (/api/1.19/*)."
+        },
+        "fa_offloads": {
+          "status": "unavailable",
+          "note": "Unavailable on Purity//FA 5.3 — /api/2.x/* requires Purity//FA 6.0+. Switch to SSH CLI (pure* --csv) or legacy REST v1.x (/api/1.19/*)."
+        },
+        "fa_maint_win": {
+          "status": "unavailable",
+          "note": "Unavailable on Purity//FA 5.3 — /api/2.x/* requires Purity//FA 6.0+. Switch to SSH CLI (pure* --csv) or legacy REST v1.x (/api/1.19/*)."
+        },
+        "fa_audits": {
+          "status": "unavailable",
+          "note": "Unavailable on Purity//FA 5.3 — /api/2.x/* requires Purity//FA 6.0+. Switch to SSH CLI (pure* --csv) or legacy REST v1.x (/api/1.19/*)."
+        },
+        "fa_syslog_smtp": {
+          "status": "unavailable",
+          "note": "Unavailable on Purity//FA 5.3 — /api/2.x/* requires Purity//FA 6.0+. Switch to SSH CLI (pure* --csv) or legacy REST v1.x (/api/1.19/*)."
+        },
+        "fa_support": {
+          "status": "unavailable",
+          "note": "Unavailable on Purity//FA 5.3 — /api/2.x/* requires Purity//FA 6.0+. Switch to SSH CLI (pure* --csv) or legacy REST v1.x (/api/1.19/*)."
+        },
+        "fa_kmip_certs": {
+          "status": "unavailable",
+          "note": "Unavailable on Purity//FA 5.3 — /api/2.x/* requires Purity//FA 6.0+. Switch to SSH CLI (pure* --csv) or legacy REST v1.x (/api/1.19/*)."
+        },
+        "fa_api_tokens": {
+          "status": "unavailable",
+          "note": "Unavailable on Purity//FA 5.3 — /api/2.x/* requires Purity//FA 6.0+. Switch to SSH CLI (pure* --csv) or legacy REST v1.x (/api/1.19/*)."
         }
       },
       "headerOverrides": {
@@ -773,7 +822,26 @@
         "Systeminfo",
         "Vulnerabilities"
       ],
-      "description": "Array identity, UUID, Purity//FA version, timezone, NTP servers, and encryption-at-rest state."
+      "description": "Array identity, UUID, Purity//FA version, timezone, NTP servers, and encryption-at-rest state.",
+      "category": "core_identity",
+      "purposes": [
+        "least_core",
+        "infra_inventory",
+        "migration_sizing",
+        "capacity_finops",
+        "security_audit",
+        "health_sla",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Systeminfo",
+        "Vulnerabilities"
+      ]
     },
     {
       "id": "rest-arrays-space",
@@ -788,7 +856,23 @@
       "feedsTabs": [
         "Systeminfo"
       ],
-      "description": "Usable, provisioned, used, shared, unique, snapshot, replication space, and reduction ratios."
+      "description": "Usable, provisioned, used, shared, unique, snapshot, replication space, and reduction ratios.",
+      "category": "capacity_storage",
+      "purposes": [
+        "least_core",
+        "infra_inventory",
+        "migration_sizing",
+        "capacity_finops",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Systeminfo"
+      ]
     },
     {
       "id": "rest-controllers",
@@ -804,7 +888,23 @@
         "Systeminfo",
         "Hardware & Drives"
       ],
-      "description": "Dual controller HA state, Array Model, and active/secondary mode."
+      "description": "Dual controller HA state, Array Model, and active/secondary mode.",
+      "category": "core_identity",
+      "purposes": [
+        "least_core",
+        "infra_inventory",
+        "health_sla",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Systeminfo",
+        "Hardware & Drives"
+      ]
     },
     {
       "id": "rest-drives",
@@ -820,7 +920,24 @@
         "Systeminfo",
         "Hardware & Drives"
       ],
-      "description": "DirectFlash NVMe SSDs and NVRAM modules with raw byte capacities and health."
+      "description": "DirectFlash NVMe SSDs and NVRAM modules with raw byte capacities and health.",
+      "category": "core_identity",
+      "purposes": [
+        "least_core",
+        "infra_inventory",
+        "capacity_finops",
+        "health_sla",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Systeminfo",
+        "Hardware & Drives"
+      ]
     },
     {
       "id": "rest-hardware",
@@ -838,7 +955,25 @@
         "Target Port WWN",
         "Vulnerabilities"
       ],
-      "description": "Physical chassis, controllers, FC port speeds, power supplies, and fans with serial numbers and sensors."
+      "description": "Physical chassis, controllers, FC port speeds, power supplies, and fans with serial numbers and sensors.",
+      "category": "core_identity",
+      "purposes": [
+        "least_core",
+        "infra_inventory",
+        "health_sla",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Systeminfo",
+        "Hardware & Drives",
+        "Target Port WWN",
+        "Vulnerabilities"
+      ]
     },
     {
       "id": "rest-network",
@@ -854,7 +989,23 @@
         "Systeminfo",
         "Target Port WWN"
       ],
-      "description": "Management VIP (vir0), iSCSI/replication Ethernet IPs, VLANs, MACs, and MTUs."
+      "description": "Management VIP (vir0), iSCSI/replication Ethernet IPs, VLANs, MACs, and MTUs.",
+      "category": "network_connectivity",
+      "purposes": [
+        "least_core",
+        "infra_inventory",
+        "migration_sizing",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Target Port WWN",
+        "Systeminfo"
+      ]
     },
     {
       "id": "rest-admins",
@@ -870,7 +1021,22 @@
         "Systeminfo",
         "User"
       ],
-      "description": "Local & directory admin users, RBAC role assignments, SSH public keys, and API token metadata."
+      "description": "Local & directory admin users, RBAC role assignments, SSH public keys, and API token metadata.",
+      "category": "security_audit",
+      "purposes": [
+        "least_core",
+        "security_audit",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "User"
+      ],
+      "permissionNote": "Standard read-only lists local admin accounts & roles."
     },
     {
       "id": "rest-volumes",
@@ -886,7 +1052,23 @@
         "Systeminfo",
         "Device(Block)"
       ],
-      "description": "Block volumes and vVol protocol endpoints with serials, sizes, QoS limits, and timestamps."
+      "description": "Block volumes and vVol protocol endpoints with serials, sizes, QoS limits, and timestamps.",
+      "category": "capacity_storage",
+      "purposes": [
+        "least_core",
+        "infra_inventory",
+        "migration_sizing",
+        "capacity_finops",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Device(Block)"
+      ]
     },
     {
       "id": "rest-volumes-space",
@@ -901,7 +1083,22 @@
       "feedsTabs": [
         "Device(Block)"
       ],
-      "description": "Per-volume consumed physical space, snapshot space, and data reduction."
+      "description": "Per-volume consumed physical space, snapshot space, and data reduction.",
+      "category": "capacity_storage",
+      "purposes": [
+        "least_core",
+        "migration_sizing",
+        "capacity_finops",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Device(Block)"
+      ]
     },
     {
       "id": "rest-volume-groups",
@@ -916,7 +1113,22 @@
       "feedsTabs": [
         "Device(Block)"
       ],
-      "description": "Logical volume groups / vVol containers aggregating block volumes."
+      "description": "Logical volume groups / vVol containers aggregating block volumes.",
+      "category": "capacity_storage",
+      "purposes": [
+        "least_core",
+        "migration_sizing",
+        "capacity_finops",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Device(Block)"
+      ]
     },
     {
       "id": "rest-connections",
@@ -933,7 +1145,22 @@
         "Host Group",
         "Server info(Initiator_Server)"
       ],
-      "description": "LUN masking associations linking volumes to hosts or host groups."
+      "description": "LUN masking associations linking volumes to hosts or host groups.",
+      "category": "workloads_compute",
+      "purposes": [
+        "least_core",
+        "migration_sizing",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Device(Block)",
+        "Server info(Initiator_Server)"
+      ]
     },
     {
       "id": "rest-hosts",
@@ -950,7 +1177,23 @@
         "Server info(Initiator_Server)",
         "Server info Initiator_ServerWWN"
       ],
-      "description": "SAN hosts, OS personalities, host group membership, WWNs/IQNs/NQNs, and path health."
+      "description": "SAN hosts, OS personalities, host group membership, WWNs/IQNs/NQNs, and path health.",
+      "category": "workloads_compute",
+      "purposes": [
+        "least_core",
+        "infra_inventory",
+        "migration_sizing",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Server info(Initiator_Server)",
+        "Server info Initiator_ServerWWN"
+      ]
     },
     {
       "id": "rest-hosts-space",
@@ -965,7 +1208,22 @@
       "feedsTabs": [
         "Server info(Initiator_Server)"
       ],
-      "description": "Per-host consumed capacity and data reduction ratios."
+      "description": "Per-host consumed capacity and data reduction ratios.",
+      "category": "workloads_compute",
+      "purposes": [
+        "least_core",
+        "capacity_finops",
+        "migration_sizing",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Server info(Initiator_Server)"
+      ]
     },
     {
       "id": "rest-hosts-hgroups",
@@ -981,7 +1239,22 @@
         "Host Group",
         "Server info(Initiator_Server)"
       ],
-      "description": "Host-to-host-group membership link table."
+      "description": "Host-to-host-group membership link table.",
+      "category": "workloads_compute",
+      "purposes": [
+        "least_core",
+        "migration_sizing",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Host Group",
+        "Server info(Initiator_Server)"
+      ]
     },
     {
       "id": "rest-host-groups",
@@ -997,7 +1270,22 @@
         "Systeminfo",
         "Host Group"
       ],
-      "description": "Cluster host groups, member host counts, and shared volume connection counts."
+      "description": "Cluster host groups, member host counts, and shared volume connection counts.",
+      "category": "workloads_compute",
+      "purposes": [
+        "least_core",
+        "infra_inventory",
+        "migration_sizing",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Host Group"
+      ]
     },
     {
       "id": "rest-host-groups-space",
@@ -1012,7 +1300,21 @@
       "feedsTabs": [
         "Host Group"
       ],
-      "description": "Per-host-group physical capacity footprint and data reduction."
+      "description": "Per-host-group physical capacity footprint and data reduction.",
+      "category": "workloads_compute",
+      "purposes": [
+        "least_core",
+        "capacity_finops",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Host Group"
+      ]
     },
     {
       "id": "rest-ports",
@@ -1029,7 +1331,22 @@
         "Device(Block)",
         "Target Port WWN"
       ],
-      "description": "Array front-end FC target WWNs, iSCSI IQNs/portals, NVMe-oF NQNs, and failover port state."
+      "description": "Array front-end FC target WWNs, iSCSI IQNs/portals, NVMe-oF NQNs, and failover port state.",
+      "category": "network_connectivity",
+      "purposes": [
+        "least_core",
+        "infra_inventory",
+        "migration_sizing",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Target Port WWN"
+      ]
     },
     {
       "id": "rest-ports-initiators",
@@ -1045,7 +1362,22 @@
         "Device(Block)",
         "Server info Initiator_ServerWWN"
       ],
-      "description": "Live SAN fabric logins pairing host initiator WWNs to controller target ports."
+      "description": "Live SAN fabric logins pairing host initiator WWNs to controller target ports.",
+      "category": "network_connectivity",
+      "purposes": [
+        "least_core",
+        "migration_sizing",
+        "health_sla",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Server info Initiator_ServerWWN"
+      ]
     },
     {
       "id": "rest-hosts-perf-balance",
@@ -1060,7 +1392,21 @@
       "feedsTabs": [
         "Server info(Initiator_Server)"
       ],
-      "description": "Per-host multipath I/O balance fraction across controller target ports."
+      "description": "Per-host multipath I/O balance fraction across controller target ports.",
+      "category": "operations_jobs",
+      "purposes": [
+        "least_core",
+        "health_sla",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Performance Metrics"
+      ]
     },
     {
       "id": "rest-snapshots",
@@ -1076,7 +1422,23 @@
         "Device(Block)",
         "Snapshot_Detail"
       ],
-      "description": "Point-in-time snapshots, source volume links, and unique delta bytes."
+      "description": "Point-in-time snapshots, source volume links, and unique delta bytes.",
+      "category": "capacity_storage",
+      "purposes": [
+        "least_core",
+        "migration_sizing",
+        "capacity_finops",
+        "security_audit",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Snapshot_Detail"
+      ]
     },
     {
       "id": "rest-arrays-perf",
@@ -1091,7 +1453,22 @@
       "feedsTabs": [
         "Performance Metrics"
       ],
-      "description": "Array-wide read/write IOPS, bandwidth (Bytes/s), service/queue/SAN latency (Microseconds), and avg I/O size (Bytes)."
+      "description": "Array-wide read/write IOPS, bandwidth (Bytes/s), service/queue/SAN latency (Microseconds), and avg I/O size (Bytes).",
+      "category": "operations_jobs",
+      "purposes": [
+        "least_core",
+        "migration_sizing",
+        "health_sla",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Performance Metrics"
+      ]
     },
     {
       "id": "rest-vols-perf",
@@ -1106,7 +1483,22 @@
       "feedsTabs": [
         "Performance Metrics"
       ],
-      "description": "Per-volume read/write IOPS, bandwidth, and latency telemetry."
+      "description": "Per-volume read/write IOPS, bandwidth, and latency telemetry.",
+      "category": "operations_jobs",
+      "purposes": [
+        "least_core",
+        "migration_sizing",
+        "health_sla",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Performance Metrics"
+      ]
     },
     {
       "id": "rest-hosts-perf",
@@ -1121,7 +1513,21 @@
       "feedsTabs": [
         "Performance Metrics"
       ],
-      "description": "Per-host read/write IOPS, bandwidth, and latency telemetry."
+      "description": "Per-host read/write IOPS, bandwidth, and latency telemetry.",
+      "category": "operations_jobs",
+      "purposes": [
+        "least_core",
+        "health_sla",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Performance Metrics"
+      ]
     },
     {
       "id": "rest-pgroups",
@@ -1137,7 +1543,22 @@
         "Systeminfo",
         "Protection Groups & Alerts"
       ],
-      "description": "Snapshot & async replication protection groups, schedules, and target permissions."
+      "description": "Snapshot & async replication protection groups, schedules, and target permissions.",
+      "category": "protection_backup",
+      "purposes": [
+        "least_core",
+        "migration_sizing",
+        "security_audit",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Protection Groups & Alerts"
+      ]
     },
     {
       "id": "rest-alerts",
@@ -1153,7 +1574,22 @@
         "Systeminfo",
         "Protection Groups & Alerts"
       ],
-      "description": "Active and historical health alerts, codes, severities, and components."
+      "description": "Active and historical health alerts, codes, severities, and components.",
+      "category": "operations_jobs",
+      "purposes": [
+        "least_core",
+        "health_sla",
+        "security_audit",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Protection Groups & Alerts"
+      ]
     },
     {
       "id": "rest-pods",
@@ -1168,7 +1604,22 @@
       "feedsTabs": [
         "Systeminfo"
       ],
-      "description": "ActiveCluster synchronous pod readiness and peer array status."
+      "description": "ActiveCluster synchronous pod readiness and peer array status.",
+      "category": "protection_backup",
+      "purposes": [
+        "least_core",
+        "migration_sizing",
+        "health_sla",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Protection Groups & Alerts"
+      ]
     },
     {
       "id": "rest-array-connections",
@@ -1183,7 +1634,22 @@
       "feedsTabs": [
         "Protection Groups & Alerts"
       ],
-      "description": "Peer FlashArray replication links, management addresses, link status, replication type, and remote Purity version."
+      "description": "Peer FlashArray replication links, management addresses, link status, replication type, and remote Purity version.",
+      "category": "protection_backup",
+      "purposes": [
+        "least_core",
+        "migration_sizing",
+        "health_sla",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Protection Groups & Alerts"
+      ]
     },
     {
       "id": "rest-pod-replica-links",
@@ -1198,7 +1664,22 @@
       "feedsTabs": [
         "Protection Groups & Alerts"
       ],
-      "description": "ActiveDR pod replication links with local/remote pod names, link status, direction, and lag."
+      "description": "ActiveDR pod replication links with local/remote pod names, link status, direction, and lag.",
+      "category": "protection_backup",
+      "purposes": [
+        "least_core",
+        "migration_sizing",
+        "health_sla",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Protection Groups & Alerts"
+      ]
     },
     {
       "id": "rest-dir-services",
@@ -1213,7 +1694,22 @@
       "feedsTabs": [
         "User"
       ],
-      "description": "Active Directory / LDAP directory integration URIs, base DN, and enabled status."
+      "description": "Active Directory / LDAP directory integration URIs, base DN, and enabled status.",
+      "category": "security_audit",
+      "purposes": [
+        "least_core",
+        "security_audit",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "User"
+      ],
+      "permissionNote": "Returns AD/LDAP URIs, Base DN, and group mappings (no bind passwords)."
     },
     {
       "id": "rest-software",
@@ -1228,7 +1724,370 @@
       "feedsTabs": [
         "Systeminfo"
       ],
-      "description": "Installed Purity//FA software release and upgrade history status."
+      "description": "Installed Purity//FA software release and upgrade history status.",
+      "category": "core_identity",
+      "purposes": [
+        "least_core",
+        "infra_inventory",
+        "security_audit",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": false,
+      "unlocksSheets": [
+        "Systeminfo",
+        "Vulnerabilities"
+      ]
+    },
+    {
+      "id": "fa_software_checks",
+      "method": "rest_v2",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/api/2.x/software/installation-steps",
+      "apiPathSuffix": "software/installation-steps",
+      "targetFileName": "software_steps.json",
+      "paginationNotes": "Loop continuation_token if upgrade history spans multiple pages.",
+      "feedsTabs": [
+        "Systeminfo"
+      ],
+      "unlocksSheets": [
+        "Systeminfo"
+      ],
+      "description": "Purity//FA software upgrade installation steps and pre-check validation status.",
+      "category": "core_identity",
+      "purposes": [
+        "health_sla",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": true
+    },
+    {
+      "id": "fa_vg_space",
+      "method": "rest_v2",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/api/2.x/volume-groups/space",
+      "apiPathSuffix": "volume-groups/space",
+      "targetFileName": "volume_groups_space.json",
+      "paginationNotes": "Loop continuation_token while more_items_remaining == true.",
+      "feedsTabs": [
+        "Device(Block)"
+      ],
+      "unlocksSheets": [
+        "Device(Block)"
+      ],
+      "description": "Per-volume-group space accounting, unique/shared bytes, and data reduction ratios.",
+      "category": "capacity_storage",
+      "purposes": [
+        "capacity_finops",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": true
+    },
+    {
+      "id": "fa_vol_snaps_tx",
+      "method": "rest_v2",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/api/2.x/volume-snapshots/transfer",
+      "apiPathSuffix": "volume-snapshots/transfer",
+      "targetFileName": "volume_snapshots_transfer.json",
+      "paginationNotes": "Loop continuation_token while more_items_remaining == true.",
+      "feedsTabs": [
+        "Snapshot_Detail"
+      ],
+      "unlocksSheets": [
+        "Snapshot_Detail"
+      ],
+      "description": "Volume snapshot replication transfer progress, data transferred, and completion timestamps.",
+      "category": "capacity_storage",
+      "purposes": [
+        "migration_sizing",
+        "health_sla",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": true
+    },
+    {
+      "id": "fa_subnets",
+      "method": "rest_v2",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/api/2.x/subnets",
+      "apiPathSuffix": "subnets",
+      "targetFileName": "subnets.json",
+      "paginationNotes": "Returns VLAN, gateway, prefix, and MTU configuration per subnet.",
+      "feedsTabs": [
+        "Target Port WWN"
+      ],
+      "unlocksSheets": [
+        "Target Port WWN"
+      ],
+      "description": "Configured network subnets, VLAN IDs, gateways, prefixes, and MTU settings.",
+      "category": "network_connectivity",
+      "purposes": [
+        "infra_inventory",
+        "migration_sizing",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": true
+    },
+    {
+      "id": "fa_dns",
+      "method": "rest_v2",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/api/2.x/dns",
+      "apiPathSuffix": "dns",
+      "targetFileName": "dns.json",
+      "paginationNotes": "Single-item envelope items[] containing domain and nameservers[].",
+      "feedsTabs": [
+        "Systeminfo"
+      ],
+      "unlocksSheets": [
+        "Systeminfo"
+      ],
+      "description": "Array DNS domain and nameserver configuration for AD/LDAP, NTP, and PhoneHome resolution.",
+      "category": "network_connectivity",
+      "purposes": [
+        "infra_inventory",
+        "security_audit",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": true
+    },
+    {
+      "id": "fa_offloads",
+      "method": "rest_v2",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/api/2.x/offloads",
+      "apiPathSuffix": "offloads",
+      "targetFileName": "offloads.json",
+      "paginationNotes": "Empty items[] is normal if CloudSnap / NFS offload targets are not configured.",
+      "feedsTabs": [
+        "Protection Groups & Alerts"
+      ],
+      "unlocksSheets": [
+        "Protection Groups & Alerts"
+      ],
+      "description": "CloudSnap S3/Azure/NFS offload targets and connection status.",
+      "category": "protection_backup",
+      "purposes": [
+        "migration_sizing",
+        "security_audit",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": true
+    },
+    {
+      "id": "fa_maint_win",
+      "method": "rest_v2",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/api/2.x/maintenance-windows",
+      "apiPathSuffix": "maintenance-windows",
+      "targetFileName": "maintenance_windows.json",
+      "paginationNotes": "Purity 6.4+ (REST v2.26+); gracefully skipped on HTTP 404 on older 6.0-6.3 arrays.",
+      "feedsTabs": [
+        "Protection Groups & Alerts"
+      ],
+      "unlocksSheets": [
+        "Protection Groups & Alerts"
+      ],
+      "description": "Active and scheduled array maintenance windows suppressing alerts during change windows.",
+      "category": "operations_jobs",
+      "purposes": [
+        "health_sla",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "isExtended": true
+    },
+    {
+      "id": "fa_audits",
+      "method": "rest_v2",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/api/2.x/audits?limit=500",
+      "apiPathSuffix": "audits?limit=500",
+      "targetFileName": "audits.json",
+      "paginationNotes": "Always cap with ?limit=500 or time filter to avoid pulling multi-year audit history.",
+      "feedsTabs": [
+        "Security & Audit (Extended)"
+      ],
+      "unlocksSheets": [
+        "Security & Audit (Extended)"
+      ],
+      "description": "Recent administrative audit log entries (capped at 500 records).",
+      "category": "security_audit",
+      "purposes": [
+        "security_audit",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "permissionNote": "Always cap with ?limit=500 or time filter to avoid pulling multi-year audit history.",
+      "isExtended": true
+    },
+    {
+      "id": "fa_syslog_smtp",
+      "method": "rest_v2",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/api/2.x/syslog-servers",
+      "apiPathSuffix": "syslog-servers",
+      "targetFileName": "syslog_smtp_snmp.json",
+      "paginationNotes": "Also covers /smtp-servers and /snmp-agents; verifies SIEM forwarding, email alerting, and SNMPv3 posture.",
+      "feedsTabs": [
+        "Security & Audit (Extended)"
+      ],
+      "unlocksSheets": [
+        "Security & Audit (Extended)"
+      ],
+      "description": "Syslog SIEM forwarding targets (plus SMTP alerting and SNMPv3 monitoring posture).",
+      "category": "security_audit",
+      "purposes": [
+        "security_audit",
+        "health_sla",
+        "all_readonly"
+      ],
+      "permissionTier": "least_readonly",
+      "requiredPermissions": [
+        "readonly"
+      ],
+      "permissionNote": "Also covers /smtp-servers and /snmp-agents; verifies SIEM forwarding, email alerting, and SNMPv3 posture.",
+      "isExtended": true
+    },
+    {
+      "id": "fa_support",
+      "method": "rest_v2",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/api/2.x/support",
+      "apiPathSuffix": "support",
+      "targetFileName": "support.json",
+      "paginationNotes": "PhoneHome & Remote Assistance session state; ops_admin recommended if readonly is restricted.",
+      "feedsTabs": [
+        "Security & Audit (Extended)"
+      ],
+      "unlocksSheets": [
+        "Security & Audit (Extended)"
+      ],
+      "description": "Pure1 PhoneHome and Remote Assistance tunnel status.",
+      "category": "security_audit",
+      "purposes": [
+        "security_audit",
+        "health_sla",
+        "all_readonly"
+      ],
+      "permissionTier": "multi_readonly",
+      "requiredPermissions": [
+        "ops_admin"
+      ],
+      "permissionNote": "PhoneHome & Remote Assistance session state; ops_admin recommended if readonly is restricted.",
+      "isExtended": true
+    },
+    {
+      "id": "fa_kmip_certs",
+      "method": "rest_v2",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/api/2.x/certificates",
+      "apiPathSuffix": "certificates",
+      "targetFileName": "kmip_certificates.json",
+      "paginationNotes": "External KMS (/kmip) & TLS certificate expiry (/certificates) details may return HTTP 403 on hardened readonly accounts.",
+      "feedsTabs": [
+        "Security & Audit (Extended)"
+      ],
+      "unlocksSheets": [
+        "Security & Audit (Extended)"
+      ],
+      "description": "External KMIP key management endpoints and HTTPS management TLS certificate expiry metadata.",
+      "category": "extended_config",
+      "purposes": [
+        "security_audit",
+        "all_readonly"
+      ],
+      "permissionTier": "elevated_optional",
+      "requiredPermissions": [
+        "array_admin"
+      ],
+      "permissionNote": "External KMS (/kmip) & TLS certificate expiry (/certificates) details may return HTTP 403 on hardened readonly accounts.",
+      "isExtended": true
+    },
+    {
+      "id": "fa_api_tokens",
+      "method": "rest_v2",
+      "kind": "data",
+      "minUseCase": "pre_migration",
+      "httpMethod": "GET",
+      "commandOrPath": "/api/2.x/admins/api-tokens",
+      "apiPathSuffix": "admins/api-tokens",
+      "targetFileName": "admins_api_tokens.json",
+      "paginationNotes": "Viewing other users' API token expiry metadata requires array_admin (readonly sees only its own token).",
+      "feedsTabs": [
+        "User"
+      ],
+      "unlocksSheets": [
+        "User"
+      ],
+      "description": "Admin API token creation and expiration metadata for credential hygiene audits.",
+      "category": "extended_config",
+      "purposes": [
+        "security_audit",
+        "all_readonly"
+      ],
+      "permissionTier": "elevated_optional",
+      "requiredPermissions": [
+        "array_admin"
+      ],
+      "permissionNote": "Viewing other users' API token expiry metadata requires array_admin (readonly sees only its own token).",
+      "isExtended": true
     },
     {
       "id": "cli-arrays",
@@ -1695,7 +2554,7 @@
         "Contains version, time_zone, ntp_servers[], encryption.data_at_rest.enabled",
         "Chassis serial lives in hardware.json"
       ],
-      "content": "{\n  \"continuation_token\": null,\n  \"more_items_remaining\": false,\n  \"total_item_count\": 1,\n  \"items\": [\n    {\n      \"id\": \"8f3c2a10-4b9d-4e7a-9c12-1029384756ab\",\n      \"name\": \"FA-PROD-01\",\n      \"os\": \"Purity//FA\",\n      \"version\": \"6.6.4\",\n      \"banner\": \"AUTHORIZED ACCESS ONLY\",\n      \"idle_timeout\": 1800000,\n      \"ntp_servers\": [\n        \"192.0.2.100\",\n        \"192.0.2.101\"\n      ],\n      \"scsi_timeout\": 60000,\n      \"time_zone\": \"UTC\",\n      \"console_lock_enabled\": false,\n      \"encryption\": {\n        \"data_at_rest\": {\n          \"enabled\": true,\n          \"algorithms\": [\n            \"AES-256-CTR\"\n          ]\n        }\n      }\n    }\n  ]\n}"
+      "content": "{\n  \"continuation_token\": null,\n  \"more_items_remaining\": false,\n  \"total_item_count\": 1,\n  \"items\": [\n    {\n      \"id\": \"8f3c2a10-4b9d-4e7a-9c12-1029384756ab\",\n      \"name\": \"FA-PROD-01\",\n      \"os\": \"Purity//FA\",\n      \"version\": \"6.6.4\",\n      \"banner\": \"AUTHORIZED ACCESS ONLY\",\n      \"idle_timeout\": 1800000,\n      \"ntp_servers\": [\n        \"192.0.2.100\",\n        \"192.0.2.101\"\n      ],\n      \"scsi_timeout\": 60000,\n      \"time_zone\": \"UTC\",\n      \"console_lock_enabled\": false,\n      \"encryption\": {\n        \"data_at_rest\": {\n          \"enabled\": true,\n          \"algorithms\": [\n            \"AES-256-CTR\"\n          ]\n        }\n      },\n      \"eradication_config\": {\n        \"eradication_delay\": 86400000,\n        \"manual_eradication\": \"all-disabled\"\n      }\n    }\n  ]\n}"
     },
     {
       "id": "syn-rest-arrays-space",
@@ -2495,6 +3354,110 @@
         "Verify Open filter before exporting"
       ],
       "content": "ID,Severity,State,Component,Summary,Created\n4182,warning,open,CH0.FAN2,Fan module RPM threshold warning (redundant cooling active),\"2026-12-01 00:00:00\""
+    },
+    {
+      "fileName": "software_steps.json",
+      "method": "rest_v2",
+      "format": "json",
+      "sourceCommand": "GET /api/2.x/software/installation-steps",
+      "description": "Purity//FA software upgrade installation steps and pre-check validation status (Extended).",
+      "content": "{\n  \"more_items_remaining\": false,\n  \"total_item_count\": 1,\n  \"items\": [\n    {\n      \"id\": \"a1b2c3d4-0001-4000-8000-000000000101\",\n      \"name\": \"pre-upgrade-health-check\",\n      \"status\": \"passed\",\n      \"start_time\": 1735689600000,\n      \"end_time\": 1735690200000,\n      \"software_version\": \"6.6.10\",\n      \"details\": \"All controller, NVRAM, and fabric redundancy checks passed.\"\n    }\n  ]\n}"
+    },
+    {
+      "fileName": "volume_groups_space.json",
+      "method": "rest_v2",
+      "format": "json",
+      "sourceCommand": "GET /api/2.x/volume-groups/space",
+      "description": "Per-volume-group capacity accounting and data reduction ratios (Extended).",
+      "content": "{\n  \"more_items_remaining\": false,\n  \"total_item_count\": 1,\n  \"items\": [\n    {\n      \"id\": \"vg-001-uuid\",\n      \"name\": \"VG-ORACLE-PROD\",\n      \"time\": 1764547200000,\n      \"space\": {\n        \"data_reduction\": 4.35,\n        \"shared\": 0,\n        \"snapshots\": 536870912000,\n        \"system\": 0,\n        \"thin_provisioning\": 0.42,\n        \"total_physical\": 2147483648000,\n        \"total_provisioned\": 16492674416640,\n        \"total_reduction\": 7.68,\n        \"unique\": 1610612736000,\n        \"virtual\": 9341553868800\n      }\n    }\n  ]\n}"
+    },
+    {
+      "fileName": "volume_snapshots_transfer.json",
+      "method": "rest_v2",
+      "format": "json",
+      "sourceCommand": "GET /api/2.x/volume-snapshots/transfer",
+      "description": "Snapshot replication transfer throughput and completion timestamps (Extended).",
+      "content": "{\n  \"more_items_remaining\": false,\n  \"total_item_count\": 1,\n  \"items\": [\n    {\n      \"id\": \"snap-tx-001\",\n      \"name\": \"ORACLE-DATA-01.pg-daily-0042\",\n      \"completed\": 1764543900000,\n      \"started\": 1764543600000,\n      \"data_transferred\": 12884901888,\n      \"physical_bytes_written\": 4294967296,\n      \"progress\": 1\n    }\n  ]\n}"
+    },
+    {
+      "fileName": "subnets.json",
+      "method": "rest_v2",
+      "format": "json",
+      "sourceCommand": "GET /api/2.x/subnets",
+      "description": "Configured network subnets, VLANs, gateways, and MTUs (Extended, RFC 5737).",
+      "content": "{\n  \"more_items_remaining\": false,\n  \"total_item_count\": 2,\n  \"items\": [\n    {\n      \"name\": \"mgmt-subnet\",\n      \"enabled\": true,\n      \"gateway\": \"192.0.2.1\",\n      \"mtu\": 1500,\n      \"prefix\": \"192.0.2.0/24\",\n      \"services\": [\n        \"management\"\n      ],\n      \"vlan\": 100\n    },\n    {\n      \"name\": \"iscsi-a-subnet\",\n      \"enabled\": true,\n      \"gateway\": \"198.51.100.1\",\n      \"mtu\": 9000,\n      \"prefix\": \"198.51.100.0/24\",\n      \"services\": [\n        \"iscsi\",\n        \"replication\"\n      ],\n      \"vlan\": 210\n    }\n  ]\n}"
+    },
+    {
+      "fileName": "dns.json",
+      "method": "rest_v2",
+      "format": "json",
+      "sourceCommand": "GET /api/2.x/dns",
+      "description": "Array DNS domain and nameserver configuration (Extended, RFC 5737).",
+      "content": "{\n  \"more_items_remaining\": false,\n  \"total_item_count\": 1,\n  \"items\": [\n    {\n      \"name\": \"default\",\n      \"domain\": \"corp.local\",\n      \"nameservers\": [\n        \"192.0.2.53\",\n        \"198.51.100.53\"\n      ],\n      \"services\": [\n        \"management\"\n      ]\n    }\n  ]\n}"
+    },
+    {
+      "fileName": "offloads.json",
+      "method": "rest_v2",
+      "format": "json",
+      "sourceCommand": "GET /api/2.x/offloads",
+      "description": "CloudSnap / NFS offload targets and status (Extended).",
+      "content": "{\n  \"more_items_remaining\": false,\n  \"total_item_count\": 1,\n  \"items\": [\n    {\n      \"name\": \"cloudsnap-s3-archive\",\n      \"protocol\": \"s3\",\n      \"status\": \"connected\",\n      \"s3\": {\n        \"bucket\": \"fa-prod-01-cloudsnap-archive\",\n        \"placement_strategy\": \"retention-based\"\n      },\n      \"space\": {\n        \"total_physical\": 1099511627776\n      }\n    }\n  ]\n}"
+    },
+    {
+      "fileName": "maintenance_windows.json",
+      "method": "rest_v2",
+      "format": "json",
+      "sourceCommand": "GET /api/2.x/maintenance-windows",
+      "description": "Scheduled array maintenance windows (Extended, Purity 6.4+ / REST v2.26+).",
+      "content": "{\n  \"more_items_remaining\": false,\n  \"total_item_count\": 1,\n  \"items\": [\n    {\n      \"name\": \"environment\",\n      \"start_time\": 1764500000000,\n      \"expire_time\": 1764514400000\n    }\n  ]\n}"
+    },
+    {
+      "fileName": "audits.json",
+      "method": "rest_v2",
+      "format": "json",
+      "sourceCommand": "GET /api/2.x/audits?limit=500",
+      "description": "Recent administrative audit log entries capped at 500 records (Extended, RFC 5737).",
+      "content": "{\n  \"more_items_remaining\": false,\n  \"total_item_count\": 2,\n  \"items\": [\n    {\n      \"id\": \"aud-0001\",\n      \"time\": 1764547100000,\n      \"user\": \"collector_ro\",\n      \"user_interface\": \"REST\",\n      \"origin\": {\n        \"name\": \"192.0.2.99\"\n      },\n      \"command\": \"login\",\n      \"subcommand\": \"api-token\",\n      \"arguments\": \"\"\n    },\n    {\n      \"id\": \"aud-0002\",\n      \"time\": 1764540000000,\n      \"user\": \"pureuser\",\n      \"user_interface\": \"CLI\",\n      \"origin\": {\n        \"name\": \"192.0.2.50\"\n      },\n      \"command\": \"purepgroup\",\n      \"subcommand\": \"snap\",\n      \"arguments\": \"pg-daily\"\n    }\n  ]\n}"
+    },
+    {
+      "fileName": "syslog_smtp_snmp.json",
+      "method": "rest_v2",
+      "format": "json",
+      "sourceCommand": "GET /api/2.x/syslog-servers",
+      "description": "External SIEM / Syslog forwarding configuration (Extended, RFC 5737).",
+      "content": "{\n  \"items\": [\n    {\n      \"name\": \"siem-prod-01\",\n      \"uri\": \"tls://192.0.2.200:6514\",\n      \"services\": [\n        \"management\",\n        \"security\"\n      ]\n    }\n  ]\n}"
+    },
+    {
+      "fileName": "support.json",
+      "method": "rest_v2",
+      "format": "json",
+      "sourceCommand": "GET /api/2.x/support",
+      "description": "Pure1 PhoneHome and Remote Assistance tunnel status (Tier 2 ops_admin recommended).",
+      "content": "{\n  \"items\": [\n    {\n      \"phonehome_enabled\": true,\n      \"remote_assist_active\": false,\n      \"remote_assist_status\": \"disconnected\"\n    }\n  ]\n}"
+    },
+    {
+      "fileName": "kmip_certificates.json",
+      "method": "rest_v2",
+      "format": "json",
+      "sourceCommand": "GET /api/2.x/certificates",
+      "description": "External KMIP endpoints and HTTPS management TLS certificate expiry metadata (Tier 3 array_admin optional).",
+      "content": "{\n  \"items\": [\n    {\n      \"name\": \"management\",\n      \"status\": \"self-signed\",\n      \"common_name\": \"FA-PROD-01.corp.local\",\n      \"valid_from\": 1735689600000,\n      \"valid_to\": 1893456000000,\n      \"key_size\": 2048,\n      \"uris\": [\n        \"kmip-01.corp.local:5696\"\n      ]\n    }\n  ]\n}"
+    },
+    {
+      "fileName": "admins_api_tokens.json",
+      "method": "rest_v2",
+      "format": "json",
+      "sourceCommand": "GET /api/2.x/admins/api-tokens",
+      "description": "Admin API token creation and expiration metadata (Tier 3 array_admin for cross-user visibility).",
+      "content": "{\n  \"more_items_remaining\": false,\n  \"total_item_count\": 1,\n  \"items\": [\n    {\n      \"name\": \"collector_ro\",\n      \"api_token\": {\n        \"created_at\": 1735689600000,\n        \"expires_at\": 1798761600000,\n        \"token\": \"********\"\n      }\n    }\n  ]\n}"
+    },
+    {
+      "fileName": "error_403_elevated_role.json",
+      "method": "rest_v2",
+      "format": "json",
+      "sourceCommand": "GET /api/2.x/admins/api-tokens (Edge Case — HTTP 403 under readonly)",
+      "description": "Expected HTTP 403 Forbidden response when running a Tier 3 endpoint under standard readonly role.",
+      "content": "{\n  \"errors\": [\n    {\n      \"message\": \"User is not authorized to perform this operation (requires array_admin).\"\n    }\n  ]\n}"
     }
   ],
   "reportTabs": [
@@ -2545,7 +3508,9 @@
           "Hardware EOL Date": "2030-06-30",
           "Purity EOS Date": "2027-12-31"
         }
-      ]
+      ],
+      "inBaseline": true,
+      "baselineOrder": 1
     },
     {
       "reportName": "Device(Block)",
@@ -2635,7 +3600,9 @@
           "Bandwidth Limit": null,
           "IOPS Limit": null
         }
-      ]
+      ],
+      "inBaseline": true,
+      "baselineOrder": 2
     },
     {
       "reportName": "Host Group",
@@ -2670,7 +3637,9 @@
           "Mapped Volume Name": "VOL-APP-BIN-01",
           "Mapped LUN ID": 3
         }
-      ]
+      ],
+      "inBaseline": true,
+      "baselineOrder": 3
     },
     {
       "reportName": "Server info(Initiator_Server)",
@@ -2727,7 +3696,9 @@
           "Mapped LUN ID": 1,
           "NVMe-oF NQN": ""
         }
-      ]
+      ],
+      "inBaseline": true,
+      "baselineOrder": 4
     },
     {
       "reportName": "Target Port WWN",
@@ -2788,7 +3759,9 @@
           "NIC VLAN Tag": null,
           "NIC MTU": null
         }
-      ]
+      ],
+      "inBaseline": true,
+      "baselineOrder": 5
     },
     {
       "reportName": "Hardware & Drives",
@@ -2853,7 +3826,9 @@
           "Component Voltage": null,
           "Drive Type": "NVRAM"
         }
-      ]
+      ],
+      "inBaseline": true,
+      "baselineOrder": 6
     },
     {
       "reportName": "User",
@@ -2898,7 +3873,9 @@
           "LDAP / AD Server URIs": "ldaps://ad01.corp.example.com:636; ldaps://ad02.corp.example.com:636",
           "Directory Base DN": "DC=corp,DC=example,DC=com"
         }
-      ]
+      ],
+      "inBaseline": true,
+      "baselineOrder": 7
     },
     {
       "reportName": "Vulnerabilities",
@@ -2920,7 +3897,9 @@
           "Recommended Target Purity": "6.6.11+",
           "Advisory Reference URL": "https://support.purestorage.com/Security_Advisories"
         }
-      ]
+      ],
+      "inBaseline": true,
+      "baselineOrder": 8
     },
     {
       "reportName": "Snapshot_Detail",
@@ -2962,7 +3941,9 @@
           "Snapshot Suffix": "pg-hourly-001",
           "Total Physical Space": 16953818273
         }
-      ]
+      ],
+      "inBaseline": true,
+      "baselineOrder": 9
     },
     {
       "reportName": "Server info Initiator_ServerWWN",
@@ -3007,7 +3988,9 @@
           "Host IQN (iSCSI)": "iqn.1991-05.com.microsoft:sql-prod-01",
           "Failover Index": 0
         }
-      ]
+      ],
+      "inBaseline": true,
+      "baselineOrder": 10
     },
     {
       "reportName": "Protection Groups & Alerts",
@@ -3062,7 +4045,8 @@
           "Alert Component": null,
           "Alert Summary": null
         }
-      ]
+      ],
+      "inBaseline": false
     },
     {
       "reportName": "Performance Metrics",
@@ -3090,7 +4074,24 @@
           "Top Host Read IOPS": 22100,
           "Top Host Write Latency": 280
         }
-      ]
+      ],
+      "inBaseline": false
+    },
+    {
+      "reportName": "Security & Audit (Extended)",
+      "description": "Extended SIEM/Syslog forwarding, Pure Support Remote Assistance status, external KMIP encryption endpoints, and HTTPS TLS certificate expiration posture.",
+      "isGeneralSheet": false,
+      "minUseCase": "pre_migration",
+      "keyColumn": "Syslog Server URI",
+      "previewRows": [
+        {
+          "Syslog Server URI": "tls://192.0.2.200:6514",
+          "Remote Assist Status": "false",
+          "KMIP Server URIs": "kmip-01.corp.local:5696",
+          "TLS Cert Valid To (Epoch ms)": "1893456000000"
+        }
+      ],
+      "inBaseline": false
     }
   ],
   "reportHeaders": [
@@ -3110,7 +4111,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-sys-uuid",
@@ -3128,7 +4131,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-sys-colldate",
@@ -3146,7 +4151,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "derived"
+      "sourceType": "derived",
+      "inBaseline": true,
+      "baselineLogic": "UTC timestamp written by collector script"
     },
     {
       "id": "hdr-sys-os",
@@ -3164,7 +4171,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-sys-version",
@@ -3182,7 +4191,9 @@
       "clickable": "Vulnerabilities",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Used to join External Master DB EOS/CVE posture"
     },
     {
       "id": "hdr-sys-arr-model",
@@ -3200,7 +4211,9 @@
       "clickable": "Hardware & Drives",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-sys-ch-model",
@@ -3218,7 +4231,9 @@
       "clickable": "Hardware & Drives",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Filter hardware.json where type == \"chassis\""
     },
     {
       "id": "hdr-sys-ch-serial",
@@ -3236,7 +4251,9 @@
       "clickable": "Hardware & Drives",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Filter hardware.json where type == \"chassis\" (not in arrays.json)"
     },
     {
       "id": "hdr-sys-cap",
@@ -3254,7 +4271,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-sys-prov",
@@ -3272,7 +4291,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Sum of virtual capacity presented across volumes"
     },
     {
       "id": "hdr-sys-used",
@@ -3290,7 +4311,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-sys-free",
@@ -3308,7 +4331,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "derived"
+      "sourceType": "derived",
+      "inBaseline": true,
+      "baselineLogic": "Derived: capacity - space.total_used from arrays_space.json"
     },
     {
       "id": "hdr-sys-drr",
@@ -3326,7 +4351,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Inline dedup + compression ratio"
     },
     {
       "id": "hdr-sys-thin",
@@ -3344,7 +4371,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Unwritten virtual capacity ratio"
     },
     {
       "id": "hdr-sys-tz",
@@ -3362,7 +4391,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-sys-ntp",
@@ -3380,7 +4411,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-sys-enc",
@@ -3398,7 +4431,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-sys-shared",
@@ -3416,7 +4451,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-sys-unique",
@@ -3434,7 +4471,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-sys-snap",
@@ -3452,7 +4491,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-sys-repl",
@@ -3470,7 +4511,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-sys-totred",
@@ -3488,7 +4531,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Combined thin + data reduction ratio"
     },
     {
       "id": "hdr-sys-parity",
@@ -3506,7 +4551,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "RAID-HA parity health ratio"
     },
     {
       "id": "hdr-sys-vip",
@@ -3524,7 +4571,9 @@
       "clickable": "Target Port WWN",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Filter network_interfaces.json where name == \"vir0\""
     },
     {
       "id": "hdr-sys-vlan",
@@ -3542,7 +4591,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-sys-luncount",
@@ -3560,7 +4611,9 @@
       "clickable": "Device(Block)",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "derived"
+      "sourceType": "derived",
+      "inBaseline": true,
+      "baselineLogic": "Count volumes where subtype == \"regular\""
     },
     {
       "id": "hdr-sys-hgcount",
@@ -3578,7 +4631,9 @@
       "clickable": "Host Group",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Count items[] in host_groups.json"
     },
     {
       "id": "hdr-sys-hostcount",
@@ -3596,7 +4651,9 @@
       "clickable": "Server info(Initiator_Server)",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Count items[] in hosts.json"
     },
     {
       "id": "hdr-sys-portcount",
@@ -3614,7 +4671,9 @@
       "clickable": "Target Port WWN",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Count items[] in ports.json"
     },
     {
       "id": "hdr-sys-drivecount",
@@ -3632,7 +4691,9 @@
       "clickable": "Hardware & Drives",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Count DirectFlash NVMe/NVRAM bays in drives.json"
     },
     {
       "id": "hdr-sys-usercount",
@@ -3650,7 +4711,9 @@
       "clickable": "User",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Count local/directory users in admins.json"
     },
     {
       "id": "hdr-sys-pgalertcount",
@@ -3668,7 +4731,9 @@
       "clickable": "Protection Groups & Alerts",
       "depth": "full",
       "minUseCase": "migration",
-      "sourceType": "derived"
+      "sourceType": "derived",
+      "inBaseline": true,
+      "baselineLogic": "Combine open alert count + protection group count"
     },
     {
       "id": "hdr-sys-podcount",
@@ -3686,7 +4751,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-sw-name",
@@ -3704,7 +4771,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-sw-status",
@@ -3722,7 +4791,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-sys-vulncount",
@@ -3741,7 +4812,9 @@
       "depth": "general",
       "minUseCase": "infra",
       "sourceType": "external_db",
-      "externalJoinKey": "arrays.json items[].version"
+      "externalJoinKey": "arrays.json items[].version",
+      "inBaseline": true,
+      "baselineLogic": "External Master DB advisory count matched by Purity Version"
     },
     {
       "id": "hdr-sys-hweol",
@@ -3760,7 +4833,9 @@
       "depth": "full",
       "minUseCase": "infra",
       "sourceType": "external_db",
-      "externalJoinKey": "hardware.json [type==\"chassis\"].model"
+      "externalJoinKey": "hardware.json [type==\"chassis\"].model",
+      "inBaseline": true,
+      "baselineLogic": "External Master Lifecycle DB join on Chassis Model"
     },
     {
       "id": "hdr-sys-pureos",
@@ -3779,7 +4854,9 @@
       "depth": "full",
       "minUseCase": "infra",
       "sourceType": "external_db",
-      "externalJoinKey": "arrays.json items[].version"
+      "externalJoinKey": "arrays.json items[].version",
+      "inBaseline": true,
+      "baselineLogic": "External Master Lifecycle DB join on Purity Version"
     },
     {
       "id": "hdr-vol-arr",
@@ -3797,7 +4874,9 @@
       "clickable": "Systeminfo",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-vol-name",
@@ -3815,7 +4894,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Filter volumes.json where subtype == \"regular\""
     },
     {
       "id": "hdr-vol-subtype",
@@ -3833,7 +4914,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-vol-serial",
@@ -3851,7 +4934,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-vol-prov",
@@ -3869,7 +4954,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-vol-used",
@@ -3887,7 +4974,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Join volumes_space.json on volume name"
     },
     {
       "id": "hdr-vol-drr",
@@ -3905,7 +4994,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Per-volume data reduction ratio"
     },
     {
       "id": "hdr-vol-host",
@@ -3923,7 +5014,9 @@
       "clickable": "Server info(Initiator_Server)",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-vol-hg",
@@ -3941,7 +5034,9 @@
       "clickable": "Host Group",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Host group mapped in connections.json"
     },
     {
       "id": "hdr-vol-lun",
@@ -3959,7 +5054,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-vol-snapcnt",
@@ -3977,7 +5074,9 @@
       "clickable": "Snapshot_Detail",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "derived"
+      "sourceType": "derived",
+      "inBaseline": true,
+      "baselineLogic": "Count snapshots referencing this volume in volume_snapshots.json"
     },
     {
       "id": "hdr-vol-initcnt",
@@ -3995,7 +5094,9 @@
       "clickable": "Server info Initiator_ServerWWN",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "derived"
+      "sourceType": "derived",
+      "inBaseline": true,
+      "baselineLogic": "Count connected hosts/initiators via connections -> ports_initiators"
     },
     {
       "id": "hdr-vol-tportcnt",
@@ -4013,7 +5114,9 @@
       "clickable": "Target Port WWN",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "derived"
+      "sourceType": "derived",
+      "inBaseline": true,
+      "baselineLogic": "Active array target ports serving SAN paths"
     },
     {
       "id": "hdr-vol-id",
@@ -4031,7 +5134,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-vol-unique",
@@ -4049,7 +5154,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-vol-snaps",
@@ -4067,7 +5174,9 @@
       "clickable": "Snapshot_Detail",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-vol-phys",
@@ -4085,7 +5194,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-vol-thin",
@@ -4103,7 +5214,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Unwritten virtual ratio"
     },
     {
       "id": "hdr-vol-created",
@@ -4121,7 +5234,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-vol-destroyed",
@@ -4139,7 +5254,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-vol-vgroup",
@@ -4157,7 +5274,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-vol-vgspace",
@@ -4175,7 +5294,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Aggregate physical space of parent volume group"
     },
     {
       "id": "hdr-vol-pod",
@@ -4193,7 +5314,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-vol-qos-bw",
@@ -4211,7 +5334,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-vol-qos-iops",
@@ -4229,7 +5354,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-hg-arr",
@@ -4247,7 +5374,9 @@
       "clickable": "Systeminfo",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-hg-name",
@@ -4265,7 +5394,9 @@
       "clickable": "Server info(Initiator_Server)",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-hg-hcount",
@@ -4283,7 +5414,9 @@
       "clickable": "Server info(Initiator_Server)",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-hg-vcount",
@@ -4301,7 +5434,9 @@
       "clickable": "Device(Block)",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Shared volumes mapped to host group"
     },
     {
       "id": "hdr-hg-luncnt",
@@ -4319,7 +5454,9 @@
       "clickable": "Device(Block)",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "derived"
+      "sourceType": "derived",
+      "inBaseline": true,
+      "baselineLogic": "Count of LUNs masked to host group"
     },
     {
       "id": "hdr-hg-id",
@@ -4337,7 +5474,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-hg-local",
@@ -4355,7 +5494,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-hg-used",
@@ -4373,7 +5514,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Aggregate space from host_groups_space.json"
     },
     {
       "id": "hdr-hg-drr",
@@ -4391,7 +5534,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Aggregate data reduction ratio"
     },
     {
       "id": "hdr-hg-vol",
@@ -4409,7 +5554,9 @@
       "clickable": "Device(Block)",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-hg-lun",
@@ -4427,7 +5574,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-srv-arr",
@@ -4445,7 +5594,9 @@
       "clickable": "Systeminfo",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-srv-name",
@@ -4463,7 +5614,9 @@
       "clickable": "Server info Initiator_ServerWWN",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-srv-pers",
@@ -4481,7 +5634,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-srv-hg",
@@ -4499,7 +5654,9 @@
       "clickable": "Host Group",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-srv-pconn",
@@ -4517,7 +5674,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-srv-luncnt",
@@ -4535,7 +5694,9 @@
       "clickable": "Device(Block)",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Connected direct + host group volume count"
     },
     {
       "id": "hdr-srv-pdet",
@@ -4553,7 +5714,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-srv-used",
@@ -4571,7 +5734,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-srv-drr",
@@ -4589,7 +5754,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-srv-bal",
@@ -4607,7 +5774,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-srv-hglink",
@@ -4625,7 +5794,9 @@
       "clickable": "Host Group",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-srv-volname",
@@ -4643,7 +5814,9 @@
       "clickable": "Device(Block)",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-srv-lun",
@@ -4661,7 +5834,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-host-nqns",
@@ -4679,7 +5854,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-tp-arr",
@@ -4697,7 +5874,9 @@
       "clickable": "Systeminfo",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-tp-name",
@@ -4715,7 +5894,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-tp-wwn",
@@ -4733,7 +5914,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-tp-speed",
@@ -4751,7 +5934,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": "Filter hardware.json where type == \"fc_port\" — divide bps by 10^9 for Gbps"
     },
     {
       "id": "hdr-tp-hcnt",
@@ -4769,7 +5954,9 @@
       "clickable": "Server info(Initiator_Server)",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "derived"
+      "sourceType": "derived",
+      "inBaseline": true,
+      "baselineLogic": "Count logged-in hosts on this target port"
     },
     {
       "id": "hdr-tp-mac",
@@ -4787,7 +5974,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-tp-portal",
@@ -4805,7 +5994,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-net-name",
@@ -4823,7 +6014,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-net-addr",
@@ -4841,7 +6034,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-net-vlan",
@@ -4859,7 +6054,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-net-mtu",
@@ -4877,7 +6074,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-hw-name",
@@ -4895,7 +6094,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-hw-type",
@@ -4913,7 +6114,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-hw-model",
@@ -4931,7 +6134,9 @@
       "clickable": "Vulnerabilities",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-hw-serial",
@@ -4949,7 +6154,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-hw-status",
@@ -4967,7 +6174,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-drv-cap",
@@ -4985,7 +6194,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-drv-proto",
@@ -5003,7 +6214,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-drv-status",
@@ -5021,7 +6234,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-ctl-mode",
@@ -5039,7 +6254,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-hw-temp",
@@ -5057,7 +6274,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-hw-volt",
@@ -5075,7 +6294,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-drv-type",
@@ -5093,7 +6314,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-usr-name",
@@ -5111,7 +6334,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-usr-role",
@@ -5129,7 +6354,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-usr-local",
@@ -5147,7 +6374,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-usr-created",
@@ -5165,7 +6394,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-user-api-expires",
@@ -5183,7 +6414,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-usr-pubkey",
@@ -5201,7 +6434,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-ds-name",
@@ -5219,7 +6454,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-ds-enabled",
@@ -5237,7 +6474,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-ds-uris",
@@ -5255,7 +6494,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-ds-basedn",
@@ -5273,7 +6514,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-vuln-model",
@@ -5292,7 +6535,9 @@
       "depth": "general",
       "minUseCase": "infra",
       "sourceType": "external_db",
-      "externalJoinKey": "hardware.json [type==\"chassis\"].model"
+      "externalJoinKey": "hardware.json [type==\"chassis\"].model",
+      "inBaseline": true,
+      "baselineLogic": "Joined externally from hardware.json [type == \"chassis\"].model"
     },
     {
       "id": "hdr-vuln-purity",
@@ -5311,7 +6556,9 @@
       "depth": "general",
       "minUseCase": "infra",
       "sourceType": "external_db",
-      "externalJoinKey": "arrays.json items[].version"
+      "externalJoinKey": "arrays.json items[].version",
+      "inBaseline": true,
+      "baselineLogic": "Joined externally from arrays.json items[].version"
     },
     {
       "id": "hdr-vuln-hweol",
@@ -5329,7 +6576,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "external_db"
+      "sourceType": "external_db",
+      "inBaseline": true,
+      "baselineLogic": "External Master Lifecycle DB End-of-Life"
     },
     {
       "id": "hdr-vuln-hweos",
@@ -5347,7 +6596,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "external_db"
+      "sourceType": "external_db",
+      "inBaseline": true,
+      "baselineLogic": "External Master Lifecycle DB End-of-Support"
     },
     {
       "id": "hdr-vuln-pureos",
@@ -5365,7 +6616,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "external_db"
+      "sourceType": "external_db",
+      "inBaseline": true,
+      "baselineLogic": "External Master Lifecycle DB Purity EOS"
     },
     {
       "id": "hdr-vuln-cvecnt",
@@ -5383,7 +6636,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "external_db"
+      "sourceType": "external_db",
+      "inBaseline": true,
+      "baselineLogic": "Count of CVEs matched to Purity version"
     },
     {
       "id": "hdr-vuln-cvss",
@@ -5401,7 +6656,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "infra",
-      "sourceType": "external_db"
+      "sourceType": "external_db",
+      "inBaseline": true,
+      "baselineLogic": "Highest CVSS score for matched CVEs"
     },
     {
       "id": "hdr-vuln-status",
@@ -5419,7 +6676,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "external_db"
+      "sourceType": "external_db",
+      "inBaseline": true,
+      "baselineLogic": "Current Supported / Past EOS"
     },
     {
       "id": "hdr-vuln-topcve",
@@ -5437,7 +6696,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "external_db"
+      "sourceType": "external_db",
+      "inBaseline": true,
+      "baselineLogic": "Highest-severity advisory ID"
     },
     {
       "id": "hdr-vuln-recver",
@@ -5455,7 +6716,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "external_db"
+      "sourceType": "external_db",
+      "inBaseline": true,
+      "baselineLogic": "Target maintenance release"
     },
     {
       "id": "hdr-vuln-url",
@@ -5473,7 +6736,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "infra",
-      "sourceType": "external_db"
+      "sourceType": "external_db",
+      "inBaseline": true,
+      "baselineLogic": "Security advisory portal URL"
     },
     {
       "id": "hdr-snap-name",
@@ -5491,7 +6756,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-snap-src",
@@ -5509,7 +6776,9 @@
       "clickable": "Device(Block)",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-snap-prov",
@@ -5527,7 +6796,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-snap-uniq",
@@ -5545,7 +6816,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-snap-created",
@@ -5563,7 +6836,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-snap-dest",
@@ -5581,7 +6856,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-snap-serial",
@@ -5599,7 +6876,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-snap-suffix",
@@ -5617,7 +6896,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-snap-phys",
@@ -5635,7 +6916,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-wwn-host",
@@ -5653,7 +6936,9 @@
       "clickable": "Server info(Initiator_Server)",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-wwn-init",
@@ -5671,7 +6956,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-wwn-reg",
@@ -5689,7 +6976,9 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-wwn-tname",
@@ -5707,7 +6996,9 @@
       "clickable": "Target Port WWN",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-wwn-twwn",
@@ -5725,7 +7016,9 @@
       "clickable": "Target Port WWN",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-wwn-iqn",
@@ -5743,7 +7036,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-wwn-fail",
@@ -5761,7 +7056,9 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": true,
+      "baselineLogic": ""
     },
     {
       "id": "hdr-pg-name",
@@ -5779,7 +7076,8 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-pg-src",
@@ -5797,7 +7095,8 @@
       "clickable": "Systeminfo",
       "depth": "general",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-pg-tgt",
@@ -5815,7 +7114,8 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-pg-allowed",
@@ -5833,7 +7133,8 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-pg-snapf",
@@ -5851,7 +7152,8 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-pg-repf",
@@ -5869,7 +7171,8 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-ac-name",
@@ -5887,7 +7190,8 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-ac-mgmt",
@@ -5905,7 +7209,8 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-ac-status",
@@ -5923,7 +7228,8 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-ac-type",
@@ -5941,7 +7247,8 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-ac-ver",
@@ -5959,7 +7266,8 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-prl-lpod",
@@ -5977,7 +7285,8 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-prl-rpod",
@@ -5995,7 +7304,8 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-prl-status",
@@ -6013,7 +7323,8 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-prl-dir",
@@ -6031,7 +7342,8 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-prl-lag",
@@ -6049,7 +7361,8 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-alt-id",
@@ -6067,7 +7380,8 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-alt-sev",
@@ -6085,7 +7399,8 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-alt-state",
@@ -6103,7 +7418,8 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-alt-comp",
@@ -6121,7 +7437,8 @@
       "clickable": "Hardware & Drives",
       "depth": "general",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-alt-sum",
@@ -6139,7 +7456,8 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-perf-time",
@@ -6157,7 +7475,8 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-perf-riops",
@@ -6175,7 +7494,8 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-perf-wiops",
@@ -6193,7 +7513,8 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-perf-rbw",
@@ -6211,7 +7532,8 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-perf-wbw",
@@ -6229,7 +7551,8 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-perf-rlat",
@@ -6247,7 +7570,8 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-perf-wlat",
@@ -6265,7 +7589,8 @@
       "clickable": "",
       "depth": "general",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-perf-rq-lat",
@@ -6283,7 +7608,8 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-perf-wq-lat",
@@ -6301,7 +7627,8 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-perf-san-rlat",
@@ -6319,7 +7646,8 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-perf-san-wlat",
@@ -6337,7 +7665,8 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-perf-bpr",
@@ -6355,7 +7684,8 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-perf-bpw",
@@ -6373,7 +7703,8 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-perf-vriops",
@@ -6391,7 +7722,8 @@
       "clickable": "Device(Block)",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-perf-vwlat",
@@ -6409,7 +7741,8 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-perf-hriops",
@@ -6427,7 +7760,8 @@
       "clickable": "Server info(Initiator_Server)",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
     },
     {
       "id": "hdr-perf-hwlat",
@@ -6445,7 +7779,152 @@
       "clickable": "",
       "depth": "full",
       "minUseCase": "pre_migration",
-      "sourceType": "on_device"
+      "sourceType": "on_device",
+      "inBaseline": false
+    },
+    {
+      "id": "fa-ext-safemode-delay",
+      "reportName": "Systeminfo",
+      "mainColumnName": "Security (Extended)",
+      "columnName": "SafeMode Eradication Delay (ms)",
+      "rawFieldPath": "items[0].eradication_config.eradication_delay",
+      "fileName": "arrays.json",
+      "cliFieldPath": "Eradication Delay",
+      "cliFileName": "arrays.csv",
+      "metricUnit": "Epoch ms",
+      "logics": "[WHAT] SafeMode ransomware eradication timer [WHY] Verifies immutable snapshot protection window (86400000 = 24h; 1209600000 = 14d) [RULE] Raw ms (÷ 86400000 = Days)",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "direct",
+      "isExtendedField": true,
+      "inBaseline": false
+    },
+    {
+      "id": "fa-ext-dns-servers",
+      "reportName": "Systeminfo",
+      "mainColumnName": "Network (Extended)",
+      "columnName": "DNS Servers",
+      "rawFieldPath": "items[0].nameservers[]",
+      "fileName": "dns.json",
+      "cliFieldPath": "Nameservers",
+      "cliFileName": "dns.csv",
+      "metricUnit": "String",
+      "logics": "[WHAT] Configured array DNS resolvers [WHY] Validates name resolution for AD/LDAP, NTP, and PhoneHome [RULE] Join array with semicolon",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "direct",
+      "isExtendedField": true,
+      "inBaseline": false
+    },
+    {
+      "id": "fa-ext-vol-iops-limit",
+      "reportName": "Device(Block)",
+      "mainColumnName": "QoS (Extended)",
+      "columnName": "Volume IOPS Limit",
+      "rawFieldPath": "items[].qos.iops_limit",
+      "fileName": "volumes.json",
+      "cliFieldPath": "IOPS Limit",
+      "cliFileName": "volumes.csv",
+      "metricUnit": "IOPS",
+      "logics": "[WHAT] Configured per-volume IOPS cap [WHY] Identifies throttled workloads during migration sizing [RULE] Direct integer (null = unlimited)",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "direct",
+      "isExtendedField": true,
+      "inBaseline": false
+    },
+    {
+      "id": "fa-ext-vol-bw-limit",
+      "reportName": "Device(Block)",
+      "mainColumnName": "QoS (Extended)",
+      "columnName": "Volume Bandwidth Limit (B/s)",
+      "rawFieldPath": "items[].qos.bandwidth_limit",
+      "fileName": "volumes.json",
+      "cliFieldPath": "Bandwidth Limit",
+      "cliFileName": "volumes.csv",
+      "metricUnit": "Bytes/s",
+      "logics": "[WHAT] Configured per-volume throughput cap [WHY] Identifies bandwidth-throttled LUNs [RULE] Raw Bytes/sec (null = unlimited)",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "direct",
+      "isExtendedField": true,
+      "inBaseline": false
+    },
+    {
+      "id": "fa-ext-syslog-uri",
+      "reportName": "Security & Audit (Extended)",
+      "mainColumnName": "SIEM (Extended)",
+      "columnName": "Syslog Server URI",
+      "rawFieldPath": "items[].uri",
+      "fileName": "syslog_smtp_snmp.json",
+      "cliFieldPath": "URI",
+      "cliFileName": "syslog.csv",
+      "metricUnit": "String",
+      "logics": "[WHAT] External SIEM / Syslog target (tls://...) [WHY] Verifies centralized security logging [RULE] Direct string",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "direct",
+      "isExtendedField": true,
+      "inBaseline": false
+    },
+    {
+      "id": "fa-ext-remote-assist",
+      "reportName": "Security & Audit (Extended)",
+      "mainColumnName": "Support (Extended)",
+      "columnName": "Remote Assist Status",
+      "rawFieldPath": "items[0].remote_assist_active",
+      "fileName": "support.json",
+      "cliFieldPath": "Remote Assist Active",
+      "cliFileName": "support.csv",
+      "metricUnit": "Boolean",
+      "logics": "[WHAT] Whether Pure Support remote tunnel is currently open [WHY] Security compliance check [RULE] Direct boolean",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "direct",
+      "isExtendedField": true,
+      "inBaseline": false
+    },
+    {
+      "id": "fa-ext-kmip-uris",
+      "reportName": "Security & Audit (Extended)",
+      "mainColumnName": "Encryption (Extended)",
+      "columnName": "KMIP Server URIs",
+      "rawFieldPath": "items[].uris[]",
+      "fileName": "kmip_certificates.json",
+      "cliFieldPath": "URIs",
+      "cliFileName": "kmip.csv",
+      "metricUnit": "String",
+      "logics": "[WHAT] External Key Management (KMIP) endpoints [WHY] Validates enterprise key management posture [RULE] Join array; empty if internal key mgmt",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "direct",
+      "isExtendedField": true,
+      "inBaseline": false
+    },
+    {
+      "id": "fa-ext-tls-valid-to",
+      "reportName": "Security & Audit (Extended)",
+      "mainColumnName": "Certificates (Extended)",
+      "columnName": "TLS Cert Valid To (Epoch ms)",
+      "rawFieldPath": "items[].valid_to",
+      "fileName": "kmip_certificates.json",
+      "cliFieldPath": "Valid To",
+      "cliFileName": "certificates.csv",
+      "metricUnit": "Epoch ms",
+      "logics": "[WHAT] Array HTTPS certificate expiration timestamp [WHY] Prevents expired TLS cert outages [RULE] Raw Epoch ms",
+      "clickable": "",
+      "depth": "full",
+      "minUseCase": "pre_migration",
+      "sourceType": "direct",
+      "isExtendedField": true,
+      "inBaseline": false
     }
   ],
   "traps": [
@@ -6791,6 +8270,33 @@
       "joinKey": "Source Array",
       "cardinality": "1:N",
       "minUseCase": "migration"
+    }
+  ],
+  "permissionCatalog": [
+    {
+      "tier": "least_readonly",
+      "roleOrScope": "readonly",
+      "summary": "Built-in read-only role. Can view array state, capacity, volumes, hosts, ports, performance, alerts, and standard system configuration; cannot alter state.",
+      "setupSteps": [
+        "GUI: Settings -> Users -> + -> create collector_ro with Role readonly -> click ... -> Create API Token.",
+        "CLI: pureadmin create --role readonly collector_ro && pureadmin create --api-token collector_ro && pureadmin list --api-token --expose collector_ro."
+      ]
+    },
+    {
+      "tier": "multi_readonly",
+      "roleOrScope": "ops_admin",
+      "summary": "Superset of readonly for operations/support telemetry (such as Remote Assistance / Support status inspection) without storage write privileges.",
+      "setupSteps": [
+        "Assign Role = ops_admin (instead of readonly) if your client's Purity policy restricts /support remote-assist visibility under readonly."
+      ]
+    },
+    {
+      "tier": "elevated_optional",
+      "roleOrScope": "array_admin",
+      "summary": "Full array administrator role. Avoid unless strictly required — only needed if inspecting other users' API token metadata (/admins/api-tokens) or restricted security/KMIP/certificate details that return HTTP 403 under readonly.",
+      "setupSteps": [
+        "Warning: array_admin grants full write/config privileges. Prefer unchecking Tier 3 endpoints in API & Scope to stay 100% read-only."
+      ]
     }
   ]
 }
