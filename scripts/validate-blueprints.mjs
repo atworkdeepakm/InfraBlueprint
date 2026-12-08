@@ -26,7 +26,7 @@ try {
   });
 
   const { BLUEPRINTS, DOMAINS, resolveBlueprintView } = require(tmpOut);
-  assert.ok(BLUEPRINTS.length >= 16, `Expected >= 16 registered blueprints, found ${BLUEPRINTS.length}`);
+  assert.ok(BLUEPRINTS.length >= 22, `Expected >= 22 registered blueprints, found ${BLUEPRINTS.length}`);
 
   const activeDomainIds = DOMAINS.filter((d) => d.active).map((d) => d.id);
   for (const expectedDomain of ['storage_san', 'backup', 'network_san', 'compute_os', 'virtualization']) {
