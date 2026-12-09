@@ -3013,6 +3013,64 @@ const dellDataDomainBlueprint: DeviceBlueprint = {
       description: 'Official DDOS CLI reference (filesys, mtree, ddboost, replication, enclosure, disk, elicense) and RBAC role matrix.',
     },
   ],
+  referenceFiles: [
+    {
+      title: 'DDOS 8.3 Verified REST API Sample Archive',
+      type: 'zip',
+      localPath: '/docs/dell-data-domain/Dell_Data_Domain_API_8.3_Verified_Samples.zip',
+      note: 'Local sanitized REST API sample capture archive for DDOS 8.3.',
+    },
+  ],
+  purposeInsights: [
+    {
+      "purpose": 'capacity_finops',
+      "headline": 'Pre-Comp vs Post-Comp & Cleanable Space',
+      "clientOutcomes": [
+        'Active Tier vs Cloud Tier physical/logical GiB, total dedupe factor & Cleanable GiB',
+        'Per-MTree pre-comp usage & licensed capacity headroom (DDPE / DDVE)',
+      ],
+    },
+    {
+      "purpose": 'security_audit',
+      "headline": 'Retention Lock (WORM), Encryption & Users',
+      "clientOutcomes": [
+        'MTree Retention Lock Governance/Compliance mode & D@RE encryption state',
+        'Tier 2/3 security-officer config audit visibility & user RBAC posture',
+      ],
+    },
+    {
+      "purpose": 'migration_sizing',
+      "headline": 'MTree, DD Boost & Replication Cutover',
+      "clientOutcomes": [
+        'Backup host clients, DD Boost storage units & CIFS/NFS shares',
+        'MTree replication context lag, source/destination partners & WAN bandwidth',
+      ],
+    },
+    {
+      "purpose": 'infra_inventory',
+      "headline": 'DDPE Chassis / DDVE Identity & Hardware',
+      "clientOutcomes": [
+        'System serial, UUID, DDOS version, ES40/DS60 shelves & disk health',
+        'eLicense entitlements (DDBOOST, REPLICATION, CLOUDTIER, RETENTION-LOCK)',
+      ],
+    },
+    {
+      "purpose": 'health_sla',
+      "headline": 'Filesystem Cleaning, Alerts & Disk Health',
+      "clientOutcomes": [
+        'Active critical alerts, failed/spare disks & filesystem cleaning schedules',
+        'Replication lag & DD Boost connection saturation indicators',
+      ],
+    },
+  ],
+  companionMethodHints: [
+    {
+      whenPurposes: ['infra_inventory', 'migration_sizing', 'health_sla'],
+      whenCategories: ['network_connectivity'],
+      message: 'Physical FC/HBA VTL initiator ports and granular DDPE network interface details require the DDOS SSH CLI Fallback on DDOS 8.3.',
+      targetMethodId: 'ssh_cli',
+    },
+  ],
   networkRequirements: [
     {
       protocol: 'HTTPS (DD REST API)',

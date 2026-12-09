@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  Archive,
   BookOpen,
   CheckCircle2,
   ExternalLink,
+  FileSpreadsheet,
+  FileText,
+  FolderOpen,
   Globe,
   Terminal,
 } from 'lucide-react';
@@ -484,6 +488,46 @@ export function RequirementsPage({
           </a>
         ))}
       </div>
+
+      {/* Slim Local Reference Files Strip */}
+      {blueprint.referenceFiles && blueprint.referenceFiles.length > 0 && (
+        <div
+          className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-200/60 pt-2.5 text-xs text-slate-500 dark:border-slate-800/80 dark:text-slate-400"
+          data-section="local-reference-files"
+        >
+          <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600 dark:text-slate-300">
+            <FolderOpen className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span>Local Reference Files:</span>
+          </span>
+          {blueprint.referenceFiles.map((ref) => {
+            const Icon =
+              ref.type === 'xlsx'
+                ? FileSpreadsheet
+                : ref.type === 'zip'
+                  ? Archive
+                  : FileText;
+            const isDownloadable = ref.type === 'xlsx' || ref.type === 'zip';
+            return (
+              <a
+                key={ref.localPath + ref.title}
+                href={ref.localPath}
+                target="_blank"
+                rel="noopener noreferrer"
+                {...(isDownloadable ? { download: '' } : {})}
+                title={ref.note ?? ref.localPath}
+                className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50/80 px-2.5 py-1 font-medium text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-200 dark:hover:border-indigo-700 dark:hover:text-indigo-300 transition-colors"
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0 text-indigo-500" />
+                <span className="rounded bg-slate-200/80 px-1 py-0.2 font-mono text-[9px] font-bold uppercase text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                  {ref.type}
+                </span>
+                <span>{ref.title}</span>
+                <ExternalLink className="h-3 w-3 shrink-0 opacity-60" />
+              </a>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

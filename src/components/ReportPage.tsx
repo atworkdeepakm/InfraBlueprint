@@ -81,6 +81,7 @@ export function ReportPage({
   const [baselineSyncedToast, setBaselineSyncedToast] = useState(false);
 
   const isBaselineMode = selection.reportMode === 'baseline';
+  const isRestMethod = METHOD_INFO[selection.method].isRestEndpoint;
 
   useEffect(() => {
     if (!baselineSyncedToast) return;
@@ -130,6 +131,7 @@ export function ReportPage({
           metricUnitType: 'String',
           isUnmapped: false,
           effectiveClickable: view.activeTabNames.has(key) ? key : '',
+          effectiveCommandOrEndpoint: '',
         } as ResolvedHeaderRow;
       });
     }
@@ -390,7 +392,7 @@ export function ReportPage({
           <button
             type="button"
             disabled={view.allResolvedHeaders.length === 0}
-            onClick={() => exportReportHeadersXlsx({ view, selection })}
+            onClick={() => void exportReportHeadersXlsx({ view, selection })}
             className="inline-flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors cursor-pointer"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
@@ -767,13 +769,20 @@ export function ReportPage({
                     <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 dark:bg-slate-800/80 dark:text-slate-400">
                       <tr>
                         <th className="sticky left-0 z-20 border-r border-slate-200 bg-slate-50 px-2.5 py-2 whitespace-nowrap dark:border-slate-700 dark:bg-slate-800">
-                          Section
+                          {isBaselineMode ? 'Main Column Name' : 'Section'}
                         </th>
                         <th className="px-2.5 py-2 whitespace-nowrap">Column Name</th>
-                        <th className="px-2.5 py-2 whitespace-nowrap">Raw Field Path</th>
+                        <th className="px-2.5 py-2 whitespace-nowrap">
+                          {isBaselineMode ? (isRestMethod ? 'Field in Raw JSON' : 'Field in Raw Log') : 'Raw Field Path'}
+                        </th>
                         <th className="px-2.5 py-2 whitespace-nowrap">File Name</th>
-                        <th className="px-2 py-2 whitespace-nowrap">Unit</th>
-                        <th className="px-2.5 py-2">Logic</th>
+                        {!isBaselineMode && <th className="px-2 py-2 whitespace-nowrap">Unit</th>}
+                        <th className="px-2.5 py-2">{isBaselineMode ? 'Logics if any' : 'Logic'}</th>
+                        {isBaselineMode && (
+                          <th className="px-2.5 py-2 whitespace-nowrap">
+                            {isRestMethod ? 'API Endpoint' : 'Command'}
+                          </th>
+                        )}
                         <th className="px-2.5 py-2 whitespace-nowrap">Clickable</th>
                       </tr>
                     </thead>
@@ -875,18 +884,29 @@ export function ReportPage({
                                 </span>
                               )}
                             </td>
-                            <td className="px-2 py-2 whitespace-nowrap">
-                              <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                                {row.metricUnitType}
-                              </span>
-                            </td>
+                            {!isBaselineMode && (
+                              <td className="px-2 py-2 whitespace-nowrap">
+                                <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                  {row.metricUnitType}
+                                </span>
+                              </td>
+                            )}
                             <td className="px-2.5 py-2 text-slate-600 dark:text-slate-300 leading-snug max-w-[260px]">
                               {row.effectiveLogicsIfAny ? (
                                 row.effectiveLogicsIfAny
+                              ) : isBaselineMode ? (
+                                <span className="text-[10px] italic text-slate-300 dark:text-slate-600">
+                                  (blank)
+                                </span>
                               ) : (
                                 <span className="text-slate-300 dark:text-slate-600">—</span>
                               )}
                             </td>
+                            {isBaselineMode && (
+                              <td className="px-2.5 py-2 font-mono text-[11px] text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                                {row.effectiveCommandOrEndpoint || ''}
+                              </td>
+                            )}
                             <td className="px-2.5 py-2 whitespace-nowrap">
                               {row.effectiveClickable ? (
                                 <button
@@ -894,7 +914,11 @@ export function ReportPage({
                                   onClick={() => onSelectSheet(row.effectiveClickable)}
                                   className="inline-flex items-center gap-1 rounded bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700 hover:bg-sky-100 dark:bg-sky-950/60 dark:text-sky-300 cursor-pointer"
                                 >
-                                  <span>{row.effectiveClickable}</span>
+                                  <span>
+                                    {isBaselineMode
+                                      ? `Clickable to ${row.effectiveClickable}`
+                                      : row.effectiveClickable}
+                                  </span>
                                   <ArrowUpRight className="h-2.5 w-2.5" />
                                 </button>
                               ) : (

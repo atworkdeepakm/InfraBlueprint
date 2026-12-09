@@ -1,8 +1,8 @@
 # InfraBlueprint — `docs/specs/` Master Sync Queue
 
-> **Generated:** 2026-12-08 | **Specs Scanned:** `27` `.md` files (`25` distinct devices) | **Currently Registered in `src/data/registry.ts`:** `22` devices
+> **Generated:** 2026-12-09 | **Specs Scanned:** `28` `.md` files (`26` distinct devices) | **Currently Registered in `src/data/registry.ts`:** `40` devices
 >
-> **Queue Summary:** `0` `UPGRADE (v2)` | `0` `CREATE (v2)` pending (`3` done) | `17` `CREATE (og)` pending (`3` done) | `2` `SKIP (Already Synced)` | **Total Pending:** `17` devices
+> **Queue Summary:** `0` `UPGRADE (v2)` | `0` `CREATE (v2)` pending (`4` done) | `0` `CREATE (og)` pending (`20` done) | `2` `SKIP (Already Synced)` | **Total Pending:** `0` devices
 
 ---
 
@@ -42,9 +42,16 @@ _None pending — `Pure Storage FlashArray` (`src/data/blueprints/pureFlashArray
   - **Catalog Match:** `cat-dell-powerscale`
   - **Status:** Done | Endpoints: 32 REST + 32 CLI | Sheets: 10 (9 Baseline + 1 Ext) | Build: PASS
 
+- [x] **#4 — Microsoft 365 Tenant (Graph + Exchange Online PS + Admin Center)** (`microsoft-365-tenant`)
+  - **Domain:** Identity & SaaS
+  - **Source Spec(s):** `microsoft_365_full_catalog_blueprint_v2_0.md` *(primary v2)*
+  - **Target File:** `src/data/blueprints/microsoft365Tenant.ts`
+  - **Catalog Match:** `cat-microsoft-365` (`Microsoft 365 & Intune` -> Available; `cat-microsoft-entra-id` kept separate as Planned)
+  - **Status:** Done | Endpoints: 24 Graph GET (+1 OAuth2) + 8 EXO PS (+1 CBA) + 1 Web UI | Sheets: 8 | Purpose Advisor + Manifest v1.0.0: PASS
+
 ---
 
-## Priority 3 — `CREATE (og)` (17 Pending, Grouped by Domain)
+## Priority 3 — `CREATE (og)` (14 Pending, Grouped by Domain)
 
 ### Storage (SAN / NAS)
 - [x] **#4 — Dell PowerMax / VMAX All Flash** (`dell-powermax-vmax`)
@@ -67,111 +74,111 @@ _None pending — `Pure Storage FlashArray` (`src/data/blueprints/pureFlashArray
   - **Status:** Done | Endpoints: 15 REST (+1 Auth) + 11 QCommand CLI | Sheets: 7 (7 Baseline) | Build: PASS
 
 ### Virtualization & HCI
-- [ ] **#7 — Microsoft Hyper-V & Failover Clustering** (`microsoft-hyperv`)
+- [x] **#7 — Microsoft Hyper-V & Failover Clustering** (`microsoft-hyperv`)
   - **Source Spec:** `microsoft_hyper_v_failover_clustering_blueprint.md`
   - **Target File:** `src/data/blueprints/microsoftHyperV.ts`
   - **Catalog Match:** `cat-microsoft-hyperv`
-  - **Status:** Pending
+  - **Status:** Done | Endpoints: 16 PS (+5 WMI Fallback) | Sheets: 7 (7 Baseline) | Build: PASS
 
-- [ ] **#8 — Nutanix AOS & Prism Central** (`nutanix-aos-prism`)
+- [x] **#8 — Nutanix AOS & Prism Central** (`nutanix-aos-prism`)
   - **Source Spec:** `nutanix_aos_prism_central_v4_api_blueprint.md`
   - **Target File:** `src/data/blueprints/nutanixAos.ts`
   - **Catalog Match:** `cat-nutanix-aos`
-  - **Status:** Pending
+  - **Status:** Done | Endpoints: 16 v4 REST + 12 CVM CLI | Sheets: 10 (9 Baseline + 1 Gen) | Build: PASS
 
 ### Compute / OS & Bare-Metal
-- [ ] **#9 — IBM AIX (PowerVM)** (`ibm-aix-powervm`)
+- [x] **#9 — IBM AIX (PowerVM)** (`ibm-aix-powervm`)
   - **Source Spec:** `ibm_aix_powervm_blueprint.md`
   - **Target File:** `src/data/blueprints/ibmAix.ts`
   - **Catalog Match:** `cat-ibm-aix`
-  - **Status:** Pending
+  - **Status:** Done | Endpoints: 16 POSIX ksh SSH (+1 HMC Runbook) | Sheets: 8 (6 Baseline + 2 Gen) | Build: PASS
 
 ### Network & SAN Switches
-- [ ] **#10 — Cisco MDS 9000 Series (NX-OS SAN)** (`cisco-mds-9000`)
+- [x] **#10 — Cisco MDS 9000 Series (NX-OS SAN)** (`cisco-mds-9000`)
   - **Source Spec:** `cisco_mds_9000_nx_os_san_blueprint.md`
   - **Target File:** `src/data/blueprints/ciscoMds9000.ts`
   - **Catalog Match:** `cat-cisco-mds`
-  - **Status:** Pending
+  - **Status:** Done | Endpoints: 16 NX-API + 16 SSH | Sheets: 9 (9 Baseline) | Build: PASS
 
-- [ ] **#11 — Cisco Nexus 9000 Series (NX-OS)** (`cisco-nexus-9000`)
+- [x] **#11 — Cisco Nexus 9000 Series (NX-OS)** (`cisco-nexus-9000`)
   - **Source Spec:** `cisco_nexus_9000_nx_os_blueprint.md`
   - **Target File:** `src/data/blueprints/ciscoNexus9000.ts`
-  - **Catalog Match:** Split dedicated Nexus entry from `cat-cisco-catalyst-nexus`
-  - **Status:** Pending
+  - **Catalog Match:** `cat-cisco-nexus-9000`
+  - **Status:** Done | Endpoints: 16 NX-API + 16 SSH | Sheets: 9 (9 Baseline) | Build: PASS
 
-- [ ] **#12 — Cisco Catalyst 9000 Series (IOS-XE)** (`cisco-catalyst-9000-iosxe`)
+- [x] **#12 — Cisco Catalyst 9000 Series (IOS-XE)** (`cisco-catalyst-9000-iosxe`)
   - **Source Spec:** `cisco_catalyst_9000_ios_xe_blueprint.md`
   - **Target File:** `src/data/blueprints/ciscoCatalyst9000.ts`
   - **Catalog Match:** `cat-cisco-catalyst-nexus`
-  - **Status:** Pending
+  - **Status:** Done | Endpoints: 14 RESTCONF + 15 SSH | Sheets: 7 (7 Baseline) | Build: PASS
 
-- [ ] **#13 — Arista 7000 Series (EOS)** (`arista-7000-eos`)
+- [x] **#13 — Arista 7000 Series (EOS)** (`arista-7000-eos`)
   - **Source Spec:** `arista_7000_series_eos_blueprint.md`
   - **Target File:** `src/data/blueprints/aristaEos.ts`
   - **Catalog Match:** `cat-arista-eos`
-  - **Status:** Pending
+  - **Status:** Done | Endpoints: 16 eAPI + 16 SSH + 1 WebUI | Sheets: 9 (9 Baseline) | Build: PASS
 
-- [ ] **#14 — HPE Aruba CX (AOS-CX)** (`hpe-aruba-cx-aoscx`)
+- [x] **#14 — HPE Aruba CX (AOS-CX)** (`hpe-aruba-cx-aoscx`)
   - **Source Spec:** `hpe_aruba_cx_aos_cx_blueprint.md`
   - **Target File:** `src/data/blueprints/hpeArubaCx.ts`
   - **Catalog Match:** `cat-hpe-aruba-cx`
-  - **Status:** Pending
+  - **Status:** Done | Endpoints: 15 REST (+1 Auth) + 14 SSH + 1 WebUI | Sheets: 8 (8 Baseline) | Build: PASS
 
 ### Firewalls & Load Balancers
-- [ ] **#15 — Palo Alto Networks NGFW (PAN-OS)** (`palo-alto-panos`)
+- [x] **#15 — Palo Alto Networks NGFW (PAN-OS)** (`palo-alto-panos`)
   - **Source Spec:** `palo_alto_networks_pan_os_blueprint.md`
   - **Target File:** `src/data/blueprints/paloAltoPanOs.ts`
   - **Catalog Match:** `cat-palo-alto-panos`
-  - **Status:** Pending
+  - **Status:** Done | Endpoints: 16 XML+REST (+1 Auth) + 12 SSH + 1 WebUI | Sheets: 7 (7 Baseline) | Build: PASS
 
-- [ ] **#16 — Fortinet FortiGate NGFW (FortiOS)** (`fortinet-fortigate-fortios`)
+- [x] **#16 — Fortinet FortiGate NGFW (FortiOS)** (`fortinet-fortigate-fortios`)
   - **Source Spec:** `fortinet_fortigate_fortios_blueprint.md`
   - **Target File:** `src/data/blueprints/fortinetFortiGate.ts`
   - **Catalog Match:** `cat-fortinet-fortigate`
-  - **Status:** Pending
+  - **Status:** Done
 
-- [ ] **#17 — F5 BIG-IP (LTM / DNS — TMOS)** (`f5-bigip-tmos`)
+- [x] **#17 — F5 BIG-IP (LTM / DNS — TMOS)** (`f5-bigip-tmos`)
   - **Source Spec:** `f5_big_ip_ltm_dns_blueprint.md`
   - **Target File:** `src/data/blueprints/f5BigIp.ts`
   - **Catalog Match:** `cat-f5-bigip`
-  - **Status:** Pending
+  - **Status:** Done
 
 ### Cloud, Identity & CMDB
-- [ ] **#18 — Active Directory Domain Services (AD DS)** (`microsoft-active-directory`)
+- [x] **#18 — Active Directory Domain Services (AD DS)** (`microsoft-active-directory`)
   - **Source Spec:** `active_directory_on_premises_ad_ds_blueprint.md`
   - **Target File:** `src/data/blueprints/activeDirectory.ts`
   - **Catalog Match:** `cat-microsoft-ad-ds`
-  - **Status:** Pending
+  - **Status:** Done
 
-- [ ] **#19 — Microsoft 365 & Microsoft Entra ID** (`microsoft-365-entra-id`)
+- [x] **#19 — Microsoft 365 & Microsoft Entra ID** (`microsoft-entra-id`)
   - **Source Spec:** `microsoft_365_entra_id_graph_api_blueprint.md`
   - **Target File:** `src/data/blueprints/microsoftEntraId.ts`
   - **Catalog Match:** `cat-microsoft-entra-id`
-  - **Status:** Pending
+  - **Status:** Done (Device #40, registered & verified)
 
-- [ ] **#20 — Amazon Web Services (AWS)** (`aws-cloud-infrastructure`)
+- [x] **#20 — Amazon Web Services (AWS)** (`aws-cloud-infrastructure`)
   - **Source Spec:** `amazon_web_services_aws_blueprint.md`
   - **Target File:** `src/data/blueprints/awsCloud.ts`
   - **Catalog Match:** `cat-aws-cloud`
-  - **Status:** Pending
+  - **Status:** Done (Device #36, registered & verified)
 
-- [ ] **#21 — Microsoft Azure** (`microsoft-azure-cloud`)
+- [x] **#21 — Microsoft Azure** (`microsoft-azure-cloud`)
   - **Source Spec:** `microsoft_azure_cloud_blueprint.md`
   - **Target File:** `src/data/blueprints/azureCloud.ts`
   - **Catalog Match:** `cat-azure-cloud`
-  - **Status:** Pending
+  - **Status:** Done (Device #37, registered & verified)
 
-- [ ] **#22 — Google Cloud Platform (GCP)** (`gcp-cloud-infrastructure`)
+- [x] **#22 — Google Cloud Platform (GCP)** (`gcp-cloud-infrastructure`)
   - **Source Spec:** `google_cloud_platform_gcp_blueprint.md`
   - **Target File:** `src/data/blueprints/gcpCloud.ts`
   - **Catalog Match:** `cat-gcp-cloud`
-  - **Status:** Pending
+  - **Status:** Done (Device #38, registered & verified)
 
-- [ ] **#23 — ServiceNow CMDB** (`servicenow-cmdb`)
+- [x] **#23 — ServiceNow CMDB** (`servicenow-cmdb`)
   - **Source Spec:** `servicenow_cmdb_blueprint.md`
   - **Target File:** `src/data/blueprints/serviceNowCmdb.ts`
   - **Catalog Match:** `cat-servicenow-cmdb`
-  - **Status:** Pending
+  - **Status:** Done (Device #39, registered & verified)
 
 ---
 

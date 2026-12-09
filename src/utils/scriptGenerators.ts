@@ -113,6 +113,7 @@ function buildCommandsFileContent(
   selection: SelectionState,
   effectiveMethod: CollectionMethodId,
   preset: ScriptPresetId,
+  activeScopeLabel?: string,
 ): { fileName: string; content: string; count: number } {
   const bp = view.blueprint;
   const isRest =
@@ -137,7 +138,40 @@ function buildCommandsFileContent(
     effectiveMethod === 'onefs_rest' ||
     effectiveMethod === 'powermax_rest' ||
     effectiveMethod === 'ppdm_rest' ||
-    effectiveMethod === 'commvault_rest';
+    effectiveMethod === 'commvault_rest' ||
+    effectiveMethod === 'hyperv_ps' ||
+    effectiveMethod === 'nutanix_v4_rest' ||
+    effectiveMethod === 'cisco_nxapi' ||
+    effectiveMethod === 'cisco_restconf' ||
+    effectiveMethod === 'ms_graph_rest' ||
+    effectiveMethod === 'arista_eapi' ||
+    effectiveMethod === 'aoscx_rest' ||
+    effectiveMethod === 'panos_api' ||
+    effectiveMethod === 'fortios_rest' ||
+    effectiveMethod === 'f5_icontrol_rest' ||
+    effectiveMethod === 'ad_ps' ||
+    effectiveMethod === 'aws_boto3' ||
+    effectiveMethod === 'azure_arg_rest' ||
+    effectiveMethod === 'gcp_asset_rest' ||
+    effectiveMethod === 'servicenow_rest';
+  const isAws = preset === 'aws_boto3_py' || preset === 'aws_cli_sh';
+  const isAzure = preset === 'azure_arg_py' || preset === 'azure_cli_sh';
+  const isGcp = preset === 'gcp_api_py' || preset === 'gcp_cli_sh';
+  const isServiceNow = preset === 'servicenow_api_py';
+  const isEntra = preset === 'entra_graph_py' || preset === 'entra_mggraph_ps';
+  const isM365 = preset === 'm365_graph_py' || preset === 'm365_exo_ps';
+  const isArista = preset === 'arista_eapi_py' || preset === 'arista_ssh_sh';
+  const isArubaCx = preset === 'aoscx_rest_py' || preset === 'aoscx_ssh_sh';
+  const isPanOs = preset === 'panos_api_py' || preset === 'panos_ssh_sh';
+  const isFortiGate = preset === 'fortigate_api_py' || preset === 'fortigate_ssh_sh';
+  const isF5 = preset === 'f5_api_py' || preset === 'f5_tmsh_sh';
+  const isAdDs = preset === 'ad_ps_runner' || preset === 'ad_ldap_runner';
+  const isCiscoCatalyst = preset === 'cisco_iosxe_restconf_py' || preset === 'cisco_iosxe_ssh';
+  const isCiscoNexus = preset === 'cisco_nexus_nxapi_py' || preset === 'cisco_nexus_ssh';
+  const isCiscoMds = preset === 'cisco_mds_nxapi_py' || preset === 'cisco_mds_ssh';
+  const isNutanix = preset === 'nutanix_v4_rest_py' || preset === 'nutanix_cvm_ssh';
+  const isIbmAix = preset === 'ibm_aix_ssh';
+  const isHyperV = preset === 'hyperv_ps' || preset === 'hyperv_wmi_ps';
   const isCommvault = preset === 'commvault_rest_py' || preset === 'commvault_qcli';
   const isPpdm = preset === 'ppdm_rest_py';
   const isPowerMax = preset === 'powermax_rest_py' || preset === 'powermax_symcli';
@@ -162,6 +196,82 @@ function buildCommandsFileContent(
   let lines: string[] = [];
 
   const formatLine = (cmd: CollectionCommand, pathStr: string) => {
+    if (isAws || isAzure || isGcp || isServiceNow || isEntra) {
+      return cmd.apiPathSuffix ?? `${cmd.targetFileName}|${pathStr}|${cmd.isExtended ? 'true' : 'false'}`;
+    }
+    if (isFortiGate) {
+      if (effectiveMethod === 'fortios_rest') {
+        return cmd.apiPathSuffix ?? `${cmd.targetFileName}|${pathStr}|${cmd.isExtended ? 'true' : 'false'}`;
+      }
+      return `${cmd.targetFileName}|${pathStr}`;
+    }
+    if (isF5) {
+      if (effectiveMethod === 'f5_icontrol_rest') {
+        return cmd.apiPathSuffix ?? `${cmd.targetFileName}|${pathStr}|${cmd.isExtended ? 'true' : 'false'}`;
+      }
+      return `${cmd.targetFileName}|${pathStr}`;
+    }
+    if (isAdDs) {
+      return cmd.apiPathSuffix ?? `${cmd.targetFileName}|${pathStr}|${cmd.isExtended ? 'true' : 'false'}`;
+    }
+    if (isArista) {
+      if (effectiveMethod === 'arista_eapi') {
+        return cmd.apiPathSuffix ?? `${cmd.targetFileName}|${pathStr}|${cmd.isExtended ? 'true' : 'false'}`;
+      }
+      return `${cmd.targetFileName}|${pathStr}`;
+    }
+    if (isArubaCx) {
+      if (effectiveMethod === 'aoscx_rest') {
+        return cmd.apiPathSuffix ?? `${cmd.targetFileName}|${pathStr}|${cmd.isExtended ? 'true' : 'false'}`;
+      }
+      return `${cmd.targetFileName}|${pathStr}`;
+    }
+    if (isPanOs) {
+      if (effectiveMethod === 'panos_api') {
+        const apiKind = cmd.targetFileName.endsWith('.json') ? 'rest' : 'xml_op';
+        return cmd.apiPathSuffix ?? `${apiKind}|${cmd.targetFileName}|${pathStr}|${cmd.isExtended ? 'true' : 'false'}`;
+      }
+      return `${cmd.targetFileName}|${pathStr}`;
+    }
+    if (isM365) {
+      if (effectiveMethod === 'ms_graph_rest') {
+        return cmd.apiPathSuffix ?? `${cmd.targetFileName}|${pathStr}|false`;
+      }
+      return `${cmd.targetFileName}|${pathStr}`;
+    }
+    if (isCiscoCatalyst) {
+      if (effectiveMethod === 'cisco_restconf') {
+        return cmd.apiPathSuffix ?? `${cmd.targetFileName}|${pathStr}|${cmd.isExtended ? 'true' : 'false'}`;
+      }
+      return `${cmd.targetFileName}|${pathStr}`;
+    }
+    if (isCiscoNexus) {
+      if (effectiveMethod === 'cisco_nxapi') {
+        return cmd.apiPathSuffix ?? `${cmd.targetFileName}|${pathStr}|${cmd.isExtended ? 'true' : 'false'}`;
+      }
+      return `${cmd.targetFileName}|${pathStr}`;
+    }
+    if (isCiscoMds) {
+      if (effectiveMethod === 'cisco_nxapi') {
+        return cmd.apiPathSuffix ?? `${cmd.targetFileName}|${pathStr}|${cmd.isExtended ? 'true' : 'false'}`;
+      }
+      return `${cmd.targetFileName}|${pathStr}`;
+    }
+    if (isIbmAix) {
+      return `${cmd.targetFileName}|${pathStr}`;
+    }
+    if (isNutanix) {
+      if (effectiveMethod === 'nutanix_v4_rest') {
+        return cmd.apiPathSuffix ?? `${cmd.targetFileName}|${pathStr}|true|${cmd.isExtended ? 'true' : 'false'}`;
+      }
+      return `${cmd.targetFileName}|${pathStr}`;
+    }
+    if (isHyperV) {
+      if (effectiveMethod === 'hyperv_ps') {
+        return cmd.apiPathSuffix ?? `${cmd.targetFileName}|${cmd.id}|${cmd.isExtended ? 'true' : 'false'}`;
+      }
+      return `${cmd.targetFileName}|${pathStr}`;
+    }
     if (isCommvault) {
       if (effectiveMethod === 'commvault_rest') {
         return cmd.apiPathSuffix ?? `${cmd.targetFileName}|${pathStr}`;
@@ -293,163 +403,258 @@ function buildCommandsFileContent(
     lines = matchingCmds.map((cmd) => formatLine(cmd, cmd.commandOrPath));
   }
 
-  const fileName = isCommvault
-    ? effectiveMethod === 'commvault_rest'
-      ? 'commvault_endpoints.txt'
-      : 'commvault_qcommands.txt'
-    : isPpdm
-    ? 'ppdm_endpoints.txt'
-    : isPowerMax
-    ? effectiveMethod === 'powermax_rest'
-      ? 'powermax_endpoints.txt'
-      : 'symapi_commands.txt'
-    : isOneFs
-    ? effectiveMethod === 'onefs_rest'
-      ? 'onefs_endpoints.txt'
-      : 'onefs_cli_commands.txt'
-    : isPve
-    ? effectiveMethod === 'pve_rest'
-      ? 'proxmox_endpoints.txt'
-      : 'proxmox_pvesh_paths.txt'
-    : isDd
-    ? effectiveMethod === 'dd_rest'
-      ? 'dd_endpoints.txt'
-      : 'dd_cli_commands.txt'
-    : isVeeam
-    ? effectiveMethod === 'veeam_rest'
-      ? 'veeam_endpoints.txt'
-      : 'veeam_ps_commands.txt'
-    : isMsa
-    ? effectiveMethod === 'msa_native_api'
-      ? 'msa_endpoints.txt'
-      : 'msa_cli_commands.txt'
-    : isNimble
-      ? effectiveMethod === 'nimble_rest'
-        ? 'nimble_endpoints.txt'
-        : 'nimble_cli_commands.txt'
-    : isMe5
-    ? effectiveMethod === 'me_native_api'
-      ? 'me5_endpoints.txt'
-      : 'me5_cli_commands.txt'
-    : isHpe
-    ? effectiveMethod === 'hpe_wsapi'
-      ? 'hpe_wsapi_endpoints.txt'
-      : 'hpe_cli_commands.txt'
-    : isOntap
-    ? effectiveMethod === 'ontap_rest'
-      ? 'ontap_endpoints.txt'
-      : 'ontap_cli_commands.txt'
-    : isPowerStore
-      ? 'powerstore_endpoints.txt'
-    : isUnity
-      ? 'unity_endpoints.txt'
-    : isIbmSv
-      ? effectiveMethod === 'ibm_sv_rest'
-        ? 'ibm_sv_endpoints.txt'
-        : 'ibm_sv_cli_commands.txt'
-    : isRedfish
-      ? 'redfish_resources.txt'
-      : isLinux
-      ? 'linux_commands.txt'
-      : isVsphere
-        ? effectiveMethod === 'vcf_powercli'
-          ? 'vsphere_powercli_commands.txt'
-          : 'vsphere_rest_endpoints.txt'
-        : isWin
-          ? effectiveMethod === 'ps_cim'
-            ? 'win_commands.txt'
-            : 'win_cli_commands.txt'
-          : isBrocade
-            ? effectiveMethod === 'fos_rest'
-              ? 'brocade_endpoints.txt'
-              : 'brocade_cli_commands.txt'
-            : isNw
-              ? effectiveMethod === 'rest_v3'
-                ? 'nw_endpoints.txt'
-                : 'nw_cli_commands.txt'
-              : effectiveMethod === 'rest_v2'
-                ? 'pure_endpoints.txt'
-                : 'pure_cli_commands.txt';
+  const fileName = isEntra
+    ? effectiveMethod === 'ms_graph_rest'
+      ? 'entra_graph_endpoints.txt'
+      : 'entra_ps_commands.txt'
+    : isServiceNow
+      ? 'servicenow_tables.txt'
+      : isGcp
+        ? effectiveMethod === 'gcp_asset_rest'
+          ? 'gcp_endpoints.txt'
+          : 'gcp_cli_commands.txt'
+        : isAzure
+          ? effectiveMethod === 'azure_arg_rest'
+            ? 'azure_queries.txt'
+            : 'azure_cli_commands.txt'
+          : isAws
+            ? effectiveMethod === 'aws_boto3'
+              ? 'aws_services.txt'
+              : 'aws_cli_commands.txt'
+            : isAdDs
+    ? effectiveMethod === 'ad_ps'
+      ? 'ad_commands.txt'
+      : 'ad_ldap_queries.txt'
+    : isF5
+      ? effectiveMethod === 'f5_icontrol_rest'
+        ? 'f5_endpoints.txt'
+        : 'f5_tmsh_commands.txt'
+      : isFortiGate
+        ? effectiveMethod === 'fortios_rest'
+          ? 'fortigate_endpoints.txt'
+          : 'fortigate_cli_commands.txt'
+        : isPanOs
+    ? effectiveMethod === 'panos_api'
+      ? 'panos_endpoints.txt'
+      : 'panos_cli_commands.txt'
+    : isArubaCx
+      ? effectiveMethod === 'aoscx_rest'
+        ? 'aoscx_endpoints.txt'
+        : 'aoscx_cli_commands.txt'
+      : isArista
+        ? effectiveMethod === 'arista_eapi'
+          ? 'arista_commands.txt'
+          : 'arista_cli_commands.txt'
+        : isM365
+    ? effectiveMethod === 'ms_graph_rest'
+      ? 'm365_graph_endpoints.txt'
+      : 'm365_exo_commands.txt'
+    : isCiscoCatalyst
+    ? effectiveMethod === 'cisco_restconf'
+      ? 'catalyst_restconf_endpoints.txt'
+      : 'catalyst_cli_commands.txt'
+    : isCiscoNexus
+    ? effectiveMethod === 'cisco_nxapi'
+      ? 'nexus_commands.txt'
+      : 'nexus_cli_commands.txt'
+    : isCiscoMds
+    ? effectiveMethod === 'cisco_nxapi'
+      ? 'mds_commands.txt'
+      : 'mds_cli_commands.txt'
+    : isIbmAix
+    ? 'aix_commands.txt'
+    : isNutanix
+      ? effectiveMethod === 'nutanix_v4_rest'
+        ? 'nutanix_v4_endpoints.txt'
+        : 'nutanix_cli_commands.txt'
+      : isHyperV
+        ? effectiveMethod === 'hyperv_ps'
+          ? 'hyperv_commands.txt'
+          : 'hyperv_wmi_classes.txt'
+        : isCommvault
+          ? effectiveMethod === 'commvault_rest'
+            ? 'commvault_endpoints.txt'
+            : 'commvault_qcommands.txt'
+          : isPpdm
+            ? 'ppdm_endpoints.txt'
+            : isPowerMax
+              ? effectiveMethod === 'powermax_rest'
+                ? 'powermax_endpoints.txt'
+                : 'symapi_commands.txt'
+              : isOneFs
+                ? effectiveMethod === 'onefs_rest'
+                  ? 'onefs_endpoints.txt'
+                  : 'onefs_cli_commands.txt'
+                : isPve
+                  ? effectiveMethod === 'pve_rest'
+                    ? 'proxmox_endpoints.txt'
+                    : 'proxmox_pvesh_paths.txt'
+                  : isDd
+                    ? effectiveMethod === 'dd_rest'
+                      ? 'dd_endpoints.txt'
+                      : 'dd_cli_commands.txt'
+                    : isVeeam
+                      ? effectiveMethod === 'veeam_rest'
+                        ? 'veeam_endpoints.txt'
+                        : 'veeam_ps_commands.txt'
+                      : isMsa
+                        ? effectiveMethod === 'msa_native_api'
+                          ? 'msa_endpoints.txt'
+                          : 'msa_cli_commands.txt'
+                        : isNimble
+                          ? effectiveMethod === 'nimble_rest'
+                            ? 'nimble_endpoints.txt'
+                            : 'nimble_cli_commands.txt'
+                          : isMe5
+                            ? effectiveMethod === 'me_native_api'
+                              ? 'me5_endpoints.txt'
+                              : 'me5_cli_commands.txt'
+                            : isHpe
+                              ? effectiveMethod === 'hpe_wsapi'
+                                ? 'hpe_wsapi_endpoints.txt'
+                                : 'hpe_cli_commands.txt'
+                              : isOntap
+                                ? effectiveMethod === 'ontap_rest'
+                                  ? 'ontap_endpoints.txt'
+                                  : 'ontap_cli_commands.txt'
+                                : isPowerStore
+                                  ? 'powerstore_endpoints.txt'
+                                  : isUnity
+                                    ? 'unity_endpoints.txt'
+                                    : isIbmSv
+                                      ? effectiveMethod === 'ibm_sv_rest'
+                                        ? 'ibm_sv_endpoints.txt'
+                                        : 'ibm_sv_cli_commands.txt'
+                                      : isRedfish
+                                        ? 'redfish_resources.txt'
+                                        : isLinux
+                                          ? 'linux_commands.txt'
+                                          : isVsphere
+                                            ? effectiveMethod === 'vcf_powercli'
+                                              ? 'vsphere_powercli_commands.txt'
+                                              : 'vsphere_rest_endpoints.txt'
+                                            : isWin
+                                              ? effectiveMethod === 'ps_cim'
+                                                ? 'win_commands.txt'
+                                                : 'win_cli_commands.txt'
+                                              : isBrocade
+                                                ? effectiveMethod === 'fos_rest'
+                                                  ? 'brocade_endpoints.txt'
+                                                  : 'brocade_cli_commands.txt'
+                                                : isNw
+                                                  ? effectiveMethod === 'rest_v3'
+                                                    ? 'nw_endpoints.txt'
+                                                    : 'nw_cli_commands.txt'
+                                                  : effectiveMethod === 'rest_v2'
+                                                    ? 'pure_endpoints.txt'
+                                                    : 'pure_cli_commands.txt';
 
-  const formatDesc = isCommvault
-    ? effectiveMethod === 'commvault_rest'
-      ? 'output_filename|endpoint_path'
-      : 'output_filename|qlist_command'
-    : isPpdm
-    ? 'output_filename|endpoint_path|optional_bool'
-    : isPowerMax
-    ? effectiveMethod === 'powermax_rest'
-      ? 'scope|output_filename|endpoint_path|optional_bool'
-      : 'output_filename|symcli_command'
-    : isOneFs
-    ? effectiveMethod === 'onefs_rest'
-      ? 'output_filename|papi_path|zone_scoped_bool|optional_bool'
-      : 'output_filename|isi_cli_command'
-    : isPve
-    ? effectiveMethod === 'pve_rest'
-      ? 'scope|output_filename|api_path|optional_bool'
-      : 'output_filename|pvesh_get_command'
-    : isDd
-    ? effectiveMethod === 'dd_rest'
-      ? 'output_filename|endpoint_path|paginated_bool|optional_bool'
-      : 'output_filename|ddos_cli_command'
-    : isVeeam
-    ? effectiveMethod === 'veeam_rest'
-      ? 'output_filename|endpoint_path|paginated_bool|optional_403_bool'
-      : 'output_filename|powershell_cmdlet'
-    : effectiveMethod === 'msa_native_api' || effectiveMethod === 'me_native_api'
-      ? 'output_filename|show_subpath'
-      : isMsa
-        ? 'output_filename|msa_show_command'
-        : isNimble
-          ? effectiveMethod === 'nimble_rest'
-            ? 'output_filename|v1_detail_path'
-            : 'output_filename|nimble_cli_command'
-        : isMe5
-        ? 'output_filename|me5_show_command'
-        : effectiveMethod === 'hpe_wsapi'
-      ? 'output_filename|wsapi_v1_path'
-      : isHpe
-        ? 'output_filename|hpe_show_command'
-        : effectiveMethod === 'ontap_rest'
-      ? 'scope|output_filename|api_path'
-      : isOntap
-        ? 'output_filename|ontap_cli_command'
-        : effectiveMethod === 'powerstore_rest'
-          ? 'method|output_filename|target_spec'
-          : isUnity
-            ? 'output_filename|resource_type|explicit_fields_csv'
-            : isIbmSv
-              ? effectiveMethod === 'ibm_sv_rest'
-                ? 'output_filename|command_name|json_payload'
-                : 'output_filename|svcinfo_command'
-      : effectiveMethod === 'redfish_rest'
-        ? 'output_filename|resource_key'
-      : effectiveMethod === 'linux_cli'
-        ? 'output_filename|command_key'
-        : effectiveMethod === 'vcf_powercli'
-        ? 'output_filename|powercli_expression'
-        : effectiveMethod === 'vcenter_rest'
-          ? 'output_filename|vcenter_rest_api_uri'
-          : effectiveMethod === 'ps_cim'
-            ? 'output_filename|powershell_expression'
-            : effectiveMethod === 'win_cli'
-              ? 'output_filename|native_cli_command'
-              : effectiveMethod === 'fos_rest'
-                ? 'scope|output_filename|rest_running_uri'
-                : effectiveMethod === 'rest_v2'
-                  ? 'output_filename|rest_v2_endpoint_suffix'
-                  : effectiveMethod === 'rest_v3'
-                    ? 'output_filename|nwrestapi_v3_global_suffix'
-                    : isBrocade
-                      ? 'output_filename|fos_command'
-                      : 'output_filename|cli_command';
+  const formatDesc = isM365
+    ? effectiveMethod === 'ms_graph_rest'
+      ? 'output_filename|graph_uri|allow_empty_bool'
+      : 'output_filename|exo_powershell_cmdlet'
+    : isCiscoCatalyst
+    ? effectiveMethod === 'cisco_restconf'
+      ? 'output_filename|restconf_uri|optional_bool'
+      : 'output_filename|iosxe_show_command'
+    : isCiscoNexus
+    ? effectiveMethod === 'cisco_nxapi'
+      ? 'output_filename|nxos_show_command|optional_bool'
+      : 'output_filename|nxos_show_command'
+    : isCiscoMds
+    ? effectiveMethod === 'cisco_nxapi'
+      ? 'output_filename|nxos_show_command|optional_bool'
+      : 'output_filename|nxos_show_command'
+    : isIbmAix
+    ? 'output_filename|aix_posix_command'
+    : isNutanix
+      ? effectiveMethod === 'nutanix_v4_rest'
+        ? 'output_filename|endpoint_path|paginated_bool|optional_bool'
+        : 'output_filename|ncli_or_acli_command'
+      : isHyperV
+        ? effectiveMethod === 'hyperv_ps'
+          ? 'output_filename|powershell_command_key|optional_bool'
+          : 'output_filename|wmi_cim_query'
+        : isCommvault
+          ? effectiveMethod === 'commvault_rest'
+            ? 'output_filename|endpoint_path'
+            : 'output_filename|qlist_command'
+          : isPpdm
+            ? 'output_filename|endpoint_path|optional_bool'
+            : isPowerMax
+              ? effectiveMethod === 'powermax_rest'
+                ? 'scope|output_filename|endpoint_path|optional_bool'
+                : 'output_filename|symcli_command'
+              : isOneFs
+                ? effectiveMethod === 'onefs_rest'
+                  ? 'output_filename|papi_path|zone_scoped_bool|optional_bool'
+                  : 'output_filename|isi_cli_command'
+                : isPve
+                  ? effectiveMethod === 'pve_rest'
+                    ? 'scope|output_filename|api_path|optional_bool'
+                    : 'output_filename|pvesh_get_command'
+                  : isDd
+                    ? effectiveMethod === 'dd_rest'
+                      ? 'output_filename|endpoint_path|paginated_bool|optional_bool'
+                      : 'output_filename|ddos_cli_command'
+                    : isVeeam
+                      ? effectiveMethod === 'veeam_rest'
+                        ? 'output_filename|endpoint_path|paginated_bool|optional_403_bool'
+                        : 'output_filename|powershell_cmdlet'
+                      : effectiveMethod === 'msa_native_api' || effectiveMethod === 'me_native_api'
+                        ? 'output_filename|show_subpath'
+                        : isMsa
+                          ? 'output_filename|msa_show_command'
+                          : isNimble
+                            ? effectiveMethod === 'nimble_rest'
+                              ? 'output_filename|v1_detail_path'
+                              : 'output_filename|nimble_cli_command'
+                            : isMe5
+                              ? 'output_filename|me5_show_command'
+                              : effectiveMethod === 'hpe_wsapi'
+                                ? 'output_filename|wsapi_v1_path'
+                                : isHpe
+                                  ? 'output_filename|hpe_show_command'
+                                  : effectiveMethod === 'ontap_rest'
+                                    ? 'scope|output_filename|api_path'
+                                    : isOntap
+                                      ? 'output_filename|ontap_cli_command'
+                                      : effectiveMethod === 'powerstore_rest'
+                                        ? 'method|output_filename|target_spec'
+                                        : isUnity
+                                          ? 'output_filename|resource_type|explicit_fields_csv'
+                                          : isIbmSv
+                                            ? effectiveMethod === 'ibm_sv_rest'
+                                              ? 'output_filename|command_name|json_payload'
+                                              : 'output_filename|svcinfo_command'
+                                            : effectiveMethod === 'redfish_rest'
+                                              ? 'output_filename|resource_key'
+                                              : effectiveMethod === 'linux_cli'
+                                                ? 'output_filename|command_key'
+                                                : effectiveMethod === 'vcf_powercli'
+                                                  ? 'output_filename|powercli_expression'
+                                                  : effectiveMethod === 'vcenter_rest'
+                                                    ? 'output_filename|vcenter_rest_api_uri'
+                                                    : effectiveMethod === 'ps_cim'
+                                                      ? 'output_filename|powershell_expression'
+                                                      : effectiveMethod === 'win_cli'
+                                                        ? 'output_filename|native_cli_command'
+                                                        : effectiveMethod === 'fos_rest'
+                                                          ? 'scope|output_filename|rest_running_uri'
+                                                          : effectiveMethod === 'rest_v2'
+                                                            ? 'output_filename|rest_v2_endpoint_suffix'
+                                                            : effectiveMethod === 'rest_v3'
+                                                              ? 'output_filename|nwrestapi_v3_global_suffix'
+                                                              : isBrocade
+                                                                ? 'output_filename|fos_command'
+                                                                : 'output_filename|cli_command';
 
+  const scopeLabel = activeScopeLabel ?? 'Active Scope';
+  const totalMethodTargets = view.allMethodDataCommands.length;
   const header = [
     `# InfraBlueprint — ${bp.brand} ${bp.deviceFamily} (${view.tier.name})`,
-    `# Version Scope: ${view.version.label} | Report Mode: ${selection.reportMode.toUpperCase()}`,
-    `# Format: ${formatDesc}`,
-    `# Active Targets: ${lines.length}`,
+    `# Metadata: Device=${bp.id} | Version=${view.version.shortLabel} | Method=${view.methodMeta.shortLabel} | Active Purpose=${scopeLabel} | Selected=${lines.length}/${totalMethodTargets}`,
+    `# Report Mode: ${selection.reportMode.toUpperCase()} | Format: ${formatDesc}`,
     '',
     ...lines,
     '',
@@ -5473,6 +5678,1282 @@ fi
   };
 }
 
+function getM365GraphRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_m365_graph.py',
+    content: `#!/usr/bin/env python3
+"""
+Microsoft 365 Tenant (Entra ID, Licensing/FinOps, Exchange, SharePoint, OneDrive, Teams, Intune & Defender)
+Read-Only Microsoft Graph REST API Collector (HTTPS TCP 443, OAuth2 Client Credentials).
+Zero external dependencies (Python 3 stdlib only).
+Features: OAuth2 token acquisition & auto-refresh, @odata.nextLink pagination, HTTP 429 Retry-After backoff,
+CSV usage report passthrough, atomic .tmp writes, --test pre-assessment, collection_manifest.json (v1.0.0) + errors.log in .zip.
+"""
+import argparse
+import datetime
+import getpass
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+
+
+CLOUDS = {
+    "commercial": ("https://login.microsoftonline.com", "https://graph.microsoft.com"),
+    "gcchigh": ("https://login.microsoftonline.us", "https://graph.microsoft.us"),
+}
+
+
+def acquire_token(login_base: str, graph_base: str, tenant_id: str, client_id: str, secret: str) -> str:
+    url = f"{login_base}/{urllib.parse.quote(tenant_id)}/oauth2/v2.0/token"
+    form = urllib.parse.urlencode({
+        "client_id": client_id,
+        "client_secret": secret,
+        "scope": f"{graph_base}/.default",
+        "grant_type": "client_credentials",
+    }).encode("utf-8")
+    req = urllib.request.Request(url, data=form, method="POST")
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        payload = json.loads(resp.read().decode("utf-8"))
+        return payload["access_token"]
+
+
+def fetch_with_retry(url: str, headers: dict, max_retries: int = 5):
+    for attempt in range(max_retries):
+        req = urllib.request.Request(url, headers=headers, method="GET")
+        try:
+            with urllib.request.urlopen(req, timeout=60) as resp:
+                return resp.status, resp.headers.get("Content-Type", ""), resp.read()
+        except urllib.error.HTTPError as exc:
+            if exc.code in (429, 503, 504) and attempt < max_retries - 1:
+                retry_after = int(exc.headers.get("Retry-After", str(2 ** attempt)))
+                time.sleep(min(retry_after, 60))
+                continue
+            raise
+
+
+def atomic_write(out_dir: str, fname: str, raw_bytes: bytes) -> int:
+    tmp_path = os.path.join(out_dir, f".{fname}.tmp")
+    final_path = os.path.join(out_dir, fname)
+    with open(tmp_path, "wb") as f:
+        f.write(raw_bytes)
+    os.replace(tmp_path, final_path)
+    return len(raw_bytes)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Microsoft 365 Read-Only Graph Collector (:443 OAuth2)")
+    ap.add_argument("--tenant-id", required=True, help="Entra ID Tenant GUID or domain (e.g. contoso-lab.onmicrosoft.com)")
+    ap.add_argument("--client-id", required=True, help="App Registration Client ID")
+    ap.add_argument("--client-secret", help="Client Secret (prompted securely if omitted)")
+    ap.add_argument("--cloud", choices=["commercial", "gcchigh"], default="commercial", help="Microsoft cloud authority")
+    ap.add_argument("--endpoints", default="m365_graph_endpoints.txt", help="Endpoint specification file")
+    ap.add_argument("--test", action="store_true", help="Pre-assessment: test OAuth2 token & probe endpoints (200 vs 403)")
+    args = ap.parse_args()
+
+    secret = args.client_secret or os.environ.get("M365_CLIENT_SECRET") or getpass.getpass("Entra Client Secret: ")
+    login_base, graph_base = CLOUDS[args.cloud]
+    token = acquire_token(login_base, graph_base, args.tenant_id, args.client_id, secret)
+    token_ts = time.time()
+
+    if args.test:
+        headers = {"Authorization": f"Bearer {token}", "Accept": "application/json"}
+        status, _, data = fetch_with_retry(f"{graph_base}/v1.0/organization", headers)
+        org = json.loads(data.decode("utf-8")).get("value", [{}])[0]
+        print(f"[PASS] M365 Graph probe OK (HTTP {status}, tenant={org.get('displayName', 'unknown')}, cloud={args.cloud})")
+        return
+
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    out_dir = f"m365_graph_raw_{ts}"
+    os.makedirs(out_dir, exist_ok=True)
+    error_lines = []
+    records = []
+
+    with open(args.endpoints, "r", encoding="utf-8") as fh:
+        for raw_line in fh:
+            line = raw_line.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split("|")
+            fname, uri = parts[0], parts[1]
+            allow_empty = len(parts) > 2 and parts[2].lower() == "true"
+
+            if time.time() - token_ts > 3000:
+                token = acquire_token(login_base, graph_base, args.tenant_id, args.client_id, secret)
+                token_ts = time.time()
+
+            headers = {"Authorization": f"Bearer {token}"}
+            next_url = f"{graph_base}{uri}"
+            try:
+                if fname.endswith(".csv"):
+                    status, _, body_bytes = fetch_with_retry(next_url, headers)
+                    written = atomic_write(out_dir, fname, body_bytes)
+                    records.append({"id": fname, "outputFile": fname, "endpointOrCommand": f"GET {uri}", "category": "reports", "permissionTier": "least_readonly", "status": "ok" if written > 0 else "empty_ok", "httpStatusOrExitCode": status, "bytes": written})
+                else:
+                    combined = None
+                    all_values = []
+                    status = 200
+                    while next_url:
+                        status, _, body_bytes = fetch_with_retry(next_url, headers)
+                        page = json.loads(body_bytes.decode("utf-8", errors="replace"))
+                        if isinstance(page, dict) and isinstance(page.get("value"), list):
+                            all_values.extend(page["value"])
+                            next_url = page.get("@odata.nextLink")
+                            combined = page
+                        else:
+                            combined = page
+                            next_url = None
+                    if combined is not None and isinstance(combined.get("value"), list):
+                        combined["value"] = all_values
+                        combined.pop("@odata.nextLink", None)
+                    written = atomic_write(out_dir, fname, json.dumps(combined, indent=2).encode("utf-8"))
+                    is_empty = isinstance(combined, dict) and isinstance(combined.get("value"), list) and len(combined["value"]) == 0
+                    records.append({"id": fname, "outputFile": fname, "endpointOrCommand": f"GET {uri}", "category": "graph", "permissionTier": "least_readonly", "status": "empty_ok" if is_empty else "ok", "httpStatusOrExitCode": status, "bytes": written, "allowEmpty": allow_empty})
+            except urllib.error.HTTPError as exc:
+                msg = f"HTTP {exc.code} on {uri}"
+                error_lines.append(msg)
+                st = "access_denied" if exc.code in (401, 403) else ("unsupported" if exc.code in (404, 405) else "error")
+                records.append({"id": fname, "outputFile": fname, "endpointOrCommand": f"GET {uri}", "category": "graph", "permissionTier": "multi_readonly", "status": st, "httpStatusOrExitCode": exc.code, "bytes": 0, "error": msg})
+            except Exception as exc:
+                msg = f"Request error on {uri}: {type(exc).__name__}"
+                error_lines.append(msg)
+                records.append({"id": fname, "outputFile": fname, "endpointOrCommand": f"GET {uri}", "category": "graph", "permissionTier": "least_readonly", "status": "error", "httpStatusOrExitCode": 0, "bytes": 0, "error": msg})
+
+    atomic_write(out_dir, "collection-date.json", json.dumps({"collection_date_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}, indent=2).encode("utf-8"))
+    atomic_write(out_dir, "errors.log", ("\\n".join(error_lines) + "\\n").encode("utf-8"))
+
+    manifest = {
+        "schemaVersion": "1.0.0",
+        "generatedBy": "InfraBlueprint",
+        "collectedAtUtc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "deviceId": "microsoft-365-tenant",
+        "deviceName": "Microsoft Microsoft 365 Tenant",
+        "modelTier": args.cloud,
+        "osVersion": "Microsoft Graph v1.0 + /beta",
+        "collectionMethod": "ms_graph_rest",
+        "activePurpose": "Script Execution",
+        "activePermissionTier": "least_readonly",
+        "requiredPermissions": ["Organization.Read.All", "User.Read.All", "Group.Read.All", "Directory.Read.All", "Reports.Read.All"],
+        "totals": {
+            "expected": len(records),
+            "ok": sum(1 for r in records if r["status"] == "ok"),
+            "emptyOk": sum(1 for r in records if r["status"] == "empty_ok"),
+            "accessDenied": sum(1 for r in records if r["status"] == "access_denied"),
+            "unsupported": sum(1 for r in records if r["status"] == "unsupported"),
+            "error": sum(1 for r in records if r["status"] == "error"),
+            "skipped": 0,
+        },
+        "files": records,
+        "errorLogFile": "errors.log",
+    }
+    atomic_write(out_dir, "collection_manifest.json", json.dumps(manifest, indent=2).encode("utf-8"))
+
+    zip_path = f"{out_dir}.zip"
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for f in sorted(os.listdir(out_dir)):
+            if not f.startswith("."):
+                zf.write(os.path.join(out_dir, f), f)
+    print(f"Collected {len(records)} M365 Graph endpoints -> {zip_path}")
+
+
+if __name__ == "__main__":
+    main()
+`,
+  };
+}
+
+function getM365ExoRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'Collect-M365EXO.ps1',
+    content: `<#
+.SYNOPSIS
+  Microsoft 365 Exchange Online PowerShell v3 Read-Only Collector (ExchangeOnlineManagement 3.11.1+ App-Only CBA).
+  Requires Exchange.ManageAsApp permission + Entra Global Reader (or View-Only Organization Management).
+#>
+[CmdletBinding()]
+param(
+  [Parameter(Mandatory = $true)][string]$AppId,
+  [Parameter(Mandatory = $true)][string]$CertificateThumbprint,
+  [Parameter(Mandatory = $true)][string]$Organization,
+  [ValidateSet('O365Default', 'O365USGovGCCHigh', 'O365USGovDoD')]
+  [string]$ExchangeEnvironmentName = 'O365Default',
+  [string]$CommandsFile = 'm365_exo_commands.txt',
+  [switch]$Test
+)
+
+$ErrorActionPreference = 'Stop'
+$mod = Get-Module -ListAvailable -Name ExchangeOnlineManagement | Sort-Object Version -Descending | Select-Object -First 1
+if (-not $mod) {
+  throw "ExchangeOnlineManagement module not found. Run: Install-Module ExchangeOnlineManagement -MinimumVersion 3.11.1 -Scope CurrentUser"
+}
+if ($mod.Version -lt [version]'3.10.1') {
+  Write-Warning "ExchangeOnlineManagement $($mod.Version) is below 3.10.1 (retiring March 31, 2027). Upgrade to 3.11.1+."
+}
+
+$ts = (Get-Date).ToUniversalTime().ToString('yyyyMMddTHHmmssZ')
+$outDir = "m365_exo_raw_$ts"
+$records = New-Object System.Collections.Generic.List[object]
+$errLines = New-Object System.Collections.Generic.List[string]
+
+try {
+  Connect-ExchangeOnline -AppId $AppId -CertificateThumbprint $CertificateThumbprint -Organization $Organization -ExchangeEnvironmentName $ExchangeEnvironmentName -ShowBanner:$false | Out-Null
+
+  if ($Test) {
+    $orgCfg = Get-OrganizationConfig
+    Write-Host "[PASS] Exchange Online CBA probe OK (Organization=$($orgCfg.Name), Module=$($mod.Version))" -ForegroundColor Green
+    return
+  }
+
+  New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+  $lines = Get-Content -Path $CommandsFile | Where-Object { $_ -and -not $_.StartsWith('#') }
+
+  foreach ($line in $lines) {
+    $parts = $line.Split('|', 2)
+    if ($parts.Count -lt 2) { continue }
+    $fname = $parts[0].Trim()
+    $cmdlet = $parts[1].Trim()
+    $tmpPath = Join-Path $outDir ".$fname.tmp"
+    $finalPath = Join-Path $outDir $fname
+
+    try {
+      $jsonText = Invoke-Expression $cmdlet
+      if (-not $jsonText) { $jsonText = '[]' }
+      [System.IO.File]::WriteAllText($tmpPath, [string]$jsonText, [System.Text.Encoding]::UTF8)
+      Move-Item -Path $tmpPath -Destination $finalPath -Force
+      $bytes = (Get-Item $finalPath).Length
+      $isEmpty = ($jsonText.Trim() -eq '[]' -or $jsonText.Trim() -eq '{}')
+      $records.Add([pscustomobject]@{
+        id = $fname; outputFile = $fname; endpointOrCommand = $cmdlet; category = 'exchange_ps';
+        permissionTier = 'elevated_optional'; status = $(if ($isEmpty) { 'empty_ok' } else { 'ok' });
+        httpStatusOrExitCode = 0; bytes = $bytes; allowEmpty = $true
+      })
+    } catch {
+      $msg = "EXO error [$fname]: $($_.Exception.Message)"
+      $errLines.Add($msg)
+      $records.Add([pscustomobject]@{
+        id = $fname; outputFile = $fname; endpointOrCommand = $cmdlet; category = 'exchange_ps';
+        permissionTier = 'elevated_optional'; status = 'error'; httpStatusOrExitCode = 1; bytes = 0; error = $msg
+      })
+    }
+  }
+
+  $errPath = Join-Path $outDir 'errors.log'
+  [System.IO.File]::WriteAllText($errPath, ($errLines -join "\`n") + "\`n", [System.Text.Encoding]::UTF8)
+
+  $manifest = [pscustomobject]@{
+    schemaVersion = '1.0.0'
+    generatedBy = 'InfraBlueprint'
+    collectedAtUtc = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+    deviceId = 'microsoft-365-tenant'
+    deviceName = 'Microsoft Microsoft 365 Tenant'
+    modelTier = $Organization
+    osVersion = "ExchangeOnlineManagement $($mod.Version)"
+    collectionMethod = 'exo_ps'
+    activePurpose = 'Exchange Online Security & Migration'
+    activePermissionTier = 'elevated_optional'
+    requiredPermissions = @('Exchange.ManageAsApp', 'Global Reader')
+    totals = @{
+      expected = $records.Count
+      ok = ($records | Where-Object { $_.status -eq 'ok' }).Count
+      emptyOk = ($records | Where-Object { $_.status -eq 'empty_ok' }).Count
+      accessDenied = ($records | Where-Object { $_.status -eq 'access_denied' }).Count
+      unsupported = ($records | Where-Object { $_.status -eq 'unsupported' }).Count
+      error = ($records | Where-Object { $_.status -eq 'error' }).Count
+      skipped = 0
+    }
+    files = $records
+    errorLogFile = 'errors.log'
+  }
+  $manifestPath = Join-Path $outDir 'collection_manifest.json'
+  [System.IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json -Depth 6), [System.Text.Encoding]::UTF8)
+
+  $zipPath = "$outDir.zip"
+  Compress-Archive -Path (Join-Path $outDir '*') -DestinationPath $zipPath -Force
+  Write-Host "Collected $($records.Count) EXO cmdlets -> $zipPath" -ForegroundColor Green
+} finally {
+  Disconnect-ExchangeOnline -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
+}
+`,
+  };
+}
+
+function getCiscoIosxeRestconfRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_catalyst_restconf.py',
+    content: `#!/usr/bin/env python3
+"""
+Cisco Catalyst 9000 Series (IOS-XE 17.15 / 17.12 / 17.9)
+Read-Only YANG / RESTCONF Collector (HTTPS TCP 443 /restconf/data, Accept: application/yang-data+json).
+Zero external dependencies (Python 3 stdlib only).
+Features: GET-only RESTCONF queries, --test hostname probe, HTTP 404 restconf-disabled detection,
+collection-date.json, collection_manifest.json, and .zip archive.
+"""
+import argparse
+import base64
+import datetime
+import getpass
+import json
+import os
+import ssl
+import urllib.error
+import urllib.request
+import zipfile
+
+
+def make_ssl_context(insecure: bool) -> ssl.SSLContext:
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return ctx
+
+
+def restconf_get(base_url: str, path: str, headers: dict, ctx, timeout: int = 30):
+    url = f"{base_url}{path}"
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8", errors="replace"))
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Cisco Catalyst 9000 Read-Only RESTCONF Collector (:443)")
+    ap.add_argument("--host", required=True, help="Catalyst management IP or FQDN (RFC 5737 e.g. 192.0.2.252)")
+    ap.add_argument("--port", type=int, default=443, help="HTTPS port (default: 443)")
+    ap.add_argument("--user", default="collector_ro", help="RESTCONF username (Privilege 15 or custom NACM read-only)")
+    ap.add_argument("--password", help="Password (prompted securely if omitted)")
+    ap.add_argument("--endpoints", default="catalyst_restconf_endpoints.txt", help="Endpoint specification file")
+    ap.add_argument("--insecure", action="store_true", help="Skip TLS verification for self-signed certs")
+    ap.add_argument("--test", action="store_true", help="Dry-run: probe Cisco-IOS-XE-native:native/hostname only")
+    args = ap.parse_args()
+
+    password = args.password or getpass.getpass(f"Password for {args.user}@{args.host}: ")
+    auth_b64 = base64.b64encode(f"{args.user}:{password}".encode("utf-8")).decode("ascii")
+    headers = {
+        "Authorization": f"Basic {auth_b64}",
+        "Accept": "application/yang-data+json",
+    }
+    ctx = make_ssl_context(args.insecure)
+    base_url = f"https://{args.host}:{args.port}"
+
+    if args.test:
+        try:
+            body = restconf_get(base_url, "/restconf/data/Cisco-IOS-XE-native:native/hostname", headers, ctx)
+            print(f"[PASS] Catalyst IOS-XE RESTCONF probe OK (hostname={body.get('Cisco-IOS-XE-native:hostname', 'unknown')})")
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                print("[FAIL] HTTP 404: 'restconf' feature appears disabled on IOS-XE (run 'ip http secure-server' + 'restconf' or use collect_catalyst_ssh.sh).")
+            raise SystemExit(1)
+        return
+
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    out_dir = f"cisco_catalyst_raw_{args.host}_{ts}"
+    os.makedirs(out_dir, exist_ok=True)
+    manifest = {"device": "cisco-catalyst-9000-iosxe", "host": args.host, "port": args.port, "collected_utc": ts, "files": []}
+
+    with open(args.endpoints, "r", encoding="utf-8") as fh:
+        for raw_line in fh:
+            line = raw_line.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split("|")
+            fname, uri = parts[0], parts[1]
+            optional = len(parts) > 2 and parts[2].lower() == "true"
+            try:
+                data = restconf_get(base_url, uri, headers, ctx)
+                out_path = os.path.join(out_dir, fname)
+                with open(out_path, "w", encoding="utf-8") as out_f:
+                    json.dump(data, out_f, indent=2)
+                manifest["files"].append({"file": fname, "uri": uri, "status": "ok"})
+            except urllib.error.HTTPError as exc:
+                manifest["files"].append({"file": fname, "uri": uri, "status": f"http_{exc.code}", "optional": optional})
+
+    with open(os.path.join(out_dir, "collection-date.json"), "w", encoding="utf-8") as df:
+        json.dump({"collection_date_utc": datetime.datetime.now(datetime.timezone.utc).isoformat()}, df, indent=2)
+    with open(os.path.join(out_dir, "collection_manifest.json"), "w", encoding="utf-8") as mf:
+        json.dump(manifest, mf, indent=2)
+
+    zip_path = f"{out_dir}.zip"
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for root, _, files in os.walk(out_dir):
+            for f in files:
+                zf.write(os.path.join(root, f), f)
+    print(f"Collected {len(manifest['files'])} RESTCONF endpoints -> {zip_path}")
+
+
+if __name__ == "__main__":
+    main()
+`,
+  };
+}
+
+function getCiscoIosxeSshRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_catalyst_ssh.sh',
+    content: `#!/usr/bin/env bash
+# Cisco Catalyst 9000 Series (IOS-XE 17.x / 16.x)
+# Read-Only SSH CLI Collector (TCP 22, terminal length 0, CLI Parser View safe).
+set -euo pipefail
+
+TARGET_HOST=""
+SSH_USER="collector_ro"
+COMMANDS_FILE="catalyst_cli_commands.txt"
+TEST_ONLY=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --host=*) TARGET_HOST="\${1#*=}" ;;
+    --user=*) SSH_USER="\${1#*=}" ;;
+    --commands=*) COMMANDS_FILE="\${1#*=}" ;;
+    --test) TEST_ONLY=1 ;;
+    *) echo "Unknown arg: $1"; exit 1 ;;
+  esac
+  shift
+done
+
+[[ -n "$TARGET_HOST" ]] || { echo "Usage: $0 --host=192.0.2.252 [--user=collector_ro] [--test]"; exit 1; }
+
+if [[ "$TEST_ONLY" -eq 1 ]]; then
+  ssh -o BatchMode=no -o ConnectTimeout=10 "\${SSH_USER}@\${TARGET_HOST}" "terminal length 0" >/dev/null 2>&1 || true
+  ssh -o ConnectTimeout=10 "\${SSH_USER}@\${TARGET_HOST}" "show version | include IOS-XE|Cisco"
+  echo "[PASS] Catalyst SSH CLI probe OK"
+  exit 0
+fi
+
+TS=$(date -u +"%Y%m%dT%H%M%SZ")
+OUT_DIR="cisco_catalyst_cli_\${TARGET_HOST}_\${TS}"
+mkdir -p "$OUT_DIR"
+
+echo '{"device":"cisco-catalyst-9000-iosxe","collected_utc":"'"$TS"'"}' > "$OUT_DIR/collection_manifest.json"
+while IFS='|' read -r FNAME CMD; do
+  [[ -z "$FNAME" || "$FNAME" =~ ^# ]] && continue
+  printf "terminal length 0\\n%s\\nexit\\n" "$CMD" | ssh -T "\${SSH_USER}@\${TARGET_HOST}" > "$OUT_DIR/$FNAME" 2>&1 || true
+done < "$COMMANDS_FILE"
+
+zip -j -q "\${OUT_DIR}.zip" "$OUT_DIR"/*
+echo "Created \${OUT_DIR}.zip"
+`,
+  };
+}
+
+function getCiscoNexusNxapiRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_nexus_nxapi.py',
+    content: `#!/usr/bin/env python3
+"""
+Cisco Nexus 9000 Series (NX-OS 10.6 / 10.5 / 10.3 / 9.3)
+Read-Only NX-API CLI JSON-RPC Collector (HTTPS TCP 443 /ins, Role: network-operator).
+Zero external dependencies (Python 3 stdlib only).
+Features: JSON-RPC 2.0 POST /ins, --test (show version), graceful -32602 logging on optional disabled features (vpc/lldp),
+collection-date.json, collection_manifest.json, and .zip bundle.
+"""
+import argparse
+import base64
+import datetime
+import getpass
+import json
+import os
+import ssl
+import urllib.error
+import urllib.request
+import zipfile
+
+
+def make_ssl_context(insecure: bool) -> ssl.SSLContext:
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return ctx
+
+
+def nxapi_cli(base_url: str, cmd: str, headers: dict, ctx, timeout: int = 30) -> dict:
+    payload = [{"jsonrpc": "2.0", "method": "cli", "params": {"cmd": cmd, "version": 1}, "id": 1}]
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(f"{base_url}/ins", data=data, headers=headers, method="POST")
+    with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        parsed = json.loads(raw) if raw.strip() else {}
+        return parsed[0] if isinstance(parsed, list) and parsed else parsed
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Cisco Nexus 9000 Read-Only NX-API JSON-RPC Collector (:443/ins)")
+    ap.add_argument("--host", required=True, help="Nexus mgmt0 IP or FQDN (RFC 5737 e.g. 192.0.2.160)")
+    ap.add_argument("--port", type=int, default=443, help="NX-API HTTPS port (default: 443)")
+    ap.add_argument("--user", default="collector_ro", help="NX-OS network-operator username")
+    ap.add_argument("--password", help="Password (prompted securely if omitted)")
+    ap.add_argument("--commands", default="nexus_commands.txt", help="Command specification file")
+    ap.add_argument("--insecure", action="store_true", help="Skip TLS verification for self-signed certs")
+    ap.add_argument("--test", action="store_true", help="Dry-run: execute 'show version' via POST /ins only")
+    args = ap.parse_args()
+
+    password = args.password or getpass.getpass(f"Password for {args.user}@{args.host}: ")
+    auth_b64 = base64.b64encode(f"{args.user}:{password}".encode("utf-8")).decode("ascii")
+    headers = {"Authorization": f"Basic {auth_b64}", "Content-Type": "application/json-rpc", "Accept": "application/json"}
+    ctx = make_ssl_context(args.insecure)
+    base_url = f"https://{args.host}:{args.port}"
+
+    if args.test:
+        res = nxapi_cli(base_url, "show version", headers, ctx)
+        body = (res.get("result") or {}).get("body", {})
+        print(f"[PASS] Cisco Nexus NX-API probe OK (host={body.get('host_name', 'unknown')}, ver={body.get('nxos_ver_str', body.get('kickstart_ver_str', 'unknown'))})")
+        return
+
+    if not os.path.exists(args.commands):
+        raise FileNotFoundError(f"Missing File 1 command catalog: {args.commands}")
+
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d_%H%M%SZ")
+    out_dir = f"cisco_nexus_raw_{args.host}_{ts}"
+    os.makedirs(out_dir, exist_ok=True)
+    manifest = {"device": "cisco-nexus-9000", "host": args.host, "port": args.port, "collected_utc": ts, "files": []}
+
+    with open(args.commands, "r", encoding="utf-8") as fh:
+        for raw_line in fh:
+            line = raw_line.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split("|")
+            out_file, cli_cmd = parts[0], parts[1]
+            optional = len(parts) > 2 and parts[2].lower() == "true"
+
+            try:
+                res = nxapi_cli(base_url, cli_cmd, headers, ctx)
+                with open(os.path.join(out_dir, out_file), "w", encoding="utf-8") as out_f:
+                    json.dump(res, out_f, indent=2)
+                if res.get("error"):
+                    err_code = res["error"].get("code")
+                    manifest["files"].append({"file": out_file, "cmd": cli_cmd, "status": f"jsonrpc_error_{err_code}" if optional else "error", "optional": optional})
+                    print(f"[{'SKIP' if optional else 'WARN'}] {out_file} (JSON-RPC {err_code})")
+                else:
+                    manifest["files"].append({"file": out_file, "cmd": cli_cmd, "status": "ok"})
+                    print(f"[OK]   {out_file}")
+            except urllib.error.HTTPError as exc:
+                err_body = exc.read().decode("utf-8", errors="replace")
+                manifest["files"].append({"file": out_file, "status": f"error_http_{exc.code}", "detail": err_body[:240]})
+                print(f"[WARN] {out_file} failed HTTP {exc.code}")
+
+    with open(os.path.join(out_dir, "collection-date.json"), "w", encoding="utf-8") as cf:
+        json.dump({"collection_date_utc": datetime.datetime.now(datetime.timezone.utc).isoformat()}, cf, indent=2)
+    with open(os.path.join(out_dir, "collection_manifest.json"), "w", encoding="utf-8") as mf:
+        json.dump(manifest, mf, indent=2)
+
+    zip_path = f"{out_dir}.zip"
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for fname in sorted(os.listdir(out_dir)):
+            zf.write(os.path.join(out_dir, fname), arcname=fname)
+    print(f"[DONE] Bundle written: {zip_path}")
+
+
+if __name__ == "__main__":
+    main()
+`,
+  };
+}
+
+function getCiscoNexusSshRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_nexus_ssh.sh',
+    content: `#!/usr/bin/env bash
+set -euo pipefail
+
+# Cisco Nexus 9000 NX-OS Read-Only SSH CLI Fallback Collector (terminal length 0 + | json)
+# Use when 'feature nxapi' is disabled out-of-the-box.
+
+TARGET_HOST="\${1:-192.0.2.160}"
+SSH_USER="\${NEXUS_USER:-collector_ro}"
+CMD_FILE="nexus_cli_commands.txt"
+TEST_ONLY="false"
+
+for arg in "$@"; do
+  case "$arg" in
+    --test) TEST_ONLY="true" ;;
+    --host=*) TARGET_HOST="\${arg#*=}" ;;
+    --user=*) SSH_USER="\${arg#*=}" ;;
+  esac
+done
+
+TS="$(date -u +%Y%m%d_%H%M%SZ)"
+OUT_DIR="cisco_nexus_cli_\${TARGET_HOST}_\${TS}"
+
+if [[ "$TEST_ONLY" == "true" ]]; then
+  ssh -o BatchMode=yes -o ConnectTimeout=10 "\${SSH_USER}@\${TARGET_HOST}" "terminal length 0 ; show version | json"
+  echo "[PASS] Cisco Nexus SSH CLI probe OK"
+  exit 0
+fi
+
+if [[ ! -f "$CMD_FILE" ]]; then
+  echo "[ERR] Missing $CMD_FILE" >&2
+  exit 1
+fi
+
+mkdir -p "$OUT_DIR"
+while IFS='|' read -r out_file show_cmd; do
+  [[ -z "\${out_file:-}" || "\${out_file}" == \#* ]] && continue
+  echo "[SSH] $show_cmd | json -> $out_file"
+  ssh -n "\${SSH_USER}@\${TARGET_HOST}" "terminal length 0 ; $show_cmd | json" > "$OUT_DIR/$out_file" 2>&1 || \\
+    ssh -n "\${SSH_USER}@\${TARGET_HOST}" "terminal length 0 ; $show_cmd" > "$OUT_DIR/\${out_file%.json}.txt" 2>&1 || true
+done < "$CMD_FILE"
+
+printf '{"collection_date_utc":"%s"}\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$OUT_DIR/collection-date.json"
+printf '{"collector":"collect_nexus_ssh.sh","host":"%s","collected_utc":"%s"}\\n' "$TARGET_HOST" "$TS" > "$OUT_DIR/collection_manifest.json"
+tar -czf "\${OUT_DIR}.tar.gz" "$OUT_DIR"
+echo "[DONE] Archive ready: \${OUT_DIR}.tar.gz"
+`,
+  };
+}
+
+function getCiscoMdsNxapiRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_mds_nxapi.py',
+    content: `#!/usr/bin/env python3
+"""
+Cisco MDS 9000 Series (NX-OS 9.4 / 9.2 / 8.4 — Fibre Channel SAN Switches)
+Read-Only NX-API CLI JSON-RPC Collector (HTTPS TCP 443 /ins, Role: network-operator).
+Zero external dependencies (Python 3 stdlib only).
+Features: JSON-RPC 2.0 POST /ins, --test (show version), graceful null/disabled feature handling,
+collection-date.json, collection_manifest.json, and .zip archive.
+"""
+import argparse
+import base64
+import datetime
+import getpass
+import json
+import os
+import ssl
+import urllib.error
+import urllib.request
+import zipfile
+
+
+def make_ssl_context(insecure: bool) -> ssl.SSLContext:
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return ctx
+
+
+def nxapi_cli(base_url: str, cmd: str, headers: dict, ctx, timeout: int = 30) -> dict:
+    payload = [{"jsonrpc": "2.0", "method": "cli", "params": {"cmd": cmd, "version": 1}, "id": 1}]
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(f"{base_url}/ins", data=data, headers=headers, method="POST")
+    with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        parsed = json.loads(raw) if raw.strip() else {}
+        return parsed[0] if isinstance(parsed, list) and parsed else parsed
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Cisco MDS 9000 Read-Only NX-API JSON-RPC Collector (:443/ins)")
+    ap.add_argument("--host", required=True, help="MDS mgmt0 IP or FQDN (RFC 5737 e.g. 192.0.2.170)")
+    ap.add_argument("--port", type=int, default=443, help="NX-API HTTPS port (default: 443)")
+    ap.add_argument("--user", default="collector_ro", help="NX-OS network-operator username")
+    ap.add_argument("--password", help="Password (prompted securely if omitted)")
+    ap.add_argument("--commands", default="mds_commands.txt", help="Command specification file")
+    ap.add_argument("--insecure", action="store_true", help="Skip TLS verification for self-signed certs")
+    ap.add_argument("--test", action="store_true", help="Dry-run: execute 'show version' via POST /ins only")
+    args = ap.parse_args()
+
+    password = args.password or getpass.getpass(f"Password for {args.user}@{args.host}: ")
+    auth_b64 = base64.b64encode(f"{args.user}:{password}".encode("utf-8")).decode("ascii")
+    headers = {"Authorization": f"Basic {auth_b64}", "Content-Type": "application/json-rpc", "Accept": "application/json"}
+    ctx = make_ssl_context(args.insecure)
+    base_url = f"https://{args.host}:{args.port}"
+
+    if args.test:
+        res = nxapi_cli(base_url, "show version", headers, ctx)
+        body = (res.get("result") or {}).get("body", {})
+        print(f"[PASS] Cisco MDS NX-API probe OK (host={body.get('host_name', 'unknown')}, ver={body.get('nxos_ver_str', body.get('sys_ver_str', 'unknown'))})")
+        return
+
+    if not os.path.exists(args.commands):
+        raise FileNotFoundError(f"Missing File 1 command catalog: {args.commands}")
+
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d_%H%M%SZ")
+    out_dir = f"cisco_mds_raw_{args.host}_{ts}"
+    os.makedirs(out_dir, exist_ok=True)
+    manifest = {"device": "cisco-mds-9000", "host": args.host, "port": args.port, "collected_utc": ts, "files": []}
+
+    with open(args.commands, "r", encoding="utf-8") as fh:
+        for raw_line in fh:
+            line = raw_line.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split("|")
+            out_file, cli_cmd = parts[0], parts[1]
+            optional = len(parts) > 2 and parts[2].lower() == "true"
+
+            try:
+                res = nxapi_cli(base_url, cli_cmd, headers, ctx)
+                with open(os.path.join(out_dir, out_file), "w", encoding="utf-8") as out_f:
+                    json.dump(res, out_f, indent=2)
+                status_str = "empty_or_error" if res.get("error") or res.get("result") is None else "ok"
+                manifest["files"].append({"file": out_file, "cmd": cli_cmd, "status": status_str})
+                print(f"[OK]   {out_file} ({status_str})")
+            except urllib.error.HTTPError as exc:
+                err_body = exc.read().decode("utf-8", errors="replace")
+                if optional:
+                    manifest["files"].append({"file": out_file, "status": f"skipped_http_{exc.code}"})
+                    print(f"[SKIP] {out_file} (HTTP {exc.code} optional)")
+                else:
+                    manifest["files"].append({"file": out_file, "status": f"error_http_{exc.code}", "detail": err_body[:240]})
+                    print(f"[WARN] {out_file} failed HTTP {exc.code}")
+
+    with open(os.path.join(out_dir, "collection-date.json"), "w", encoding="utf-8") as cf:
+        json.dump({"collection_date_utc": datetime.datetime.now(datetime.timezone.utc).isoformat()}, cf, indent=2)
+    with open(os.path.join(out_dir, "collection_manifest.json"), "w", encoding="utf-8") as mf:
+        json.dump(manifest, mf, indent=2)
+
+    zip_path = f"{out_dir}.zip"
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for fname in sorted(os.listdir(out_dir)):
+            zf.write(os.path.join(out_dir, fname), arcname=fname)
+    print(f"[DONE] Bundle written: {zip_path}")
+
+
+if __name__ == "__main__":
+    main()
+`,
+  };
+}
+
+function getCiscoMdsSshRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_mds_ssh.sh',
+    content: `#!/usr/bin/env bash
+set -euo pipefail
+
+# Cisco MDS 9000 NX-OS Read-Only SSH CLI Fallback Collector (terminal length 0 + | json)
+# Use when 'feature nxapi' is disabled (default out-of-the-box) or on legacy NX-OS 8.x/6.x switches.
+
+TARGET_HOST="\${1:-192.0.2.170}"
+SSH_USER="\${MDS_USER:-collector_ro}"
+CMD_FILE="mds_cli_commands.txt"
+TEST_ONLY="false"
+
+for arg in "$@"; do
+  case "$arg" in
+    --test) TEST_ONLY="true" ;;
+    --host=*) TARGET_HOST="\${arg#*=}" ;;
+    --user=*) SSH_USER="\${arg#*=}" ;;
+  esac
+done
+
+TS="$(date -u +%Y%m%d_%H%M%SZ)"
+OUT_DIR="cisco_mds_cli_\${TARGET_HOST}_\${TS}"
+
+if [[ "$TEST_ONLY" == "true" ]]; then
+  ssh -o BatchMode=yes -o ConnectTimeout=10 "\${SSH_USER}@\${TARGET_HOST}" "terminal length 0 ; show version | json"
+  echo "[PASS] Cisco MDS SSH CLI probe OK"
+  exit 0
+fi
+
+if [[ ! -f "$CMD_FILE" ]]; then
+  echo "[ERR] Missing $CMD_FILE" >&2
+  exit 1
+fi
+
+mkdir -p "$OUT_DIR"
+while IFS='|' read -r out_file show_cmd; do
+  [[ -z "\${out_file:-}" || "\${out_file}" == \#* ]] && continue
+  echo "[SSH] $show_cmd | json -> $out_file"
+  ssh -n "\${SSH_USER}@\${TARGET_HOST}" "terminal length 0 ; $show_cmd | json" > "$OUT_DIR/$out_file" 2>&1 || \\
+    ssh -n "\${SSH_USER}@\${TARGET_HOST}" "terminal length 0 ; $show_cmd" > "$OUT_DIR/\${out_file%.json}.txt" 2>&1 || true
+done < "$CMD_FILE"
+
+printf '{"collection_date_utc":"%s"}\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$OUT_DIR/collection-date.json"
+printf '{"collector":"collect_mds_ssh.sh","host":"%s","collected_utc":"%s"}\\n' "$TARGET_HOST" "$TS" > "$OUT_DIR/collection_manifest.json"
+tar -czf "\${OUT_DIR}.tar.gz" "$OUT_DIR"
+echo "[DONE] Archive ready: \${OUT_DIR}.tar.gz"
+`,
+  };
+}
+
+function getIbmAixSshRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_aix_ssh.sh',
+    content: `#!/usr/bin/env bash
+set -euo pipefail
+
+# IBM AIX (7.3 / 7.2 / 7.1 on PowerVM) Read-Only POSIX sh/ksh Jump-Host Collector
+# Connects from a Linux/macOS jump host over SSH TCP 22 to an AIX LPAR and runs pure POSIX sh/ksh commands.
+# Never assumes GNU bash or GNU df --output flags on the target AIX host.
+
+TARGET_HOST="\${1:-192.0.2.60}"
+SSH_USER="\${AIX_USER:-collector_ro}"
+CMD_FILE="aix_commands.txt"
+TEST_ONLY="false"
+USE_SUDO="false"
+
+for arg in "$@"; do
+  case "$arg" in
+    --test) TEST_ONLY="true" ;;
+    --sudo) USE_SUDO="true" ;;
+    --host=*) TARGET_HOST="\${arg#*=}" ;;
+    --user=*) SSH_USER="\${arg#*=}" ;;
+  esac
+done
+
+TS="$(date -u +%Y%m%d_%H%M%SZ)"
+OUT_DIR="ibm_aix_raw_\${TARGET_HOST}_\${TS}"
+
+if [[ "$TEST_ONLY" == "true" ]]; then
+  ssh -o BatchMode=yes -o ConnectTimeout=10 "\${SSH_USER}@\${TARGET_HOST}" "/usr/bin/ksh -c 'oslevel -s; uname -M; lparstat -i | head -n 10'"
+  echo "[PASS] IBM AIX SSH POSIX ksh probe OK"
+  exit 0
+fi
+
+if [[ ! -f "$CMD_FILE" ]]; then
+  echo "[ERR] Missing $CMD_FILE" >&2
+  exit 1
+fi
+
+mkdir -p "$OUT_DIR"
+while IFS='|' read -r out_file aix_cmd; do
+  [[ -z "\${out_file:-}" || "\${out_file}" == \#* ]] && continue
+  if [[ "$USE_SUDO" == "true" && ( "$out_file" == "fcstat.txt" || "$aix_cmd" == *"lscfg"* ) ]]; then
+    run_cmd="sudo $aix_cmd"
+  else
+    run_cmd="$aix_cmd"
+  fi
+  echo "[SSH/ksh] $out_file"
+  ssh -n "\${SSH_USER}@\${TARGET_HOST}" "/usr/bin/ksh -c '$run_cmd'" > "$OUT_DIR/$out_file" 2>&1 || echo "[WARN] Non-zero on $out_file" >> "$OUT_DIR/_warnings.log"
+done < "$CMD_FILE"
+
+printf '{"collection_date_utc":"%s"}\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$OUT_DIR/collection-date.json"
+printf '{"collector":"collect_aix_ssh.sh","target":"%s","collected_utc":"%s"}\\n' "$TARGET_HOST" "$TS" > "$OUT_DIR/collection_manifest.json"
+tar -czf "\${OUT_DIR}.tar.gz" "$OUT_DIR"
+echo "[DONE] Archive ready: \${OUT_DIR}.tar.gz"
+`,
+  };
+}
+
+function getNutanixV4RestRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_nutanix_v4_api.py',
+    content: `#!/usr/bin/env python3
+"""
+Nutanix AOS & Prism Central (Unified NCI 7.x / pc.2024.3+ / pc.7.x — v4 REST API)
+Read-Only v4 REST API Collector (HTTPS TCP 9440, Role: Viewer).
+Zero external dependencies (Python 3 stdlib only).
+Features: X-Ntnx-Api-Key (NTNX_API_KEY) or Basic Auth, 0-indexed OData $page=0&$limit=100 loop
+against metadata.totalAvailableResults, --test dry-run, graceful 403/404 handling for optional endpoints,
+collection-date.json, collection_manifest.json, and .zip archive.
+"""
+import argparse
+import base64
+import datetime
+import getpass
+import json
+import os
+import ssl
+import urllib.error
+import urllib.request
+import zipfile
+
+
+def make_ssl_context(insecure: bool) -> ssl.SSLContext:
+    ctx = ssl.create_default_context()
+    if insecure:
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+    return ctx
+
+
+def api_get(url: str, headers: dict, ctx, timeout: int = 30) -> tuple[int, dict]:
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:
+        raw = resp.read().decode("utf-8", errors="replace")
+        return resp.status, (json.loads(raw) if raw.strip() else {})
+
+
+def fetch_odata_paginated(base_url: str, path: str, headers: dict, ctx, paginated: bool) -> dict:
+    if not paginated:
+        _, payload = api_get(f"{base_url}{path}", headers, ctx)
+        return payload
+
+    page = 0
+    limit = 100
+    all_records = []
+    last_meta = {}
+    sep = "&" if "?" in path else "?"
+    while True:
+        paged_url = f"{base_url}{path}{sep}$page={page}&$limit={limit}"
+        _, payload = api_get(paged_url, headers, ctx)
+        data = payload.get("data", [])
+        if isinstance(data, list):
+            all_records.extend(data)
+        last_meta = payload.get("metadata", {})
+        total_avail = int(last_meta.get("totalAvailableResults", len(all_records)) or 0)
+        if not isinstance(data, list) or len(data) == 0 or len(all_records) >= total_avail:
+            payload["data"] = all_records
+            return payload
+        page += 1
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Nutanix Prism Central v4 Read-Only REST API Collector (:9440)")
+    ap.add_argument("--host", required=True, help="Prism Central VIP FQDN or IP (RFC 5737 e.g. 192.0.2.180)")
+    ap.add_argument("--port", type=int, default=9440, help="Prism Central HTTPS port (default: 9440)")
+    ap.add_argument("--auth-mode", choices=["apikey", "basic"], default="apikey", help="Auth mode (apikey uses X-Ntnx-Api-Key; basic uses HTTP Basic)")
+    ap.add_argument("--user", default=os.environ.get("NTNX_USER", "collector_ro"), help="Username for Basic Auth fallback")
+    ap.add_argument("--endpoints", default="nutanix_v4_endpoints.txt", help="Endpoint specification file")
+    ap.add_argument("--insecure", action="store_true", help="Skip TLS verification for self-signed certs")
+    ap.add_argument("--test", action="store_true", help="Dry-run: query /api/clustermgmt/v4.0/config/clusters?$limit=5 only")
+    args = ap.parse_args()
+
+    headers = {"Accept": "application/json"}
+    if args.auth_mode == "apikey":
+        api_key = os.environ.get("NTNX_API_KEY") or getpass.getpass("Nutanix Prism Central X-Ntnx-Api-Key: ")
+        headers["X-Ntnx-Api-Key"] = api_key.strip()
+    else:
+        pw = os.environ.get("NTNX_PASS") or getpass.getpass(f"Password for {args.user}@{args.host}: ")
+        token = base64.b64encode(f"{args.user}:{pw}".encode("utf-8")).decode("ascii")
+        headers["Authorization"] = f"Basic {token}"
+
+    ctx = make_ssl_context(args.insecure)
+    base_url = f"https://{args.host}:{args.port}"
+
+    if args.test:
+        _, test_resp = api_get(f"{base_url}/api/clustermgmt/v4.0/config/clusters?$limit=5", headers, ctx)
+        cnt = test_resp.get("metadata", {}).get("totalAvailableResults", len(test_resp.get("data", [])))
+        print(f"[PASS] Prism Central v4 REST probe OK (clusters={cnt}, auth={args.auth_mode})")
+        return
+
+    if not os.path.exists(args.endpoints):
+        raise FileNotFoundError(f"Missing File 1 endpoint list: {args.endpoints}")
+
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%d_%H%M%SZ")
+    out_dir = f"nutanix_v4_raw_{args.host}_{ts}"
+    os.makedirs(out_dir, exist_ok=True)
+    manifest = {"device": "nutanix-aos-prism", "host": args.host, "port": args.port, "collected_utc": ts, "files": []}
+
+    with open(args.endpoints, "r", encoding="utf-8") as fh:
+        for raw_line in fh:
+            line = raw_line.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split("|")
+            out_file, path = parts[0], parts[1]
+            paginated = len(parts) > 2 and parts[2].lower() == "true"
+            optional = len(parts) > 3 and parts[3].lower() == "true"
+
+            try:
+                payload = fetch_odata_paginated(base_url, path, headers, ctx, paginated)
+                with open(os.path.join(out_dir, out_file), "w", encoding="utf-8") as out_f:
+                    json.dump(payload, out_f, indent=2)
+                manifest["files"].append({"file": out_file, "status": "ok"})
+                print(f"[OK]   {out_file}")
+            except urllib.error.HTTPError as exc:
+                err_body = exc.read().decode("utf-8", errors="replace")
+                if optional and exc.code in (403, 404):
+                    manifest["files"].append({"file": out_file, "status": f"skipped_optional_http_{exc.code}"})
+                    print(f"[SKIP] {out_file} (HTTP {exc.code} optional endpoint)")
+                else:
+                    manifest["files"].append({"file": out_file, "status": f"error_http_{exc.code}", "detail": err_body[:240]})
+                    print(f"[WARN] {out_file} failed with HTTP {exc.code}")
+
+    with open(os.path.join(out_dir, "collection-date.json"), "w", encoding="utf-8") as cf:
+        json.dump({"collection_date_utc": datetime.datetime.now(datetime.timezone.utc).isoformat()}, cf, indent=2)
+    with open(os.path.join(out_dir, "collection_manifest.json"), "w", encoding="utf-8") as mf:
+        json.dump(manifest, mf, indent=2)
+
+    zip_path = f"{out_dir}.zip"
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for fname in sorted(os.listdir(out_dir)):
+            zf.write(os.path.join(out_dir, fname), arcname=fname)
+    print(f"[DONE] Bundle written: {zip_path}")
+
+
+if __name__ == "__main__":
+    main()
+`,
+  };
+}
+
+function getNutanixCvmSshRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_nutanix_cvm_ssh.sh',
+    content: `#!/usr/bin/env bash
+set -euo pipefail
+
+# Nutanix Prism Element / CVM SSH CLI Fallback Collector (ncli --json=true & acli)
+# Use when Prism Central is absent, HTTPS 9440 is blocked, or AOS 6.10 LTS EOL lacks v4 GA APIs.
+
+CLUSTER_VIP="\${1:-192.0.2.181}"
+SSH_USER="\${NTNX_SSH_USER:-nutanix}"
+CMD_FILE="nutanix_cli_commands.txt"
+TEST_ONLY="false"
+
+for arg in "$@"; do
+  case "$arg" in
+    --test) TEST_ONLY="true" ;;
+    --host=*) CLUSTER_VIP="\${arg#*=}" ;;
+    --user=*) SSH_USER="\${arg#*=}" ;;
+  esac
+done
+
+TS="$(date -u +%Y%m%d_%H%M%SZ)"
+OUT_DIR="nutanix_cvm_cli_\${CLUSTER_VIP}_\${TS}"
+
+if [[ "$TEST_ONLY" == "true" ]]; then
+  ssh -o BatchMode=yes -o ConnectTimeout=10 "\${SSH_USER}@\${CLUSTER_VIP}" "ncli --json=true cluster info"
+  echo "[PASS] Nutanix CVM SSH probe OK"
+  exit 0
+fi
+
+if [[ ! -f "$CMD_FILE" ]]; then
+  echo "[ERR] Missing $CMD_FILE" >&2
+  exit 1
+fi
+
+mkdir -p "$OUT_DIR"
+while IFS='|' read -r out_file cmd_str; do
+  [[ -z "\${out_file:-}" || "\${out_file}" == \#* ]] && continue
+  echo "[SSH] $cmd_str -> $out_file"
+  ssh -n "\${SSH_USER}@\${CLUSTER_VIP}" "source /etc/profile >/dev/null 2>&1 || true; $cmd_str" > "$OUT_DIR/$out_file" 2>&1 || echo "[WARN] Non-zero on $cmd_str" >> "$OUT_DIR/_warnings.log"
+done < "$CMD_FILE"
+
+printf '{"collector":"collect_nutanix_cvm_ssh.sh","cluster_vip":"%s","collected_utc":"%s"}\\n' "$CLUSTER_VIP" "$TS" > "$OUT_DIR/collection_manifest.json"
+tar -czf "\${OUT_DIR}.tar.gz" "$OUT_DIR"
+echo "[DONE] Archive ready: \${OUT_DIR}.tar.gz"
+`,
+  };
+}
+
+function getHyperVPsRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_hyperv_ps.ps1',
+    content: `<#
+.SYNOPSIS
+Microsoft Hyper-V & Failover Clustering Read-Only Collector (Windows Server 2016-2025 & Azure Local).
+Zero third-party dependencies (PowerShell 5.1 / 7+ Only).
+Features:
+  - WinRM -ComputerName remote target or local execution
+  - -Test dry-run (checks vmms service, Hyper-V module / WMI availability, Get-VMHost)
+  - Automatic WMI/CIM fallback (root\\virtualization\\v2) if Hyper-V-PowerShell is absent
+  - Recursive ParentPath VHDX/AVHDX chain walk for Differencing checkpoints
+  - Strict ISO-8601 UTC timestamps, collection-date.json, collection_manifest.json & Compress-Archive .zip
+#>
+[CmdletBinding()]
+param(
+    [string]$ComputerName = $env:COMPUTERNAME,
+    [string]$CommandsFile = "hyperv_commands.txt",
+    [switch]$Test
+)
+
+$ErrorActionPreference = "Stop"
+
+function Invoke-HostScript([scriptblock]$Block) {
+    if ($ComputerName -eq $env:COMPUTERNAME -or $ComputerName -eq "localhost" -or $ComputerName -eq "127.0.0.1") {
+        & $Block
+    } else {
+        Invoke-Command -ComputerName $ComputerName -ScriptBlock $Block
+    }
+}
+
+function Write-JsonUtf8([object]$Data, [string]$Path) {
+    $jsonText = $Data | ConvertTo-Json -Depth 6
+    [System.IO.File]::WriteAllText($Path, $jsonText, (New-Object System.Text.UTF8Encoding($false)))
+}
+
+$probe = Invoke-HostScript {
+    $svc = Get-Service -Name vmms -ErrorAction SilentlyContinue
+    $hasHv = [bool](Get-Module -ListAvailable -Name Hyper-V -ErrorAction SilentlyContinue)
+    $hasFc = [bool](Get-Module -ListAvailable -Name FailoverClusters -ErrorAction SilentlyContinue)
+    $vmCount = if ($hasHv) { @(Get-VM -ErrorAction SilentlyContinue).Count } else { @(Get-CimInstance -Namespace "root\\virtualization\\v2" -ClassName Msvm_ComputerSystem -ErrorAction SilentlyContinue | Where-Object { $_.Caption -eq "Virtual Machine" }).Count }
+    [pscustomobject]@{
+        host       = $env:COMPUTERNAME
+        vmmsStatus = if ($svc) { [string]$svc.Status } else { "NotFound" }
+        hasHyperV  = $hasHv
+        hasCluster = $hasFc
+        vmCount    = $vmCount
+    }
+}
+
+if ($Test) {
+    Write-Host "[PASS] Hyper-V probe OK on $($probe.host): vmms=$($probe.vmmsStatus), Hyper-V Module=$($probe.hasHyperV), VMs=$($probe.vmCount)"
+    exit 0
+}
+
+if (-not (Test-Path $CommandsFile)) {
+    throw "Missing File 1 command catalog: $CommandsFile"
+}
+
+$ts = (Get-Date).ToUniversalTime().ToString("yyyyMMdd_HHmmssZ")
+$outDir = Join-Path (Get-Location) ("microsoft_hyperv_raw_" + $ComputerName + "_" + $ts)
+New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+
+$modeUsed = if ($probe.hasHyperV) { "PowerShell-HyperV" } else { "WMI-Fallback-root\\virtualization\\v2" }
+$manifest = [ordered]@{
+    device         = "microsoft-hyperv"
+    targetHost     = $ComputerName
+    collectionMode = $modeUsed
+    collectedUtc   = (Get-Date).ToUniversalTime().ToString("o")
+    files          = @()
+}
+
+foreach ($rawLine in (Get-Content -Path $CommandsFile)) {
+    $line = $rawLine.Trim()
+    if ([string]::IsNullOrWhiteSpace($line) -or $line.StartsWith("#")) { continue }
+    $parts = $line.Split("|")
+    $outFile = $parts[0]
+    $key = $parts[1]
+    $optional = ($parts.Count -gt 2 -and $parts[2] -eq "true")
+
+    try {
+        $payload = Invoke-HostScript {
+            param($cmdKey)
+            switch ($cmdKey) {
+                "HOST_OS_HW" {
+                    $cs = Get-CimInstance Win32_ComputerSystem
+                    $os = Get-CimInstance Win32_OperatingSystem
+                    $bios = Get-CimInstance Win32_BIOS
+                    $cpu = @(Get-CimInstance Win32_Processor)
+                    [pscustomobject]@{
+                        HostName          = $cs.Name
+                        Manufacturer      = $cs.Manufacturer
+                        Model             = $cs.Model
+                        SerialNumber      = $bios.SerialNumber
+                        OSEdition         = $os.Caption
+                        OSBuildNumber     = $os.BuildNumber
+                        HypervisorPresent = [bool]$cs.HypervisorPresent
+                        PhysicalSockets   = $cpu.Count
+                        PhysicalCores     = ($cpu | Measure-Object -Property NumberOfCores -Sum).Sum
+                    }
+                }
+                "VMHOST" {
+                    $h = Get-VMHost
+                    [pscustomobject]@{
+                        HostName                       = $h.Name
+                        FullyQualifiedDomainName       = $h.FullyQualifiedDomainName
+                        LogicalProcessorCount          = $h.LogicalProcessorCount
+                        MemoryCapacityBytes            = $h.MemoryCapacity
+                        NumaSpanningEnabled            = $h.NumaSpanningEnabled
+                        VirtualMachineMigrationEnabled = $h.VirtualMachineMigrationEnabled
+                        VirtualHardDiskPath            = $h.VirtualHardDiskPath
+                    }
+                }
+                "CLUSTER_INFO" {
+                    $c = Get-Cluster -ErrorAction SilentlyContinue
+                    if (-not $c) { return [pscustomobject]@{ IsClusteredHost = $false; Name = $null; QuorumType = $null } }
+                    $q = Get-ClusterQuorum
+                    [pscustomobject]@{ IsClusteredHost = $true; Name = $c.Name; Domain = $c.Domain; QuorumType = [string]$q.QuorumType; QuorumResource = [string]$q.QuorumResource }
+                }
+                "CLUSTER_NODES" { @{ items = @(Get-ClusterNode -ErrorAction SilentlyContinue | Select-Object Name, @{n="State";e={[string]$_.State}}, NodeWeight) } }
+                "CLUSTER_CSV" {
+                    $csvs = @(Get-ClusterSharedVolume -ErrorAction SilentlyContinue | ForEach-Object {
+                        $p = $_.SharedVolumeInfo.Partition
+                        [pscustomobject]@{ Name = $_.Name; OwnerNode = [string]$_.OwnerNode; FriendlyVolumeName = $_.SharedVolumeInfo.FriendlyVolumeName; FileSystem = $p.FileSystem; SizeBytes = $p.Size; FreeSpaceBytes = $p.FreeSpace; UsedSpaceBytes = $p.UsedSpace; State = [string]$_.State }
+                    })
+                    @{ items = $csvs }
+                }
+                "CLUSTER_NETWORKS" { @{ items = @(Get-ClusterNetwork -ErrorAction SilentlyContinue | Select-Object Name, Address, @{n="Role";e={[string]$_.Role}}, @{n="State";e={[string]$_.State}}) } }
+                "HOST_VOLUMES" { @{ items = @(Get-Volume | Where-Object { $_.DriveLetter -and $_.FileSystem -notmatch "^CSVFS" } | Select-Object DriveLetter, FileSystemLabel, FileSystemType, Size, SizeRemaining) } }
+                "VMS" {
+                    @{ items = @(Get-VM | Select-Object @{n="VMId";e={[string]$_.VMId}}, @{n="VMName";e={$_.Name}}, @{n="HostName";e={$env:COMPUTERNAME}}, @{n="State";e={[string]$_.State}}, Generation, Version, ProcessorCount, DynamicMemoryEnabled, @{n="MemoryAssignedBytes";e={$_.MemoryAssigned}}, @{n="MemoryDemandBytes";e={$_.MemoryDemand}}, @{n="ParentSnapshotId";e={if($_.ParentSnapshotId){[string]$_.ParentSnapshotId}else{$null}}}, IsClustered, IntegrationServicesState) }
+                }
+                "VM_DRIVES" { @{ items = @(Get-VM | Get-VMHardDiskDrive | Select-Object @{n="VMId";e={[string]$_.VMId}}, VMName, @{n="ControllerType";e={[string]$_.ControllerType}}, ControllerNumber, ControllerLocation, Path, DiskNumber) } }
+                "VM_VHDS" {
+                    $seen = @{}
+                    $allVhds = New-Object System.Collections.Generic.List[object]
+                    $roots = @(Get-VM | Get-VMHardDiskDrive | Where-Object { $_.Path } | Select-Object @{n="VMId";e={[string]$_.VMId}}, Path)
+                    foreach ($r in $roots) {
+                        $curPath = $r.Path
+                        while ($curPath -and -not $seen.ContainsKey($curPath)) {
+                            $seen[$curPath] = $true
+                            $vhd = Get-VHD -Path $curPath -ErrorAction SilentlyContinue
+                            if (-not $vhd) { break }
+                            $allVhds.Add([pscustomobject]@{ VMId = $r.VMId; Path = $vhd.Path; VhdFormat = [string]$vhd.VhdFormat; VhdType = [string]$vhd.VhdType; FileSizeBytes = $vhd.FileSize; SizeBytes = $vhd.Size; FragmentationPercentage = $vhd.FragmentationPercentage; ParentPath = $vhd.ParentPath })
+                            $curPath = $vhd.ParentPath
+                        }
+                    }
+                    @{ items = $allVhds.ToArray() }
+                }
+                "VM_SNAPSHOTS" { @{ items = @(Get-VMSnapshot -VMName * -ErrorAction SilentlyContinue | Select-Object @{n="VMId";e={[string]$_.VMId}}, VMName, @{n="Id";e={[string]$_.Id}}, Name, @{n="SnapshotType";e={[string]$_.SnapshotType}}, @{n="CreationTime";e={$_.CreationTime.ToUniversalTime().ToString("o")}}, @{n="ParentSnapshotId";e={if($_.ParentSnapshotId){[string]$_.ParentSnapshotId}else{$null}}}) } }
+                "VM_NICS" { @{ items = @(Get-VMNetworkAdapter -VMName * | Select-Object @{n="VMId";e={[string]$_.VMId}}, VMName, Name, SwitchName, MacAddress, Status, IPAddresses, IsLegacy) } }
+                "VM_VLANS" { @{ items = @(Get-VMNetworkAdapterVlan -VMName * | Select-Object @{n="VMId";e={[string]$_.VMId}}, @{n="OperationMode";e={[string]$_.OperationMode}}, AccessVlanId, NativeVlanId, AllowedVlanIdListString) } }
+                "VSWITCHES" { @{ items = @(Get-VMSwitch | Select-Object @{n="Id";e={[string]$_.Id}}, Name, @{n="SwitchType";e={[string]$_.SwitchType}}, NetAdapterInterfaceDescription, EmbeddedTeamingEnabled, IovEnabled, AllowManagementOS) } }
+                "VM_KVP" { @{ items = @(Get-VMIntegrationService -VMName * | Select-Object @{n="VMId";e={[string]$_.VMId}}, VMName, Name, Enabled, PrimaryStatusDescription) } }
+                "VM_SECURITY" { @{ items = @(Get-VM | Where-Object { $_.Generation -eq 2 } | ForEach-Object { $fw = Get-VMFirmware $_ -ErrorAction SilentlyContinue; $sec = Get-VMSecurity $_ -ErrorAction SilentlyContinue; [pscustomobject]@{ VMId = [string]$_.VMId; VMName = $_.Name; SecureBoot = [string]$fw.SecureBoot; TpmEnabled = [bool]$sec.TpmEnabled; Shielded = [bool]$sec.Shielded } }) } }
+                default { @{ items = @() } }
+            }
+        } -ArgumentList $key
+
+        Write-JsonUtf8 -Data $payload -Path (Join-Path $outDir $outFile)
+        $manifest.files += [pscustomobject]@{ file = $outFile; status = "ok" }
+        Write-Host "[OK]   $outFile"
+    } catch {
+        $statusStr = if ($optional) { "skipped_optional" } else { "warning_error" }
+        $manifest.files += [pscustomobject]@{ file = $outFile; status = $statusStr; detail = $_.Exception.Message }
+        Write-Host "[WARN] $outFile ($statusStr): $($_.Exception.Message)"
+    }
+}
+
+Write-JsonUtf8 -Data @{ collection_date_utc = (Get-Date).ToUniversalTime().ToString("o") } -Path (Join-Path $outDir "collection-date.json")
+Write-JsonUtf8 -Data $manifest -Path (Join-Path $outDir "collection_manifest.json")
+
+$zipPath = "$outDir.zip"
+Compress-Archive -Path (Join-Path $outDir "*") -DestinationPath $zipPath -Force
+Write-Host "[DONE] Archive ready: $zipPath"
+`,
+  };
+}
+
+function getHyperVWmiRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_hyperv_wmi.ps1',
+    content: `<#
+.SYNOPSIS
+Microsoft Hyper-V Native WMI / CIM Fallback Collector (root\\virtualization\\v2 & root\\MSCluster).
+Use when vmms.exe is active but the optional Hyper-V-PowerShell module was not installed.
+#>
+[CmdletBinding()]
+param(
+    [string]$ComputerName = $env:COMPUTERNAME,
+    [string]$CommandsFile = "hyperv_wmi_classes.txt",
+    [switch]$Test
+)
+
+$ErrorActionPreference = "Stop"
+
+if ($Test) {
+    $vms = @(Get-CimInstance -ComputerName $ComputerName -Namespace "root\\virtualization\\v2" -ClassName Msvm_ComputerSystem | Where-Object { $_.Caption -eq "Virtual Machine" })
+    Write-Host "[PASS] WMI root\\virtualization\\v2 accessible on $ComputerName (VMs=$($vms.Count))"
+    exit 0
+}
+
+$ts = (Get-Date).ToUniversalTime().ToString("yyyyMMdd_HHmmssZ")
+$outDir = Join-Path (Get-Location) ("hyperv_wmi_raw_" + $ComputerName + "_" + $ts)
+New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+
+foreach ($rawLine in (Get-Content -Path $CommandsFile)) {
+    $line = $rawLine.Trim()
+    if ([string]::IsNullOrWhiteSpace($line) -or $line.StartsWith("#")) { continue }
+    $parts = $line.Split("|")
+    $outFile = $parts[0]
+    $wmiQuery = $parts[1]
+    try {
+        $ns = if ($wmiQuery -match "MSCluster") { "root\\MSCluster" } else { "root\\virtualization\\v2" }
+        $rows = @(Get-CimInstance -ComputerName $ComputerName -Namespace $ns -Query $wmiQuery)
+        (@{ items = $rows } | ConvertTo-Json -Depth 4) | Set-Content -Path (Join-Path $outDir $outFile) -Encoding UTF8
+        Write-Host "[OK]   $outFile"
+    } catch {
+        Write-Host "[WARN] Skipped $outFile : $($_.Exception.Message)"
+    }
+}
+
+$zipPath = "$outDir.zip"
+Compress-Archive -Path (Join-Path $outDir "*") -DestinationPath $zipPath -Force
+Write-Host "[DONE] Archive ready: $zipPath"
+`,
+  };
+}
+
 function getCommvaultRestRunner(): { fileName: string; content: string } {
   return {
     fileName: 'collect_commvault_api.py',
@@ -6076,6 +7557,1410 @@ echo "[DONE] SYMAPI pack collected under $OUT_DIR"
   };
 }
 
+function getAristaEapiRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_arista_eapi.py',
+    content: `#!/usr/bin/env python3
+"""
+Arista 7000 Series (EOS) — Read-Only eAPI JSON-RPC Collector (HTTPS TCP 443)
+Stdlib only: executes read-only 'show' commands via POST /command-api.
+Emits collection_manifest.json (v1.0.0) + errors.log inside timestamped ZIP.
+"""
+import argparse
+import base64
+import datetime as dt
+import getpass
+import json
+import ssl
+import urllib.error
+import urllib.request
+import zipfile
+
+
+def rpc_call(url: str, auth_b64: str, cmd: str, ctx: ssl.SSLContext) -> dict:
+    payload = json.dumps({
+        "jsonrpc": "2.0",
+        "method": "runCmds",
+        "params": {"version": 1, "cmds": [cmd], "format": "json"},
+        "id": 1,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        method="POST",
+        headers={
+            "Authorization": f"Basic {auth_b64}",
+            "Content-Type": "application/json-rpc",
+        },
+    )
+    with urllib.request.urlopen(req, context=ctx, timeout=30) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Arista EOS Read-Only eAPI Collector")
+    ap.add_argument("--host", required=True, help="Switch Mgmt IP or FQDN")
+    ap.add_argument("--port", type=int, default=443)
+    ap.add_argument("--user", default="collector_ro")
+    ap.add_argument("--commands", default="arista_commands.txt")
+    ap.add_argument("--insecure", action="store_true")
+    ap.add_argument("--test", action="store_true", help="Pre-assessment probe: run show version only")
+    args = ap.parse_args()
+
+    password = getpass.getpass(f"Password for {args.user}@{args.host}: ")
+    auth_b64 = base64.b64encode(f"{args.user}:{password}".encode("utf-8")).decode("ascii")
+    ctx = ssl._create_unverified_context() if args.insecure else ssl.create_default_context()
+    url = f"https://{args.host}:{args.port}/command-api"
+
+    if args.test:
+        res = rpc_call(url, auth_b64, "show version", ctx)
+        info = (res.get("result") or [{}])[0]
+        print(f"[TEST OK] {info.get('modelName')} EOS {info.get('version')} (SN {info.get('serialNumber')})")
+        return
+
+    ts = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    files_out = {
+        "collection-date.json": json.dumps({"collected_at_utc": ts, "host": args.host, "method": "arista_eapi"}, indent=2)
+    }
+    manifest_items = []
+    err_lines = []
+
+    with open(args.commands, "r", encoding="utf-8") as fh:
+        for line in fh:
+            raw = line.strip()
+            if not raw or raw.startswith("#"):
+                continue
+            parts = raw.split("|")
+            out_file, cmd = parts[0].strip(), parts[1].strip()
+            optional = len(parts) > 2 and parts[2].strip().lower() == "true"
+            try:
+                res = rpc_call(url, auth_b64, cmd, ctx)
+                if "error" in res:
+                    msg = str(res["error"])
+                    status = "unsupported" if optional else "error"
+                    manifest_items.append({"id": out_file, "outputFile": out_file, "endpointOrCommand": cmd, "category": "network", "permissionTier": "least_readonly", "status": status, "httpStatusOrExitCode": 200, "bytes": 0, "error": msg[:200]})
+                    err_lines.append(f"[{ts}] {status} {out_file}: {msg[:200]}")
+                    continue
+                body = json.dumps(res, indent=2)
+                files_out[out_file] = body
+                manifest_items.append({"id": out_file, "outputFile": out_file, "endpointOrCommand": cmd, "category": "network", "permissionTier": "least_readonly", "status": "ok", "httpStatusOrExitCode": 200, "bytes": len(body.encode("utf-8"))})
+            except urllib.error.HTTPError as exc:
+                status = "access_denied" if exc.code in (401, 403) else ("unsupported" if exc.code in (404, 405) else "error")
+                manifest_items.append({"id": out_file, "outputFile": out_file, "endpointOrCommand": cmd, "category": "network", "permissionTier": "least_readonly", "status": status, "httpStatusOrExitCode": exc.code, "bytes": 0, "error": f"HTTP {exc.code}"})
+                err_lines.append(f"[{ts}] HTTP {exc.code} {out_file}: {cmd}")
+
+    manifest = {
+        "schemaVersion": "1.0.0",
+        "generatedBy": "InfraBlueprint",
+        "collectedAtUtc": ts,
+        "deviceId": "arista-7000-eos",
+        "deviceName": "Arista Networks 7000 Series (EOS)",
+        "modelTier": "EOS Switch",
+        "osVersion": "EOS 4.x",
+        "collectionMethod": "arista_eapi",
+        "activePurpose": "eAPI Collection",
+        "activePermissionTier": "least_readonly",
+        "requiredPermissions": ["network-operator"],
+        "totals": {
+            "expected": len(manifest_items),
+            "ok": sum(1 for x in manifest_items if x["status"] == "ok"),
+            "emptyOk": 0,
+            "accessDenied": sum(1 for x in manifest_items if x["status"] == "access_denied"),
+            "unsupported": sum(1 for x in manifest_items if x["status"] == "unsupported"),
+            "error": sum(1 for x in manifest_items if x["status"] == "error"),
+            "skipped": 0,
+        },
+        "files": manifest_items,
+        "errorLogFile": "errors.log",
+    }
+    files_out["collection_manifest.json"] = json.dumps(manifest, indent=2)
+    files_out["errors.log"] = "\\n".join(err_lines) + "\\n"
+    zip_name = f"arista_eos_raw_{args.host}_{ts.replace(':', '')}.zip"
+    with zipfile.ZipFile(zip_name, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for fname, content in files_out.items():
+            zf.writestr(fname, content)
+    print(f"[DONE] Bundle written: {zip_name} ({len(files_out)} files)")
+
+
+if __name__ == "__main__":
+    main()
+`,
+  };
+}
+
+function getAristaSshRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_arista_ssh.sh',
+    content: `#!/usr/bin/env bash
+# Arista 7000 Series (EOS) — Read-Only SSH CLI Fallback (terminal length 0 + | json)
+set -euo pipefail
+HOST=""
+USER="collector_ro"
+CMD_FILE="arista_cli_commands.txt"
+TEST_ONLY=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --host) HOST="$2"; shift 2 ;;
+    --user) USER="$2"; shift 2 ;;
+    --commands) CMD_FILE="$2"; shift 2 ;;
+    --test) TEST_ONLY=1; shift ;;
+    *) echo "Unknown flag: $1" >&2; exit 1 ;;
+  esac
+done
+
+[[ -z "$HOST" ]] && { echo "Usage: $0 --host <SWITCH_IP> [--user collector_ro] [--test]" >&2; exit 1; }
+if [[ "$TEST_ONLY" -eq 1 ]]; then
+  ssh -o BatchMode=no "$USER@$HOST" "terminal length 0; show version | json"
+  exit 0
+fi
+
+TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+OUT_DIR="arista_ssh_\${HOST}_\${TS//:/}"
+mkdir -p "$OUT_DIR"
+printf '{"collected_at_utc":"%s","host":"%s","method":"ssh_cli"}\n' "$TS" "$HOST" > "$OUT_DIR/collection-date.json"
+: > "$OUT_DIR/errors.log"
+
+while IFS='|' read -r OUT_FILE SHOW_CMD; do
+  [[ -z "\${OUT_FILE// }" || "$OUT_FILE" == \#* ]] && continue
+  if ! ssh -n "$USER@$HOST" "terminal length 0; \${SHOW_CMD} | json" > "$OUT_DIR/$OUT_FILE" 2>>"$OUT_DIR/errors.log"; then
+    echo "[$TS] ERROR $OUT_FILE ($SHOW_CMD)" >> "$OUT_DIR/errors.log"
+  fi
+done < "$CMD_FILE"
+
+zip -r "\${OUT_DIR}.zip" "$OUT_DIR" >/dev/null 2>&1 || tar -czf "\${OUT_DIR}.tar.gz" "$OUT_DIR"
+echo "[DONE] Collected to $OUT_DIR"
+`,
+  };
+}
+
+function getAoscxRestRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_aoscx_api.py',
+    content: `#!/usr/bin/env python3
+"""
+HPE Aruba CX (AOS-CX) — Read-Only REST API Collector (/rest/v10.09, Group: auditors)
+Stdlib only: CookieJar session auth + mandatory POST /rest/v10.09/logout in finally:.
+"""
+import argparse
+import datetime as dt
+import getpass
+import http.cookiejar
+import json
+import ssl
+import urllib.error
+import urllib.parse
+import urllib.request
+import zipfile
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="HPE Aruba CX REST API Collector")
+    ap.add_argument("--host", required=True, help="Switch Mgmt IP or FQDN")
+    ap.add_argument("--port", type=int, default=443)
+    ap.add_argument("--user", default="collector_ro")
+    ap.add_argument("--endpoints", default="aoscx_endpoints.txt")
+    ap.add_argument("--insecure", action="store_true")
+    ap.add_argument("--test", action="store_true", help="Login, probe /rest/v10.09/system, and logout cleanly")
+    args = ap.parse_args()
+
+    password = getpass.getpass(f"Password for {args.user}@{args.host}: ")
+    ctx = ssl._create_unverified_context() if args.insecure else ssl.create_default_context()
+    cj = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(
+        urllib.request.HTTPCookieProcessor(cj),
+        urllib.request.HTTPSHandler(context=ctx),
+    )
+    base = f"https://{args.host}:{args.port}"
+    login_data = urllib.parse.urlencode({"username": args.user, "password": password}).encode("utf-8")
+    opener.open(urllib.request.Request(f"{base}/rest/v10.09/login", data=login_data, method="POST"), timeout=20)
+
+    try:
+        if args.test:
+            with opener.open(f"{base}/rest/v10.09/system?depth=1", timeout=20) as resp:
+                sys_obj = json.loads(resp.read().decode("utf-8"))
+            print(f"[TEST OK] {sys_obj.get('hostname')} AOS-CX {sys_obj.get('software_version')}")
+            return
+
+        ts = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        files_out = {
+            "collection-date.json": json.dumps({"collected_at_utc": ts, "host": args.host, "method": "aoscx_rest"}, indent=2)
+        }
+        manifest_items = []
+        err_lines = []
+
+        with open(args.endpoints, "r", encoding="utf-8") as fh:
+            for line in fh:
+                raw = line.strip()
+                if not raw or raw.startswith("#"):
+                    continue
+                parts = raw.split("|")
+                out_file, path = parts[0].strip(), parts[1].strip()
+                optional = len(parts) > 2 and parts[2].strip().lower() == "true"
+                try:
+                    with opener.open(f"{base}{path}", timeout=30) as resp:
+                        text = resp.read().decode("utf-8")
+                    files_out[out_file] = text
+                    manifest_items.append({"id": out_file, "outputFile": out_file, "endpointOrCommand": f"GET {path}", "category": "network", "permissionTier": "least_readonly", "status": "ok", "httpStatusOrExitCode": 200, "bytes": len(text.encode("utf-8"))})
+                except urllib.error.HTTPError as exc:
+                    status = "access_denied" if exc.code in (401, 403) else ("unsupported" if exc.code == 404 or optional else "error")
+                    manifest_items.append({"id": out_file, "outputFile": out_file, "endpointOrCommand": f"GET {path}", "category": "network", "permissionTier": "least_readonly", "status": status, "httpStatusOrExitCode": exc.code, "bytes": 0, "error": f"HTTP {exc.code}"})
+                    err_lines.append(f"[{ts}] HTTP {exc.code} {out_file} ({path})")
+
+        manifest = {
+            "schemaVersion": "1.0.0",
+            "generatedBy": "InfraBlueprint",
+            "collectedAtUtc": ts,
+            "deviceId": "hpe-aruba-cx-aoscx",
+            "deviceName": "HPE Aruba CX Switches (AOS-CX)",
+            "modelTier": "AOS-CX Switch",
+            "osVersion": "AOS-CX 10.x",
+            "collectionMethod": "aoscx_rest",
+            "activePurpose": "AOS-CX REST Collection",
+            "activePermissionTier": "least_readonly",
+            "requiredPermissions": ["auditors"],
+            "totals": {
+                "expected": len(manifest_items),
+                "ok": sum(1 for x in manifest_items if x["status"] == "ok"),
+                "emptyOk": 0,
+                "accessDenied": sum(1 for x in manifest_items if x["status"] == "access_denied"),
+                "unsupported": sum(1 for x in manifest_items if x["status"] == "unsupported"),
+                "error": sum(1 for x in manifest_items if x["status"] == "error"),
+                "skipped": 0,
+            },
+            "files": manifest_items,
+            "errorLogFile": "errors.log",
+        }
+        files_out["collection_manifest.json"] = json.dumps(manifest, indent=2)
+        files_out["errors.log"] = "\\n".join(err_lines) + "\\n"
+        zip_name = f"hpe_aruba_cx_raw_{args.host}_{ts.replace(':', '')}.zip"
+        with zipfile.ZipFile(zip_name, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for fname, content in files_out.items():
+                zf.writestr(fname, content)
+        print(f"[DONE] Bundle written: {zip_name} ({len(files_out)} files)")
+    finally:
+        try:
+            opener.open(urllib.request.Request(f"{base}/rest/v10.09/logout", data=b"", method="POST"), timeout=10)
+        except Exception:
+            pass
+
+
+if __name__ == "__main__":
+    main()
+`,
+  };
+}
+
+function getAoscxSshRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_aoscx_ssh.sh',
+    content: `#!/usr/bin/env bash
+# HPE Aruba CX (AOS-CX) — Read-Only SSH CLI Fallback (always sends 'no page')
+set -euo pipefail
+HOST=""
+USER="collector_ro"
+CMD_FILE="aoscx_cli_commands.txt"
+TEST_ONLY=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --host) HOST="$2"; shift 2 ;;
+    --user) USER="$2"; shift 2 ;;
+    --commands) CMD_FILE="$2"; shift 2 ;;
+    --test) TEST_ONLY=1; shift ;;
+    *) echo "Unknown flag: $1" >&2; exit 1 ;;
+  esac
+done
+
+[[ -z "$HOST" ]] && { echo "Usage: $0 --host <SWITCH_IP> [--user collector_ro] [--test]" >&2; exit 1; }
+if [[ "$TEST_ONLY" -eq 1 ]]; then
+  ssh -o BatchMode=no "$USER@$HOST" "no page; show version"
+  exit 0
+fi
+
+TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+OUT_DIR="aoscx_ssh_\${HOST}_\${TS//:/}"
+mkdir -p "$OUT_DIR"
+printf '{"collected_at_utc":"%s","host":"%s","method":"ssh_cli"}\n' "$TS" "$HOST" > "$OUT_DIR/collection-date.json"
+: > "$OUT_DIR/errors.log"
+
+while IFS='|' read -r OUT_FILE SHOW_CMD; do
+  [[ -z "\${OUT_FILE// }" || "$OUT_FILE" == \#* ]] && continue
+  if ! ssh -n "$USER@$HOST" "no page; \${SHOW_CMD}" > "$OUT_DIR/$OUT_FILE" 2>>"$OUT_DIR/errors.log"; then
+    echo "[$TS] ERROR $OUT_FILE ($SHOW_CMD)" >> "$OUT_DIR/errors.log"
+  fi
+done < "$CMD_FILE"
+
+zip -r "\${OUT_DIR}.zip" "$OUT_DIR" >/dev/null 2>&1 || tar -czf "\${OUT_DIR}.tar.gz" "$OUT_DIR"
+echo "[DONE] Collected to $OUT_DIR"
+`,
+  };
+}
+
+function getPanosApiRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_panos_api.py',
+    content: `#!/usr/bin/env python3
+"""
+Palo Alto Networks PAN-OS — Hybrid XML Operational + REST Config API Collector
+Strictly passes API Key in X-PAN-KEY header (NEVER ?key= in URL).
+Auto-detects sw-version major.minor from system_info.xml and replaces {VER} in REST URIs.
+"""
+import argparse
+import datetime as dt
+import getpass
+import json
+import os
+import ssl
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+import zipfile
+
+
+def http_get(url: str, api_key: str, ctx: ssl.SSLContext) -> str:
+    req = urllib.request.Request(url, headers={"X-PAN-KEY": api_key})
+    with urllib.request.urlopen(req, context=ctx, timeout=45) as resp:
+        return resp.read().decode("utf-8", errors="replace")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Palo Alto PAN-OS Read-Only Hybrid Collector")
+    ap.add_argument("--host", required=True, help="Firewall Mgmt IP or FQDN")
+    ap.add_argument("--port", type=int, default=443)
+    ap.add_argument("--endpoints", default="panos_endpoints.txt")
+    ap.add_argument("--insecure", action="store_true")
+    ap.add_argument("--test", action="store_true", help="Probe XML API system info & detect {VER}")
+    args = ap.parse_args()
+
+    api_key = os.environ.get("PANOS_API_KEY") or getpass.getpass("PAN-OS API Key (X-PAN-KEY): ")
+    ctx = ssl._create_unverified_context() if args.insecure else ssl.create_default_context()
+    base = f"https://{args.host}:{args.port}"
+
+    sys_xml = http_get(f"{base}/api/?type=op&cmd=%3Cshow%3E%3Csystem%3E%3Cinfo/%3E%3C/system%3E%3C/show%3E", api_key, ctx)
+    root = ET.fromstring(sys_xml)
+    sw_ver = root.findtext(".//sw-version") or "11.2.0"
+    ver_mm = ".".join(sw_ver.split(".")[:2])
+    if args.test:
+        print(f"[TEST OK] {root.findtext('.//hostname')} {root.findtext('.//model')} PAN-OS {sw_ver} (REST v{ver_mm})")
+        return
+
+    ts = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    files_out = {
+        "collection-date.json": json.dumps({"collected_at_utc": ts, "host": args.host, "sw_version": sw_ver, "method": "panos_api"}, indent=2)
+    }
+    manifest_items = []
+    err_lines = []
+
+    with open(args.endpoints, "r", encoding="utf-8") as fh:
+        for line in fh:
+            raw = line.strip()
+            if not raw or raw.startswith("#"):
+                continue
+            parts = raw.split("|")
+            if len(parts) < 3:
+                continue
+            api_kind, out_file, target = parts[0].strip(), parts[1].strip(), parts[2].strip()
+            optional = len(parts) > 3 and parts[3].strip().lower() == "true"
+            url = (
+                f"{base}/api/?type=op&cmd={urllib.parse.quote(target)}"
+                if api_kind == "xml_op"
+                else f"{base}{target.replace('{VER}', ver_mm)}"
+            )
+            try:
+                text = sys_xml if out_file == "system_info.xml" else http_get(url, api_key, ctx)
+                files_out[out_file] = text
+                manifest_items.append({"id": out_file, "outputFile": out_file, "endpointOrCommand": target, "category": "security", "permissionTier": "least_readonly", "status": "ok", "httpStatusOrExitCode": 200, "bytes": len(text.encode("utf-8"))})
+            except urllib.error.HTTPError as exc:
+                status = "access_denied" if exc.code in (401, 403) else ("unsupported" if optional else "error")
+                manifest_items.append({"id": out_file, "outputFile": out_file, "endpointOrCommand": target, "category": "security", "permissionTier": "least_readonly", "status": status, "httpStatusOrExitCode": exc.code, "bytes": 0, "error": f"HTTP {exc.code}"})
+                err_lines.append(f"[{ts}] HTTP {exc.code} {out_file} ({target})")
+
+    manifest = {
+        "schemaVersion": "1.0.0",
+        "generatedBy": "InfraBlueprint",
+        "collectedAtUtc": ts,
+        "deviceId": "palo-alto-panos",
+        "deviceName": "Palo Alto Networks PAN-OS NGFW",
+        "modelTier": "PA / VM-Series",
+        "osVersion": sw_ver,
+        "collectionMethod": "panos_api",
+        "activePurpose": "Hybrid XML+REST Collection",
+        "activePermissionTier": "least_readonly",
+        "requiredPermissions": ["CollectorRO (XML op/config RO + REST RO)"],
+        "totals": {
+            "expected": len(manifest_items),
+            "ok": sum(1 for x in manifest_items if x["status"] == "ok"),
+            "emptyOk": 0,
+            "accessDenied": sum(1 for x in manifest_items if x["status"] == "access_denied"),
+            "unsupported": sum(1 for x in manifest_items if x["status"] == "unsupported"),
+            "error": sum(1 for x in manifest_items if x["status"] == "error"),
+            "skipped": 0,
+        },
+        "files": manifest_items,
+        "errorLogFile": "errors.log",
+    }
+    files_out["collection_manifest.json"] = json.dumps(manifest, indent=2)
+    files_out["errors.log"] = "\\n".join(err_lines) + "\\n"
+    zip_name = f"paloalto_panos_raw_{args.host}_{ts.replace(':', '')}.zip"
+    with zipfile.ZipFile(zip_name, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for fname, content in files_out.items():
+            zf.writestr(fname, content)
+    print(f"[DONE] Bundle written: {zip_name} ({len(files_out)} files)")
+
+
+if __name__ == "__main__":
+    main()
+`,
+  };
+}
+
+function getPanosSshRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_panos_ssh.sh',
+    content: `#!/usr/bin/env bash
+# Palo Alto Networks PAN-OS — Read-Only SSH CLI Fallback (always sends 'set cli pager off')
+set -euo pipefail
+HOST=""
+USER="collector_ro"
+CMD_FILE="panos_cli_commands.txt"
+TEST_ONLY=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --host) HOST="$2"; shift 2 ;;
+    --user) USER="$2"; shift 2 ;;
+    --commands) CMD_FILE="$2"; shift 2 ;;
+    --test) TEST_ONLY=1; shift ;;
+    *) echo "Unknown flag: $1" >&2; exit 1 ;;
+  esac
+done
+
+[[ -z "$HOST" ]] && { echo "Usage: $0 --host <FW_IP> [--user collector_ro] [--test]" >&2; exit 1; }
+if [[ "$TEST_ONLY" -eq 1 ]]; then
+  ssh -o BatchMode=no "$USER@$HOST" "set cli pager off; show system info"
+  exit 0
+fi
+
+TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+OUT_DIR="panos_ssh_\${HOST}_\${TS//:/}"
+mkdir -p "$OUT_DIR"
+printf '{"collected_at_utc":"%s","host":"%s","method":"ssh_cli"}\n' "$TS" "$HOST" > "$OUT_DIR/collection-date.json"
+: > "$OUT_DIR/errors.log"
+
+while IFS='|' read -r OUT_FILE SHOW_CMD; do
+  [[ -z "\${OUT_FILE// }" || "$OUT_FILE" == \#* ]] && continue
+  if ! ssh -n "$USER@$HOST" "set cli pager off; \${SHOW_CMD}" > "$OUT_DIR/$OUT_FILE" 2>>"$OUT_DIR/errors.log"; then
+    echo "[$TS] ERROR $OUT_FILE ($SHOW_CMD)" >> "$OUT_DIR/errors.log"
+  fi
+done < "$CMD_FILE"
+
+zip -r "\${OUT_DIR}.zip" "$OUT_DIR" >/dev/null 2>&1 || tar -czf "\${OUT_DIR}.tar.gz" "$OUT_DIR"
+echo "[DONE] Collected to $OUT_DIR"
+`,
+  };
+}
+
+function getFortiGateApiRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_fortigate_api.py',
+    content: `#!/usr/bin/env python3
+"""
+Fortinet FortiGate (FortiOS 7.x / 6.x) — Read-Only REST API v2 Collector
+Stdlib only: Authorization: Bearer <TOKEN> header ONLY (never ?access_token= in URL).
+Uses ?vdom=* for multi-VDOM completeness and writes collection_manifest.json + errors.log.
+"""
+import argparse
+import datetime as dt
+import getpass
+import json
+import os
+import ssl
+import urllib.error
+import urllib.request
+import zipfile
+
+
+def api_get(url: str, token: str, ctx: ssl.SSLContext) -> str:
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Accept": "application/json",
+        },
+    )
+    with urllib.request.urlopen(req, context=ctx, timeout=30) as resp:
+        return resp.read().decode("utf-8", errors="replace")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="FortiGate FortiOS REST API v2 Read-Only Collector")
+    ap.add_argument("--host", required=True, help="FortiGate Mgmt IP or FQDN")
+    ap.add_argument("--port", type=int, default=443, help="HTTPS admin port (default 443, e.g. 8443)")
+    ap.add_argument("--endpoints", default="fortigate_endpoints.txt")
+    ap.add_argument("--insecure", action="store_true")
+    ap.add_argument("--test", action="store_true", help="Pre-assessment probe: /api/v2/monitor/system/status")
+    args = ap.parse_args()
+
+    token = os.environ.get("FORTIGATE_API_TOKEN") or getpass.getpass("FortiOS REST API Bearer Token: ")
+    ctx = ssl._create_unverified_context() if args.insecure else ssl.create_default_context()
+    base = f"https://{args.host}:{args.port}"
+
+    if args.test:
+        data = json.loads(api_get(f"{base}/api/v2/monitor/system/status", token, ctx))
+        res = data.get("results", {})
+        print(f"[TEST OK] {res.get('hostname')} {res.get('model_number')} {data.get('version')} (SN {data.get('serial')})")
+        return
+
+    ts = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    files_out = {
+        "collection-date.json": json.dumps({"collected_at_utc": ts, "host": args.host, "port": args.port, "method": "fortios_rest"}, indent=2)
+    }
+    manifest_items = []
+    err_lines = []
+
+    with open(args.endpoints, "r", encoding="utf-8") as fh:
+        for line in fh:
+            raw = line.strip()
+            if not raw or raw.startswith("#"):
+                continue
+            parts = raw.split("|")
+            out_file, path = parts[0].strip(), parts[1].strip()
+            optional = len(parts) > 2 and parts[2].strip().lower() == "true"
+            try:
+                body = api_get(f"{base}{path}", token, ctx)
+                files_out[out_file] = body
+                manifest_items.append({"id": out_file, "outputFile": out_file, "endpointOrCommand": f"GET {path}", "category": "security", "permissionTier": "least_readonly", "status": "ok", "httpStatusOrExitCode": 200, "bytes": len(body.encode("utf-8"))})
+            except urllib.error.HTTPError as exc:
+                status = "access_denied" if exc.code in (401, 403) else ("unsupported" if exc.code == 404 or optional else "error")
+                manifest_items.append({"id": out_file, "outputFile": out_file, "endpointOrCommand": f"GET {path}", "category": "security", "permissionTier": "least_readonly", "status": status, "httpStatusOrExitCode": exc.code, "bytes": 0, "error": f"HTTP {exc.code}"})
+                err_lines.append(f"[{ts}] HTTP {exc.code} {out_file} ({path})")
+
+    manifest = {
+        "schemaVersion": "1.0.0",
+        "generatedBy": "InfraBlueprint",
+        "collectedAtUtc": ts,
+        "deviceId": "fortinet-fortigate-fortios",
+        "deviceName": "Fortinet FortiGate NGFW (FortiOS)",
+        "modelTier": "FortiGate",
+        "osVersion": "FortiOS 7.x",
+        "collectionMethod": "fortios_rest",
+        "activePurpose": "FortiOS REST v2 Collection",
+        "activePermissionTier": "least_readonly",
+        "requiredPermissions": ["CollectorRO_Profile (Read-Only REST API Admin)"],
+        "totals": {
+            "expected": len(manifest_items),
+            "ok": sum(1 for x in manifest_items if x["status"] == "ok"),
+            "emptyOk": 0,
+            "accessDenied": sum(1 for x in manifest_items if x["status"] == "access_denied"),
+            "unsupported": sum(1 for x in manifest_items if x["status"] == "unsupported"),
+            "error": sum(1 for x in manifest_items if x["status"] == "error"),
+            "skipped": 0,
+        },
+        "files": manifest_items,
+        "errorLogFile": "errors.log",
+    }
+    files_out["collection_manifest.json"] = json.dumps(manifest, indent=2)
+    files_out["errors.log"] = "\\n".join(err_lines) + "\\n"
+    zip_name = f"fortinet_fortigate_raw_{args.host}_{ts.replace(':', '')}.zip"
+    with zipfile.ZipFile(zip_name, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for fname, content in files_out.items():
+            zf.writestr(fname, content)
+    print(f"[DONE] Bundle written: {zip_name} ({len(files_out)} files)")
+
+
+if __name__ == "__main__":
+    main()
+`,
+  };
+}
+
+function getFortiGateSshRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_fortigate_ssh.sh',
+    content: `#!/usr/bin/env bash
+# Fortinet FortiGate (FortiOS) — Read-Only SSH CLI Fallback
+set -euo pipefail
+HOST=""
+USER="collector_ro"
+CMD_FILE="fortigate_cli_commands.txt"
+TEST_ONLY=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --host) HOST="$2"; shift 2 ;;
+    --user) USER="$2"; shift 2 ;;
+    --commands) CMD_FILE="$2"; shift 2 ;;
+    --test) TEST_ONLY=1; shift ;;
+    *) echo "Unknown flag: $1" >&2; exit 1 ;;
+  esac
+done
+
+[[ -z "$HOST" ]] && { echo "Usage: $0 --host <FG_IP> [--user collector_ro] [--test]" >&2; exit 1; }
+if [[ "$TEST_ONLY" -eq 1 ]]; then
+  ssh -o BatchMode=no "$USER@$HOST" "get system status"
+  exit 0
+fi
+
+TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+OUT_DIR="fortigate_ssh_\${HOST}_\${TS//:/}"
+mkdir -p "$OUT_DIR"
+printf '{"collected_at_utc":"%s","host":"%s","method":"ssh_cli"}\n' "$TS" "$HOST" > "$OUT_DIR/collection-date.json"
+: > "$OUT_DIR/errors.log"
+
+while IFS='|' read -r OUT_FILE CLI_CMD; do
+  [[ -z "\${OUT_FILE// }" || "$OUT_FILE" == \#* ]] && continue
+  if ! ssh -n "$USER@$HOST" "$CLI_CMD" > "$OUT_DIR/$OUT_FILE" 2>>"$OUT_DIR/errors.log"; then
+    echo "[$TS] ERROR $OUT_FILE ($CLI_CMD)" >> "$OUT_DIR/errors.log"
+  fi
+done < "$CMD_FILE"
+
+zip -r "\${OUT_DIR}.zip" "$OUT_DIR" >/dev/null 2>&1 || tar -czf "\${OUT_DIR}.tar.gz" "$OUT_DIR"
+echo "[DONE] Collected to $OUT_DIR"
+`,
+  };
+}
+
+function getF5ApiRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_f5_api.py',
+    content: `#!/usr/bin/env python3
+"""
+F5 BIG-IP (TMOS) — Read-Only iControl REST API Collector (HTTPS TCP 443 · Auditor role)
+Stdlib only: authenticates via POST /mgmt/shared/authn/login -> X-F5-Auth-Token,
+revokes token via DELETE /mgmt/shared/authz/tokens/<token> in finally:, emits manifest + ZIP.
+"""
+import argparse
+import datetime as dt
+import getpass
+import json
+import ssl
+import urllib.error
+import urllib.request
+import zipfile
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="F5 BIG-IP iControl REST Collector")
+    ap.add_argument("--host", required=True, help="BIG-IP Mgmt IP or FQDN")
+    ap.add_argument("--port", type=int, default=443)
+    ap.add_argument("--user", default="collector_ro")
+    ap.add_argument("--endpoints", default="f5_endpoints.txt")
+    ap.add_argument("--insecure", action="store_true")
+    ap.add_argument("--test", action="store_true", help="Acquire X-F5-Auth-Token, query sys/version, delete token")
+    args = ap.parse_args()
+
+    password = getpass.getpass(f"Password for {args.user}@{args.host}: ")
+    ctx = ssl._create_unverified_context() if args.insecure else ssl.create_default_context()
+    base = f"https://{args.host}:{args.port}"
+
+    auth_payload = json.dumps({"username": args.user, "password": password, "loginProviderName": "tmos"}).encode("utf-8")
+    auth_req = urllib.request.Request(f"{base}/mgmt/shared/authn/login", data=auth_payload, method="POST", headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(auth_req, context=ctx, timeout=20) as resp:
+        token = json.loads(resp.read().decode("utf-8"))["token"]["token"]
+
+    try:
+        if args.test:
+            req = urllib.request.Request(f"{base}/mgmt/tm/sys/version", headers={"X-F5-Auth-Token": token})
+            with urllib.request.urlopen(req, context=ctx, timeout=20) as resp:
+                print("[TEST OK] /mgmt/tm/sys/version returned HTTP 200 (" + str(len(resp.read())) + " bytes)")
+            return
+
+        ts = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        files_out = {
+            "collection-date.json": json.dumps({"collected_at_utc": ts, "host": args.host, "method": "f5_icontrol_rest"}, indent=2)
+        }
+        manifest_items = []
+        err_lines = []
+
+        with open(args.endpoints, "r", encoding="utf-8") as fh:
+            for line in fh:
+                raw = line.strip()
+                if not raw or raw.startswith("#"):
+                    continue
+                parts = raw.split("|")
+                out_file, path = parts[0].strip(), parts[1].strip()
+                optional = len(parts) > 2 and parts[2].strip().lower() == "true"
+                try:
+                    req = urllib.request.Request(f"{base}{path}", headers={"X-F5-Auth-Token": token})
+                    with urllib.request.urlopen(req, context=ctx, timeout=45) as resp:
+                        text = resp.read().decode("utf-8", errors="replace")
+                    files_out[out_file] = text
+                    manifest_items.append({"id": out_file, "outputFile": out_file, "endpointOrCommand": f"GET {path}", "category": "network", "permissionTier": "least_readonly", "status": "ok", "httpStatusOrExitCode": 200, "bytes": len(text.encode("utf-8"))})
+                except urllib.error.HTTPError as exc:
+                    status = "access_denied" if exc.code in (401, 403) else ("unsupported" if exc.code == 404 or optional else "error")
+                    manifest_items.append({"id": out_file, "outputFile": out_file, "endpointOrCommand": f"GET {path}", "category": "network", "permissionTier": "least_readonly", "status": status, "httpStatusOrExitCode": exc.code, "bytes": 0, "error": f"HTTP {exc.code}"})
+                    err_lines.append(f"[{ts}] HTTP {exc.code} {out_file} ({path})")
+
+        manifest = {
+            "schemaVersion": "1.0.0",
+            "generatedBy": "InfraBlueprint",
+            "collectedAtUtc": ts,
+            "deviceId": "f5-bigip-tmos",
+            "deviceName": "F5 BIG-IP (LTM / DNS — TMOS)",
+            "modelTier": "BIG-IP",
+            "osVersion": "TMOS 17.x",
+            "collectionMethod": "f5_icontrol_rest",
+            "activePurpose": "iControl REST Collection",
+            "activePermissionTier": "least_readonly",
+            "requiredPermissions": ["Auditor (partition-access: all-partitions)"],
+            "totals": {
+                "expected": len(manifest_items),
+                "ok": sum(1 for x in manifest_items if x["status"] == "ok"),
+                "emptyOk": 0,
+                "accessDenied": sum(1 for x in manifest_items if x["status"] == "access_denied"),
+                "unsupported": sum(1 for x in manifest_items if x["status"] == "unsupported"),
+                "error": sum(1 for x in manifest_items if x["status"] == "error"),
+                "skipped": 0,
+            },
+            "files": manifest_items,
+            "errorLogFile": "errors.log",
+        }
+        files_out["collection_manifest.json"] = json.dumps(manifest, indent=2)
+        files_out["errors.log"] = "\\n".join(err_lines) + "\\n"
+        zip_name = f"f5_bigip_raw_{args.host}_{ts.replace(':', '')}.zip"
+        with zipfile.ZipFile(zip_name, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for fname, content in files_out.items():
+                zf.writestr(fname, content)
+        print(f"[DONE] Bundle written: {zip_name} ({len(files_out)} files)")
+    finally:
+        try:
+            del_req = urllib.request.Request(f"{base}/mgmt/shared/authz/tokens/{token}", method="DELETE", headers={"X-F5-Auth-Token": token})
+            urllib.request.urlopen(del_req, context=ctx, timeout=10)
+        except Exception:
+            pass
+
+
+if __name__ == "__main__":
+    main()
+`,
+  };
+}
+
+function getF5TmshRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_f5_tmsh.sh',
+    content: `#!/usr/bin/env bash
+# F5 BIG-IP (TMOS) — Read-Only SSH tmsh CLI Fallback (Auditor role)
+set -euo pipefail
+HOST=""
+USER="collector_ro"
+CMD_FILE="f5_tmsh_commands.txt"
+TEST_ONLY=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --host) HOST="$2"; shift 2 ;;
+    --user) USER="$2"; shift 2 ;;
+    --commands) CMD_FILE="$2"; shift 2 ;;
+    --test) TEST_ONLY=1; shift ;;
+    *) echo "Unknown flag: $1" >&2; exit 1 ;;
+  esac
+done
+
+[[ -z "$HOST" ]] && { echo "Usage: $0 --host <BIGIP_IP> [--user collector_ro] [--test]" >&2; exit 1; }
+if [[ "$TEST_ONLY" -eq 1 ]]; then
+  ssh -o BatchMode=no "$USER@$HOST" "tmsh -q -c 'show sys version'"
+  exit 0
+fi
+
+TS="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+OUT_DIR="f5_tmsh_\${HOST}_\${TS//:/}"
+mkdir -p "$OUT_DIR"
+printf '{"collected_at_utc":"%s","host":"%s","method":"ssh_cli"}\n' "$TS" "$HOST" > "$OUT_DIR/collection-date.json"
+: > "$OUT_DIR/errors.log"
+
+while IFS='|' read -r OUT_FILE TMSH_CMD; do
+  [[ -z "\${OUT_FILE// }" || "$OUT_FILE" == \#* ]] && continue
+  if ! ssh -n "$USER@$HOST" "tmsh -q -c '\${TMSH_CMD}'" > "$OUT_DIR/$OUT_FILE" 2>>"$OUT_DIR/errors.log"; then
+    echo "[$TS] ERROR $OUT_FILE ($TMSH_CMD)" >> "$OUT_DIR/errors.log"
+  fi
+done < "$CMD_FILE"
+
+zip -r "\${OUT_DIR}.zip" "$OUT_DIR" >/dev/null 2>&1 || tar -czf "\${OUT_DIR}.tar.gz" "$OUT_DIR"
+echo "[DONE] Collected to $OUT_DIR"
+`,
+  };
+}
+
+function getAdPsRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_ad_ps.ps1',
+    content: `<#
+.SYNOPSIS
+  Active Directory Domain Services (AD DS) — Read-Only PowerShell Collector (ADWS TCP 9389)
+.DESCRIPTION
+  Runs with standard Domain User privileges. Uses explicit -Properties, -ResultPageSize 1000 -ResultSetSize $null,
+  ISO-8601 UTC timestamps, recursive Tier-0 group loop, and emits collection_manifest.json + ZIP.
+#>
+param(
+  [string]$Server = "",
+  [string]$CommandsFile = "ad_commands.txt",
+  [switch]$Test
+)
+
+$ErrorActionPreference = "Stop"
+Import-Module ActiveDirectory
+
+$adParams = @{}
+if ($Server) { $adParams["Server"] = $Server }
+
+if ($Test) {
+  $dom = Get-ADDomain @adParams | Select-Object DNSRoot, DomainMode, PDCEmulator
+  $dcs = @(Get-ADDomainController -Filter * @adParams)
+  Write-Host "[TEST OK] Domain=$($dom.DNSRoot) Mode=$($dom.DomainMode) DCs=$($dcs.Count)"
+  exit 0
+}
+
+$ts = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+$stamp = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")
+$outDir = "microsoft_ad_raw_$stamp"
+New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+
+@{ collected_at_utc = $ts; server = $Server; method = "ad_ps" } | ConvertTo-Json | Set-Content "$outDir\\collection-date.json" -Encoding UTF8
+
+$manifestItems = @()
+$errLines = @()
+$lines = Get-Content $CommandsFile | Where-Object { $_ -and -not $_.Trim().StartsWith("#") }
+
+foreach ($raw in $lines) {
+  $parts = $raw.Split("|")
+  $outFile = $parts[0].Trim()
+  $key = $parts[1].Trim()
+  $optional = ($parts.Count -gt 2) -and ($parts[2].Trim().ToLower() -eq "true")
+  $destPath = Join-Path $outDir $outFile
+  try {
+    $data = switch ($key) {
+      "AD_FOREST" { Get-ADForest @adParams | Select-Object Name,ForestMode,Domains,RootDomain,SchemaMaster,DomainNamingMaster,Sites,UPNSuffixes }
+      "AD_DOMAIN" { Get-ADDomain @adParams | Select-Object DNSRoot,NetBIOSName,DomainMode,DomainSID,PDCEmulator,RIDMaster,InfrastructureMaster,DistinguishedName }
+      "AD_DCS" { @(Get-ADDomainController -Filter * @adParams | Select-Object HostName,IPv4Address,Site,OperatingSystem,OperatingSystemVersion,IsGlobalCatalog,IsReadOnly,OperationMasterRoles,Enabled) }
+      "AD_TRUSTS" { @(Get-ADTrust -Filter * @adParams | Select-Object Name,Target,Direction,TrustType,ForestTransitive,SelectiveAuthentication,SIDFilteringQuarantined) }
+      "AD_SITES_SUBNETS" { @{ Sites = @(Get-ADReplicationSite -Filter * @adParams | Select-Object Name,Description); Subnets = @(Get-ADReplicationSubnet -Filter * @adParams | Select-Object Name,Site) } }
+      "AD_SITE_LINKS" { @(Get-ADReplicationSiteLink -Filter * @adParams | Select-Object Name,SitesIncluded,Cost,ReplicationFrequencyInMinutes) }
+      "AD_OUS" { @(Get-ADOrganizationalUnit -Filter * @adParams -Properties Description,ProtectedFromAccidentalDeletion,LinkedGroupPolicyObjects | Select-Object Name,DistinguishedName,ProtectedFromAccidentalDeletion,LinkedGroupPolicyObjects) }
+      "AD_USERS" { @(Get-ADUser -Filter * @adParams -ResultPageSize 1000 -ResultSetSize $null -Properties DisplayName,UserPrincipalName,Mail,Department,Title,Enabled,LockedOut,LastLogonDate,PasswordLastSet,PasswordNeverExpires,PasswordNotRequired,CannotChangePassword,AccountExpirationDate,WhenCreated,AdminCount,ServicePrincipalName | Select-Object SamAccountName,UserPrincipalName,DisplayName,Enabled,LastLogonDate,PasswordNeverExpires,AdminCount,ServicePrincipalName) }
+      "AD_COMPUTERS" { @(Get-ADComputer -Filter * @adParams -ResultPageSize 1000 -ResultSetSize $null -Properties OperatingSystem,OperatingSystemVersion,OperatingSystemServicePack,Enabled,LastLogonDate,IPv4Address,WhenCreated,Description,TrustedForDelegation,TrustedToAuthForDelegation | Select-Object Name,DNSHostName,OperatingSystem,OperatingSystemVersion,Enabled,LastLogonDate,IPv4Address,TrustedForDelegation) }
+      "AD_GROUPS" { @(Get-ADGroup -Filter * @adParams -ResultPageSize 1000 -ResultSetSize $null -Properties GroupCategory,GroupScope,Description,ManagedBy,AdminCount,WhenCreated,Members | Select-Object Name,GroupCategory,GroupScope,AdminCount,@{N="MemberCount";E={$_.Members.Count}}) }
+      "AD_PRIV_MEMBERS" {
+        $priv = @("Domain Admins","Enterprise Admins","Schema Admins","Administrators","Backup Operators","Account Operators")
+        @(foreach ($g in $priv) { try { Get-ADGroupMember -Identity $g -Recursive @adParams | Select-Object @{N="GroupName";E={$g}},SamAccountName,ObjectClass,DistinguishedName } catch {} })
+      }
+      "AD_SERVICE_ACCOUNTS" { @(Get-ADServiceAccount -Filter * @adParams -Properties Enabled,PrincipalsAllowedToRetrieveManagedPassword,ServicePrincipalNames,WhenCreated | Select-Object Name,SamAccountName,Enabled,ServicePrincipalNames) }
+      "AD_PASS_POLICIES" { @{ DefaultPolicy = (Get-ADDefaultDomainPasswordPolicy @adParams); FineGrained = @(try { Get-ADFineGrainedPasswordPolicy -Filter * @adParams } catch { @() }) } }
+      "AD_OPT_FEATURES" { @(Get-ADOptionalFeature -Filter * @adParams | Select-Object Name,EnabledScopes) }
+      "AD_GPOS" { if (Get-Module -ListAvailable GroupPolicy) { Import-Module GroupPolicy; @(Get-GPO -All | Select-Object DisplayName,Id,GpoStatus,CreationTime,ModificationTime) } else { @() } }
+      "AD_REPADMIN" { if (Get-Command repadmin.exe -ErrorAction SilentlyContinue) { repadmin /showrepl * /csv | Set-Content $destPath -Encoding UTF8; "CSV_WRITTEN" } else { "SKIPPED" } }
+    }
+    if ($data -ne "CSV_WRITTEN" -and $data -ne "SKIPPED") {
+      $data | ConvertTo-Json -Depth 5 | Set-Content $destPath -Encoding UTF8
+    }
+    $bytes = if (Test-Path $destPath) { (Get-Item $destPath).Length } else { 0 }
+    $manifestItems += @{ id = $key; outputFile = $outFile; endpointOrCommand = $key; category = "directory"; permissionTier = "least_readonly"; status = "ok"; httpStatusOrExitCode = 0; bytes = $bytes }
+  } catch {
+    $status = if ($optional) { "unsupported" } else { "error" }
+    $errLines += "[$ts] $status $outFile ($key): $($_.Exception.Message)"
+    $manifestItems += @{ id = $key; outputFile = $outFile; endpointOrCommand = $key; category = "directory"; permissionTier = "least_readonly"; status = $status; httpStatusOrExitCode = 1; bytes = 0; error = $_.Exception.Message }
+  }
+}
+
+$manifest = @{
+  schemaVersion = "1.0.0"; generatedBy = "InfraBlueprint"; collectedAtUtc = $ts; deviceId = "microsoft-active-directory"
+  deviceName = "Microsoft Active Directory Domain Services (AD DS)"; modelTier = "Single/Multi-Domain"; osVersion = "Windows Server 2016-2025"
+  collectionMethod = "ad_ps"; activePurpose = "AD DS Inventory"; activePermissionTier = "least_readonly"; requiredPermissions = @("Domain Users (Standard Read-Only)")
+  totals = @{ expected = $manifestItems.Count; ok = @($manifestItems | Where-Object { $_.status -eq "ok" }).Count; emptyOk = 0; accessDenied = 0; unsupported = @($manifestItems | Where-Object { $_.status -eq "unsupported" }).Count; error = @($manifestItems | Where-Object { $_.status -eq "error" }).Count; skipped = 0 }
+  files = $manifestItems; errorLogFile = "errors.log"
+}
+$manifest | ConvertTo-Json -Depth 6 | Set-Content "$outDir\\collection_manifest.json" -Encoding UTF8
+($errLines -join "\`n") | Set-Content "$outDir\\errors.log" -Encoding UTF8
+Compress-Archive -Path "$outDir\\*" -DestinationPath "$outDir.zip" -Force
+Write-Host "[DONE] Archive written: $outDir.zip"
+`,
+  };
+}
+
+function getAdLdapRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_ad_ldap.ps1',
+    content: `<#
+.SYNOPSIS
+  Active Directory Domain Services (AD DS) — Native LDAP / LDAPS Fallback (.NET DirectorySearcher, TCP 389/636)
+.DESCRIPTION
+  Zero RSAT dependency: runs via [adsisearcher] when ADWS TCP 9389 or ActiveDirectory module is unavailable.
+#>
+param(
+  [string]$QueriesFile = "ad_ldap_queries.txt",
+  [switch]$Test
+)
+
+$ErrorActionPreference = "Stop"
+if ($Test) {
+  $dom = ([adsisearcher]"(objectCategory=domain)").FindOne()
+  Write-Host "[TEST OK] DN=$($dom.Properties['distinguishedname'][0])"
+  exit 0
+}
+
+$ts = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+$stamp = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")
+$outDir = "microsoft_ad_ldap_$stamp"
+New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+@{ collected_at_utc = $ts; method = "ad_ldap" } | ConvertTo-Json | Set-Content "$outDir\\collection-date.json" -Encoding UTF8
+
+foreach ($raw in (Get-Content $QueriesFile | Where-Object { $_ -and -not $_.Trim().StartsWith("#") })) {
+  $parts = $raw.Split("|")
+  $outFile = $parts[0].Trim()
+  $ldapFilter = $parts[1].Trim()
+  $searcher = New-Object System.DirectoryServices.DirectorySearcher($ldapFilter)
+  $searcher.PageSize = 1000
+  $rows = @($searcher.FindAll() | ForEach-Object { $h = @{}; foreach ($k in $_.Properties.PropertyNames) { $h[$k] = @($_.Properties[$k])[0] }; $h })
+  $rows | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $outDir $outFile) -Encoding UTF8
+}
+
+Compress-Archive -Path "$outDir\\*" -DestinationPath "$outDir.zip" -Force
+Write-Host "[DONE] Archive written: $outDir.zip"
+`,
+  };
+}
+
+function getAwsBoto3Runner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_aws_boto3.py',
+    content: `#!/usr/bin/env python3
+"""InfraBlueprint AWS Collector (boto3 ReadOnlyAccess + STS AssumeRole + collection_manifest.json)."""
+import argparse, datetime, json, os, sys, zipfile
+from botocore.exceptions import ClientError
+import boto3
+
+def write_json(out_dir, name, obj):
+    path = os.path.join(out_dir, name)
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(obj, f, indent=2, default=str)
+    return os.path.getsize(path)
+
+def main():
+    p = argparse.ArgumentParser(description='AWS Read-Only Collector')
+    p.add_argument('--profile', help='AWS CLI / SSO profile name')
+    p.add_argument('--role-arn', help='Optional cross-account ReadOnlyAccess Role ARN')
+    p.add_argument('--external-id', help='External ID if required by AssumeRole')
+    p.add_argument('--services', default='aws_services.txt')
+    p.add_argument('--test', action='store_true', help='Verify STS caller identity + DescribeRegions only')
+    args = p.parse_args()
+
+    base_sess = boto3.Session(profile_name=args.profile) if args.profile else boto3.Session()
+    sts = base_sess.client('sts')
+    ident = sts.get_caller_identity()
+    if args.role_arn:
+        kw = {'RoleArn': args.role_arn, 'RoleSessionName': 'InfraBlueprintRO'}
+        if args.external_id:
+            kw['ExternalId'] = args.external_id
+        creds = sts.assume_role(**kw)['Credentials']
+        sess = boto3.Session(
+            aws_access_key_id=creds['AccessKeyId'],
+            aws_secret_access_key=creds['SecretAccessKey'],
+            aws_session_token=creds['SessionToken'],
+        )
+        ident = sess.client('sts').get_caller_identity()
+    else:
+        sess = base_sess
+
+    regions = [r['RegionName'] for r in sess.client('ec2', region_name='us-east-1').describe_regions(
+        Filters=[{'Name': 'opt-in-status', 'Values': ['opt-in-not-required', 'opted-in']}]
+    ).get('Regions', [])]
+    if args.test:
+        print(f"[OK] AWS Account {ident['Account']} · Enabled Regions: {len(regions)}")
+        return
+
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+    out_dir = f"aws_raw_{ident['Account']}_{ts}"
+    os.makedirs(out_dir, exist_ok=True)
+    write_json(out_dir, 'collection-date.json', {'collected_at_utc': ts, 'account': ident['Account']})
+    manifest_files, errors = [], []
+    targets = [l.strip() for l in open(args.services, encoding='utf-8') if l.strip() and not l.startswith('#')]
+    for line in targets:
+        scope, out_file, op_key, opt = (line.split('|') + ['false'])[:4]
+        try:
+            payload = []
+            if op_key == 'ACCOUNT_ID':
+                payload = {'Account': ident['Account'], 'Arn': ident['Arn']}
+            elif op_key == 'REGIONS':
+                payload = [{'RegionName': r} for r in regions]
+            elif op_key == 'S3_BUCKETS':
+                s3 = sess.client('s3', region_name='us-east-1')
+                payload = s3.list_buckets().get('Buckets', [])
+            elif op_key == 'EC2_INSTANCES':
+                for reg in regions:
+                    for page in sess.client('ec2', region_name=reg).get_paginator('describe_instances').paginate():
+                        for res in page.get('Reservations', []):
+                            for inst in res.get('Instances', []):
+                                inst['Region'] = reg; inst['AccountId'] = ident['Account']; payload.append(inst)
+            elif op_key == 'EBS_VOLUMES':
+                for reg in regions:
+                    for page in sess.client('ec2', region_name=reg).get_paginator('describe_volumes').paginate():
+                        for v in page.get('Volumes', []):
+                            v['Region'] = reg; v['SizeGiB'] = v.get('Size'); payload.append(v)
+            elif op_key == 'EBS_SNAPSHOTS':
+                for reg in regions:
+                    for page in sess.client('ec2', region_name=reg).get_paginator('describe_snapshots').paginate(OwnerIds=['self']):
+                        payload.extend(page.get('Snapshots', []))
+            elif op_key == 'RDS_INSTANCES':
+                for reg in regions:
+                    for page in sess.client('rds', region_name=reg).get_paginator('describe_db_instances').paginate():
+                        payload.extend(page.get('DBInstances', []))
+            elif op_key == 'COST_EXPLORER_30D':
+                end_d = datetime.date.today(); start_d = end_d - datetime.timedelta(days=30)
+                payload = sess.client('ce', region_name='us-east-1').get_cost_and_usage(
+                    TimePeriod={'Start': start_d.isoformat(), 'End': end_d.isoformat()},
+                    Granularity='MONTHLY', Metrics=['UnblendedCost'], GroupBy=[{'Type': 'DIMENSION', 'Key': 'SERVICE'}]
+                )
+            b = write_json(out_dir, out_file, payload)
+            manifest_files.append({'outputFile': out_file, 'status': 'ok' if b > 4 else 'empty_ok', 'bytes': b})
+        except ClientError as exc:
+            msg = str(exc); errors.append(f"{out_file}: {msg}")
+            manifest_files.append({'outputFile': out_file, 'status': 'access_denied' if 'AccessDenied' in msg else 'error', 'error': msg[:200]})
+    write_json(out_dir, 'collection_manifest.json', {'schemaVersion': '1.0.0', 'deviceId': 'aws-cloud-infrastructure', 'files': manifest_files})
+    open(os.path.join(out_dir, 'errors.log'), 'w', encoding='utf-8').write('\\n'.join(errors))
+    with zipfile.ZipFile(f"{out_dir}.zip", 'w', zipfile.ZIP_DEFLATED) as zf:
+        for fn in os.listdir(out_dir): zf.write(os.path.join(out_dir, fn), fn)
+    print(f"[DONE] {out_dir}.zip")
+
+if __name__ == '__main__':
+    main()
+`,
+  };
+}
+
+function getAwsCliRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_aws_cli.sh',
+    content: `#!/usr/bin/env bash
+set -euo pipefail
+COMMANDS_FILE="aws_cli_commands.txt"
+TEST_ONLY=false
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --commands) COMMANDS_FILE="$2"; shift 2 ;;
+    --test) TEST_ONLY=true; shift ;;
+    *) shift ;;
+  esac
+done
+ACCT=$(aws sts get-caller-identity --query Account --output text)
+if [[ "$TEST_ONLY" == "true" ]]; then
+  echo "[OK] AWS Account $ACCT · CLI v2 authenticated"
+  exit 0
+fi
+TS=$(date -u +%Y%m%dT%H%M%SZ)
+OUT_DIR="aws_cli_raw_\${ACCT}_\${TS}"
+mkdir -p "$OUT_DIR"
+printf '{"collected_at_utc":"%s","account":"%s"}\\n' "$TS" "$ACCT" > "$OUT_DIR/collection-date.json"
+while IFS='|' read -r scope out_file cmd_str || [[ -n "$scope" ]]; do
+  [[ -z "$scope" || "$scope" == \\#* ]] && continue
+  eval "$cmd_str" > "$OUT_DIR/$out_file" 2>> "$OUT_DIR/errors.log" || true
+done < "$COMMANDS_FILE"
+zip -j -q "\${OUT_DIR}.zip" "$OUT_DIR"/*
+echo "[DONE] \${OUT_DIR}.zip"
+`,
+  };
+}
+
+function getAzureArgRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_azure_api.py',
+    content: `#!/usr/bin/env python3
+"""InfraBlueprint Microsoft Azure Collector (Azure Resource Graph + ARM REST · Stdlib Only)."""
+import argparse, datetime, getpass, json, os, time, urllib.parse, urllib.request, zipfile
+
+def get_token(tenant_id, client_id, secret, usgov=False):
+    login_host = 'login.microsoftonline.us' if usgov else 'login.microsoftonline.com'
+    scope = 'https://management.usgovcloudapi.net/.default' if usgov else 'https://management.azure.com/.default'
+    body = urllib.parse.urlencode({'client_id': client_id, 'client_secret': secret, 'scope': scope, 'grant_type': 'client_credentials'}).encode()
+    req = urllib.request.Request(f"https://{login_host}/{tenant_id}/oauth2/v2.0/token", data=body)
+    return json.loads(urllib.request.urlopen(req).read().decode())['access_token']
+
+def arg_query(base_url, token, kql):
+    rows, skip = [], None
+    while True:
+        payload = {'query': kql, 'options': {'$top': 1000, 'resultFormat': 'objectArray'}}
+        if skip:
+            payload['options']['$skipToken'] = skip
+        req = urllib.request.Request(
+            f"{base_url}/providers/Microsoft.ResourceGraph/resources?api-version=2022-10-01",
+            data=json.dumps(payload).encode(),
+            headers={'Authorization': f"Bearer {token}", 'Content-Type': 'application/json'},
+        )
+        res = json.loads(urllib.request.urlopen(req).read().decode())
+        rows.extend(res.get('data', []))
+        skip = res.get('$skipToken')
+        if not skip:
+            return {'totalRecords': len(rows), 'count': len(rows), 'data': rows}
+        time.sleep(0.35)
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument('--tenant-id', required=True)
+    p.add_argument('--client-id', required=True)
+    p.add_argument('--cloud', choices=['commercial', 'usgov'], default='commercial')
+    p.add_argument('--queries', default='azure_queries.txt')
+    p.add_argument('--test', action='store_true')
+    args = p.parse_args()
+    secret = os.environ.get('AZURE_CLIENT_SECRET') or getpass.getpass('AZURE_CLIENT_SECRET: ')
+    base_url = 'https://management.usgovcloudapi.net' if args.cloud == 'usgov' else 'https://management.azure.com'
+    token = get_token(args.tenant_id, args.client_id, secret, args.cloud == 'usgov')
+    subs = json.loads(urllib.request.urlopen(urllib.request.Request(
+        f"{base_url}/subscriptions?api-version=2022-12-01", headers={'Authorization': f"Bearer {token}"}
+    )).read().decode())
+    if args.test:
+        print(f"[OK] Authenticated · Accessible Subscriptions: {len(subs.get('value', []))}")
+        return
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+    out_dir = f"microsoft_azure_raw_{ts}"
+    os.makedirs(out_dir, exist_ok=True)
+    open(os.path.join(out_dir, 'collection-date.json'), 'w').write(json.dumps({'collected_at_utc': ts}))
+    for line in open(args.queries, encoding='utf-8'):
+        line = line.strip()
+        if not line or line.startswith('#'): continue
+        kind, out_file, target, _opt = (line.split('|') + ['false'])[:4]
+        try:
+            data = subs if kind == 'arm_get' else arg_query(base_url, token, target) if kind == 'arg_kql' else {'note': 'Cost query skipped/optional'}
+            open(os.path.join(out_dir, out_file), 'w', encoding='utf-8').write(json.dumps(data, indent=2))
+        except Exception as exc:
+            open(os.path.join(out_dir, 'errors.log'), 'a').write(f"{out_file}: {exc}\\n")
+    with zipfile.ZipFile(f"{out_dir}.zip", 'w', zipfile.ZIP_DEFLATED) as zf:
+        for fn in os.listdir(out_dir): zf.write(os.path.join(out_dir, fn), fn)
+    print(f"[DONE] {out_dir}.zip")
+
+if __name__ == '__main__':
+    main()
+`,
+  };
+}
+
+function getAzureCliRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_azure_cli.sh',
+    content: `#!/usr/bin/env bash
+set -euo pipefail
+COMMANDS_FILE="azure_cli_commands.txt"
+TEST_ONLY=false
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --commands) COMMANDS_FILE="$2"; shift 2 ;;
+    --test) TEST_ONLY=true; shift ;;
+    *) shift ;;
+  esac
+done
+if [[ "$TEST_ONLY" == "true" ]]; then
+  az account list --output table
+  exit 0
+fi
+TS=$(date -u +%Y%m%dT%H%M%SZ)
+OUT_DIR="microsoft_azure_cli_\${TS}"
+mkdir -p "$OUT_DIR"
+while IFS='|' read -r out_file cmd_str || [[ -n "$out_file" ]]; do
+  [[ -z "$out_file" || "$out_file" == \\#* ]] && continue
+  eval "$cmd_str" > "$OUT_DIR/$out_file" 2>> "$OUT_DIR/errors.log" || true
+done < "$COMMANDS_FILE"
+zip -j -q "\${OUT_DIR}.zip" "$OUT_DIR"/*
+echo "[DONE] \${OUT_DIR}.zip"
+`,
+  };
+}
+
+function getGcpApiRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_gcp_api.py',
+    content: `#!/usr/bin/env python3
+"""InfraBlueprint GCP Collector (Cloud Asset Inventory + Service REST APIs · Stdlib Only)."""
+import argparse, datetime, json, os, subprocess, urllib.request, zipfile
+
+def get_access_token():
+    if os.environ.get('GCP_ACCESS_TOKEN'):
+        return os.environ['GCP_ACCESS_TOKEN']
+    return subprocess.check_output(['gcloud', 'auth', 'print-access-token'], text=True).strip()
+
+def http_get_json(url, token, quota_project=None):
+    hdr = {'Authorization': f"Bearer {token}", 'Accept': 'application/json'}
+    if quota_project:
+        hdr['X-Goog-User-Project'] = quota_project
+    return json.loads(urllib.request.urlopen(urllib.request.Request(url, headers=hdr)).read().decode())
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument('--scope', required=True, help='projects/<ID> or organizations/<ID>')
+    p.add_argument('--quota-project', help='Billing quota project for user ADC')
+    p.add_argument('--endpoints', default='gcp_endpoints.txt')
+    p.add_argument('--test', action='store_true')
+    args = p.parse_args()
+    token = get_access_token()
+    if args.test:
+        res = http_get_json(f"https://cloudasset.googleapis.com/v1/{args.scope}:searchAllResources?pageSize=5", token, args.quota_project)
+        print(f"[OK] GCP Asset API reachable · Sample results: {len(res.get('results', []))}")
+        return
+    proj_id = args.scope.split('/')[-1]
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+    out_dir = f"gcp_raw_{proj_id}_{ts}"
+    os.makedirs(out_dir, exist_ok=True)
+    open(os.path.join(out_dir, 'collection-date.json'), 'w').write(json.dumps({'collected_at_utc': ts, 'scope': args.scope}))
+    for line in open(args.endpoints, encoding='utf-8'):
+        line = line.strip()
+        if not line or line.startswith('#'): continue
+        _scope_kind, out_file, url_tpl, _opt = (line.split('|') + ['false'])[:4]
+        url = url_tpl.replace('{SCOPE}', args.scope).replace('{PROJ}', proj_id)
+        try:
+            open(os.path.join(out_dir, out_file), 'w', encoding='utf-8').write(json.dumps(http_get_json(url, token, args.quota_project), indent=2))
+        except Exception as exc:
+            open(os.path.join(out_dir, 'errors.log'), 'a').write(f"{out_file}: {exc}\\n")
+    with zipfile.ZipFile(f"{out_dir}.zip", 'w', zipfile.ZIP_DEFLATED) as zf:
+        for fn in os.listdir(out_dir): zf.write(os.path.join(out_dir, fn), fn)
+    print(f"[DONE] {out_dir}.zip")
+
+if __name__ == '__main__':
+    main()
+`,
+  };
+}
+
+function getGcpCliRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_gcp_cli.sh',
+    content: `#!/usr/bin/env bash
+set -euo pipefail
+COMMANDS_FILE="gcp_cli_commands.txt"
+TEST_ONLY=false
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --commands) COMMANDS_FILE="$2"; shift 2 ;;
+    --test) TEST_ONLY=true; shift ;;
+    *) shift ;;
+  esac
+done
+if [[ "$TEST_ONLY" == "true" ]]; then
+  gcloud projects list --limit=5 --format=json
+  exit 0
+fi
+TS=$(date -u +%Y%m%dT%H%M%SZ)
+OUT_DIR="gcp_cli_raw_\${TS}"
+mkdir -p "$OUT_DIR"
+while IFS='|' read -r out_file cmd_str || [[ -n "$out_file" ]]; do
+  [[ -z "$out_file" || "$out_file" == \\#* ]] && continue
+  eval "$cmd_str" > "$OUT_DIR/$out_file" 2>> "$OUT_DIR/errors.log" || true
+done < "$COMMANDS_FILE"
+zip -j -q "\${OUT_DIR}.zip" "$OUT_DIR"/*
+echo "[DONE] \${OUT_DIR}.zip"
+`,
+  };
+}
+
+function getServiceNowRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_servicenow_cmdb.py',
+    content: `#!/usr/bin/env python3
+"""InfraBlueprint ServiceNow CMDB Table API Collector (sysparm_display_value=all + ORDERBYsys_id)."""
+import argparse, base64, datetime, getpass, json, os, urllib.parse, urllib.request, zipfile
+
+def fetch_table(instance, auth_hdr, table_name, fields):
+    rows, offset, limit = [], 0, 1000
+    while True:
+        qs = urllib.parse.urlencode({
+            'sysparm_display_value': 'all',
+            'sysparm_limit': limit,
+            'sysparm_offset': offset,
+            'sysparm_query': 'ORDERBYsys_id',
+            'sysparm_fields': fields,
+        })
+        url = f"https://{instance}/api/now/table/{table_name}?{qs}"
+        req = urllib.request.Request(url, headers={'Authorization': auth_hdr, 'Accept': 'application/json'})
+        res = urllib.request.urlopen(req)
+        batch = json.loads(res.read().decode()).get('result', [])
+        rows.extend(batch)
+        total = int(res.headers.get('X-Total-Count', len(rows)))
+        if not batch or len(rows) >= total:
+            return {'result': rows}
+        offset += limit
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument('--instance', required=True, help='example-corp.service-now.com')
+    p.add_argument('--user', default='svc_cmdb_ro')
+    p.add_argument('--tables', default='servicenow_tables.txt')
+    p.add_argument('--test', action='store_true')
+    args = p.parse_args()
+    pw = os.environ.get('SNOW_PASSWORD') or getpass.getpass(f"Password for {args.user}: ")
+    auth_hdr = 'Basic ' + base64.b64encode(f"{args.user}:{pw}".encode()).decode()
+    if args.test:
+        sample = urllib.request.urlopen(urllib.request.Request(
+            f"https://{args.instance}/api/now/table/cmdb_ci_server?sysparm_limit=2&sysparm_display_value=all",
+            headers={'Authorization': auth_hdr, 'Accept': 'application/json'}
+        ))
+        print(f"[OK] ServiceNow connected · HTTP {sample.status}")
+        return
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
+    out_dir = f"servicenow_cmdb_raw_{ts}"
+    os.makedirs(out_dir, exist_ok=True)
+    open(os.path.join(out_dir, 'collection-date.json'), 'w').write(json.dumps({'collected_at_utc': ts, 'instance': args.instance}))
+    for line in open(args.tables, encoding='utf-8'):
+        line = line.strip()
+        if not line or line.startswith('#'): continue
+        out_file, tbl, fields, _opt = (line.split('|') + ['', 'false'])[:4]
+        try:
+            open(os.path.join(out_dir, out_file), 'w', encoding='utf-8').write(json.dumps(fetch_table(args.instance, auth_hdr, tbl, fields), indent=2))
+        except Exception as exc:
+            open(os.path.join(out_dir, 'errors.log'), 'a').write(f"{out_file}: {exc}\\n")
+    with zipfile.ZipFile(f"{out_dir}.zip", 'w', zipfile.ZIP_DEFLATED) as zf:
+        for fn in os.listdir(out_dir): zf.write(os.path.join(out_dir, fn), fn)
+    print(f"[DONE] {out_dir}.zip")
+
+if __name__ == '__main__':
+    main()
+`,
+  };
+}
+
+function getEntraGraphRunner(): { fileName: string; content: string } {
+  const base = getM365GraphRunner();
+  return {
+    fileName: 'collect_entra_graph.py',
+    content: base.content.replace("default='m365_graph_endpoints.txt'", "default='entra_graph_endpoints.txt'"),
+  };
+}
+
+function getEntraMgGraphPsRunner(): { fileName: string; content: string } {
+  return {
+    fileName: 'collect_entra_ps.ps1',
+    content: `<#
+.SYNOPSIS
+  InfraBlueprint Microsoft Entra ID Collector via Microsoft.Graph PowerShell SDK (Read-Only).
+#>
+param(
+  [string]$TenantId = "contoso.onmicrosoft.com",
+  [string]$CommandsFile = "entra_ps_commands.txt",
+  [switch]$Test
+)
+
+Import-Module Microsoft.Graph.Identity.DirectoryManagement, Microsoft.Graph.Users, Microsoft.Graph.Groups, Microsoft.Graph.Applications -ErrorAction Stop
+Connect-MgGraph -TenantId $TenantId -Scopes "Organization.Read.All","User.Read.All","Group.Read.All","Directory.Read.All" -NoWelcome
+try {
+  if ($Test) {
+    Get-MgOrganization | Select-Object DisplayName, Id, OnPremisesSyncEnabled | Format-Table
+    exit 0
+  }
+  $stamp = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")
+  $outDir = "entra_ps_raw_$stamp"
+  New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+  @{ collected_at_utc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ") } | ConvertTo-Json | Set-Content "$outDir\\collection-date.json" -Encoding UTF8
+  foreach ($raw in (Get-Content $CommandsFile | Where-Object { $_ -and -not $_.Trim().StartsWith("#") })) {
+    $parts = $raw.Split("|")
+    $outFile = $parts[0].Trim(); $cmd = $parts[1].Trim()
+    Invoke-Expression $cmd | ConvertTo-Json -Depth 5 | Set-Content (Join-Path $outDir $outFile) -Encoding UTF8
+  }
+  Compress-Archive -Path "$outDir\\*" -DestinationPath "$outDir.zip" -Force
+  Write-Host "[DONE] $outDir.zip"
+} finally {
+  Disconnect-MgGraph | Out-Null
+}
+`,
+  };
+}
+
 export function generateScriptPair(
   view: ResolvedBlueprintView,
   selection: SelectionState,
@@ -6089,163 +8974,299 @@ export function generateScriptPair(
     view.methodMeta;
   const preset: ScriptPresetId =
     activeMeta.scriptConfig.scriptPreset ??
-    (view.blueprint.id === 'commvault-commcell'
+    (view.blueprint.id === 'microsoft-entra-id'
+      ? effectiveMethod === 'mg_graph_ps'
+        ? 'entra_mggraph_ps'
+        : 'entra_graph_py'
+      : view.blueprint.id === 'servicenow-cmdb'
+        ? 'servicenow_api_py'
+        : view.blueprint.id === 'gcp-cloud-infrastructure'
+          ? effectiveMethod === 'gcp_cli'
+            ? 'gcp_cli_sh'
+            : 'gcp_api_py'
+          : view.blueprint.id === 'microsoft-azure-cloud'
+            ? effectiveMethod === 'azure_cli'
+              ? 'azure_cli_sh'
+              : 'azure_arg_py'
+            : view.blueprint.id === 'aws-cloud-infrastructure'
+              ? effectiveMethod === 'aws_cli'
+                ? 'aws_cli_sh'
+                : 'aws_boto3_py'
+              : view.blueprint.id === 'microsoft-active-directory'
+      ? effectiveMethod === 'ad_ldap'
+        ? 'ad_ldap_runner'
+        : 'ad_ps_runner'
+      : view.blueprint.id === 'f5-bigip-tmos'
+        ? effectiveMethod === 'ssh_cli'
+          ? 'f5_tmsh_sh'
+          : 'f5_api_py'
+        : view.blueprint.id === 'fortinet-fortigate-fortios'
+          ? effectiveMethod === 'ssh_cli'
+            ? 'fortigate_ssh_sh'
+            : 'fortigate_api_py'
+          : view.blueprint.id === 'palo-alto-panos'
       ? effectiveMethod === 'ssh_cli'
-        ? 'commvault_qcli'
-        : 'commvault_rest_py'
-      : view.blueprint.id === 'dell-ppdm'
-      ? 'ppdm_rest_py'
-      : view.blueprint.id === 'dell-powermax-vmax'
+        ? 'panos_ssh_sh'
+        : 'panos_api_py'
+      : view.blueprint.id === 'hpe-aruba-cx-aoscx'
+        ? effectiveMethod === 'ssh_cli'
+          ? 'aoscx_ssh_sh'
+          : 'aoscx_rest_py'
+        : view.blueprint.id === 'arista-7000-eos'
+          ? effectiveMethod === 'ssh_cli'
+            ? 'arista_ssh_sh'
+            : 'arista_eapi_py'
+          : view.blueprint.id === 'microsoft-365-tenant'
+      ? effectiveMethod === 'exo_ps'
+        ? 'm365_exo_ps'
+        : 'm365_graph_py'
+      : view.blueprint.id === 'cisco-catalyst-9000-iosxe'
       ? effectiveMethod === 'ssh_cli'
-        ? 'powermax_symcli'
-        : 'powermax_rest_py'
-      : view.blueprint.id === 'dell-powerscale-isilon'
+        ? 'cisco_iosxe_ssh'
+        : 'cisco_iosxe_restconf_py'
+      : view.blueprint.id === 'cisco-nexus-9000'
       ? effectiveMethod === 'ssh_cli'
-        ? 'onefs_ssh_cli'
-        : 'onefs_rest_py'
-      : view.blueprint.id === 'proxmox-ve'
+        ? 'cisco_nexus_ssh'
+        : 'cisco_nexus_nxapi_py'
+      : view.blueprint.id === 'cisco-mds-9000'
       ? effectiveMethod === 'ssh_cli'
-        ? 'pve_ssh_cli'
-        : 'pve_rest_py'
-      : view.blueprint.id === 'dell-data-domain'
-      ? effectiveMethod === 'ssh_cli'
-        ? 'dd_ssh_cli'
-        : 'dd_rest_py'
-      : view.blueprint.id === 'veeam-vbr'
-      ? effectiveMethod === 'veeam_ps'
-        ? 'veeam_ps_module'
-        : 'veeam_rest_py'
-      : view.blueprint.id === 'hpe-msa'
-      ? effectiveMethod === 'ssh_cli'
-        ? 'msa_ssh_cli'
-        : 'msa_native_api_py'
-      : view.blueprint.id === 'hpe-nimble-alletra6k'
-      ? effectiveMethod === 'ssh_cli'
-        ? 'nimble_ssh_cli'
-        : 'nimble_rest_py'
-      : view.blueprint.id === 'dell-powervault-me'
-      ? effectiveMethod === 'ssh_cli'
-        ? 'me5_ssh_cli'
-        : 'me5_native_api_py'
-      : view.blueprint.id === 'hpe-alletra-primera'
-      ? effectiveMethod === 'ssh_cli'
-        ? 'hpe_ssh_cli'
-        : 'hpe_wsapi_py'
-      : view.blueprint.id === 'netapp-ontap'
-      ? effectiveMethod === 'ssh_cli'
-        ? 'ontap_ssh_cli'
-        : 'ontap_rest_py'
-      : view.blueprint.id === 'dell-powerstore'
-        ? 'powerstore_rest_py'
-        : view.blueprint.id === 'dell-unity-xt'
-          ? 'unity_rest_py'
-          : view.blueprint.id === 'ibm-flashsystem'
+        ? 'cisco_mds_ssh'
+        : 'cisco_mds_nxapi_py'
+      : view.blueprint.id === 'ibm-aix-powervm'
+      ? 'ibm_aix_ssh'
+      : view.blueprint.id === 'nutanix-aos-prism'
+        ? effectiveMethod === 'ssh_cli'
+          ? 'nutanix_cvm_ssh'
+          : 'nutanix_v4_rest_py'
+        : view.blueprint.id === 'microsoft-hyperv'
+          ? effectiveMethod === 'hyperv_wmi'
+            ? 'hyperv_wmi_ps'
+            : 'hyperv_ps'
+          : view.blueprint.id === 'commvault-commcell'
             ? effectiveMethod === 'ssh_cli'
-              ? 'ibm_sv_ssh_cli'
-              : 'ibm_sv_rest_py'
-        : view.blueprint.id === 'server-bmc-redfish'
-          ? 'bmc_redfish_rest'
-      : view.blueprint.id === 'enterprise-linux'
-        ? 'linux_bash_cli'
-        : view.blueprint.id === 'vmware-vsphere'
-          ? effectiveMethod === 'vcenter_rest'
-            ? 'vsphere_rest'
-            : 'vsphere_powercli'
-          : view.blueprint.id === 'windows-server'
-            ? effectiveMethod === 'win_cli'
-              ? 'win_native_cli'
-              : 'win_ps_cim'
-            : view.blueprint.id === 'brocade-san-switch'
-              ? effectiveMethod === 'ssh_cli'
-                ? 'brocade_ssh_cli'
-                : 'brocade_fos_rest'
-              : view.blueprint.id === 'dell-networker'
+              ? 'commvault_qcli'
+              : 'commvault_rest_py'
+            : view.blueprint.id === 'dell-ppdm'
+              ? 'ppdm_rest_py'
+              : view.blueprint.id === 'dell-powermax-vmax'
                 ? effectiveMethod === 'ssh_cli'
-                  ? 'nw_ssh_cli'
-                  : 'nw_rest_v3'
-                : effectiveMethod === 'ssh_cli'
-                  ? 'pure_ssh_cli'
-                  : 'pure_rest_v2');
+                  ? 'powermax_symcli'
+                  : 'powermax_rest_py'
+                : view.blueprint.id === 'dell-powerscale-isilon'
+                  ? effectiveMethod === 'ssh_cli'
+                    ? 'onefs_ssh_cli'
+                    : 'onefs_rest_py'
+                  : view.blueprint.id === 'proxmox-ve'
+                    ? effectiveMethod === 'ssh_cli'
+                      ? 'pve_ssh_cli'
+                      : 'pve_rest_py'
+                    : view.blueprint.id === 'dell-data-domain'
+                      ? effectiveMethod === 'ssh_cli'
+                        ? 'dd_ssh_cli'
+                        : 'dd_rest_py'
+                      : view.blueprint.id === 'veeam-vbr'
+                        ? effectiveMethod === 'veeam_ps'
+                          ? 'veeam_ps_module'
+                          : 'veeam_rest_py'
+                        : view.blueprint.id === 'hpe-msa'
+                          ? effectiveMethod === 'ssh_cli'
+                            ? 'msa_ssh_cli'
+                            : 'msa_native_api_py'
+                          : view.blueprint.id === 'hpe-nimble-alletra6k'
+                            ? effectiveMethod === 'ssh_cli'
+                              ? 'nimble_ssh_cli'
+                              : 'nimble_rest_py'
+                            : view.blueprint.id === 'dell-powervault-me'
+                              ? effectiveMethod === 'ssh_cli'
+                                ? 'me5_ssh_cli'
+                                : 'me5_native_api_py'
+                              : view.blueprint.id === 'hpe-alletra-primera'
+                                ? effectiveMethod === 'ssh_cli'
+                                  ? 'hpe_ssh_cli'
+                                  : 'hpe_wsapi_py'
+                                : view.blueprint.id === 'netapp-ontap'
+                                  ? effectiveMethod === 'ssh_cli'
+                                    ? 'ontap_ssh_cli'
+                                    : 'ontap_rest_py'
+                                  : view.blueprint.id === 'dell-powerstore'
+                                    ? 'powerstore_rest_py'
+                                    : view.blueprint.id === 'dell-unity-xt'
+                                      ? 'unity_rest_py'
+                                      : view.blueprint.id === 'ibm-flashsystem'
+                                        ? effectiveMethod === 'ssh_cli'
+                                          ? 'ibm_sv_ssh_cli'
+                                          : 'ibm_sv_rest_py'
+                                        : view.blueprint.id === 'server-bmc-redfish'
+                                          ? 'bmc_redfish_rest'
+                                          : view.blueprint.id === 'enterprise-linux'
+                                            ? 'linux_bash_cli'
+                                            : view.blueprint.id === 'vmware-vsphere'
+                                              ? effectiveMethod === 'vcenter_rest'
+                                                ? 'vsphere_rest'
+                                                : 'vsphere_powercli'
+                                              : view.blueprint.id === 'windows-server'
+                                                ? effectiveMethod === 'win_cli'
+                                                  ? 'win_native_cli'
+                                                  : 'win_ps_cim'
+                                                : view.blueprint.id === 'brocade-san-switch'
+                                                  ? effectiveMethod === 'ssh_cli'
+                                                    ? 'brocade_ssh_cli'
+                                                    : 'brocade_fos_rest'
+                                                  : view.blueprint.id === 'dell-networker'
+                                                    ? effectiveMethod === 'ssh_cli'
+                                                      ? 'nw_ssh_cli'
+                                                      : 'nw_rest_v3'
+                                                    : effectiveMethod === 'ssh_cli'
+                                                      ? 'pure_ssh_cli'
+                                                      : 'pure_rest_v2');
 
-  const file1 = buildCommandsFileContent(view, selection, effectiveMethod, preset);
+  const file1 = buildCommandsFileContent(view, selection, effectiveMethod, preset, activeScopeLabel);
   const file2 =
-    preset === 'commvault_rest_py'
-      ? getCommvaultRestRunner()
-      : preset === 'commvault_qcli'
-        ? getCommvaultQcliRunner()
-        : preset === 'ppdm_rest_py'
-      ? getPpdmRestRunner()
-      : preset === 'powermax_rest_py'
-      ? getPowerMaxRestRunner()
-      : preset === 'powermax_symcli'
-        ? getPowerMaxCliRunner()
-        : preset === 'onefs_rest_py'
-      ? getOneFsRestRunner()
-      : preset === 'onefs_ssh_cli'
-        ? getOneFsCliRunner()
-        : preset === 'pve_rest_py'
-      ? getPveRestRunner()
-      : preset === 'pve_ssh_cli'
-        ? getPveCliRunner()
-        : preset === 'dd_rest_py'
-      ? getDdRestRunner()
-      : preset === 'dd_ssh_cli'
-        ? getDdCliRunner()
-        : preset === 'veeam_rest_py'
-      ? getVeeamRestRunner()
-      : preset === 'veeam_ps_module'
-        ? getVeeamPsRunner()
-        : preset === 'msa_native_api_py'
-      ? getMsaNativeApiRunner()
-      : preset === 'msa_ssh_cli'
-        ? getMsaCliRunner()
-        : preset === 'nimble_rest_py'
-      ? getNimbleRestRunner()
-      : preset === 'nimble_ssh_cli'
-        ? getNimbleCliRunner()
-        : preset === 'me5_native_api_py'
-      ? getMe5NativeApiRunner()
-      : preset === 'me5_ssh_cli'
-        ? getMe5CliRunner()
-        : preset === 'hpe_wsapi_py'
-      ? getHpeWsapiRunner()
-      : preset === 'hpe_ssh_cli'
-        ? getHpeCliRunner()
-        : preset === 'ontap_rest_py'
-      ? getOntapRestRunner()
-      : preset === 'ontap_ssh_cli'
-        ? getOntapCliRunner()
-        : preset === 'powerstore_rest_py'
-          ? getPowerStoreRestRunner()
-          : preset === 'unity_rest_py'
-            ? getUnityRestRunner()
-            : preset === 'ibm_sv_rest_py'
-              ? getIbmSvRestRunner()
-              : preset === 'ibm_sv_ssh_cli'
-                ? getIbmSvCliRunner()
-          : preset === 'bmc_redfish_rest'
-            ? getRedfishBmcRunner()
-      : preset === 'linux_bash_cli'
-        ? getEnterpriseLinuxCliRunner()
-        : preset === 'vsphere_powercli'
-          ? getVspherePowerCliRunner()
-          : preset === 'vsphere_rest'
-            ? getVsphereRestRunner()
-            : preset === 'win_ps_cim'
-              ? getWindowsPsCimRunner()
-              : preset === 'win_native_cli'
-                ? getWindowsNativeCliRunner()
-                : preset === 'brocade_fos_rest'
-                  ? getBrocadeRestRunner()
-                  : preset === 'brocade_ssh_cli'
-                    ? getBrocadeCliRunner()
-                    : preset === 'nw_rest_v3'
-                      ? getNwRestRunner(language)
-                      : preset === 'nw_ssh_cli'
-                        ? getNwCliRunner()
-                        : preset === 'pure_rest_v2'
-                          ? getRestRunner(language)
-                          : getCliRunner(language);
+    preset === 'aws_boto3_py'
+      ? getAwsBoto3Runner()
+      : preset === 'aws_cli_sh'
+        ? getAwsCliRunner()
+        : preset === 'azure_arg_py'
+          ? getAzureArgRunner()
+          : preset === 'azure_cli_sh'
+            ? getAzureCliRunner()
+            : preset === 'gcp_api_py'
+              ? getGcpApiRunner()
+              : preset === 'gcp_cli_sh'
+                ? getGcpCliRunner()
+                : preset === 'servicenow_api_py'
+                  ? getServiceNowRunner()
+                  : preset === 'entra_graph_py'
+                    ? getEntraGraphRunner()
+                    : preset === 'entra_mggraph_ps'
+                      ? getEntraMgGraphPsRunner()
+                      : preset === 'ad_ps_runner'
+      ? getAdPsRunner()
+      : preset === 'ad_ldap_runner'
+        ? getAdLdapRunner()
+        : preset === 'f5_api_py'
+          ? getF5ApiRunner()
+          : preset === 'f5_tmsh_sh'
+            ? getF5TmshRunner()
+            : preset === 'fortigate_api_py'
+              ? getFortiGateApiRunner()
+              : preset === 'fortigate_ssh_sh'
+                ? getFortiGateSshRunner()
+                : preset === 'panos_api_py'
+      ? getPanosApiRunner()
+      : preset === 'panos_ssh_sh'
+        ? getPanosSshRunner()
+        : preset === 'aoscx_rest_py'
+          ? getAoscxRestRunner()
+          : preset === 'aoscx_ssh_sh'
+            ? getAoscxSshRunner()
+            : preset === 'arista_eapi_py'
+              ? getAristaEapiRunner()
+              : preset === 'arista_ssh_sh'
+                ? getAristaSshRunner()
+                : preset === 'm365_graph_py'
+      ? getM365GraphRunner()
+      : preset === 'm365_exo_ps'
+        ? getM365ExoRunner()
+        : preset === 'cisco_iosxe_restconf_py'
+      ? getCiscoIosxeRestconfRunner()
+      : preset === 'cisco_iosxe_ssh'
+        ? getCiscoIosxeSshRunner()
+        : preset === 'cisco_nexus_nxapi_py'
+      ? getCiscoNexusNxapiRunner()
+      : preset === 'cisco_nexus_ssh'
+        ? getCiscoNexusSshRunner()
+        : preset === 'cisco_mds_nxapi_py'
+      ? getCiscoMdsNxapiRunner()
+      : preset === 'cisco_mds_ssh'
+        ? getCiscoMdsSshRunner()
+        : preset === 'ibm_aix_ssh'
+      ? getIbmAixSshRunner()
+      : preset === 'nutanix_v4_rest_py'
+        ? getNutanixV4RestRunner()
+        : preset === 'nutanix_cvm_ssh'
+          ? getNutanixCvmSshRunner()
+          : preset === 'hyperv_ps'
+            ? getHyperVPsRunner()
+            : preset === 'hyperv_wmi_ps'
+              ? getHyperVWmiRunner()
+              : preset === 'commvault_rest_py'
+                ? getCommvaultRestRunner()
+                : preset === 'commvault_qcli'
+                  ? getCommvaultQcliRunner()
+                  : preset === 'ppdm_rest_py'
+                    ? getPpdmRestRunner()
+                    : preset === 'powermax_rest_py'
+                      ? getPowerMaxRestRunner()
+                      : preset === 'powermax_symcli'
+                        ? getPowerMaxCliRunner()
+                        : preset === 'onefs_rest_py'
+                          ? getOneFsRestRunner()
+                          : preset === 'onefs_ssh_cli'
+                            ? getOneFsCliRunner()
+                            : preset === 'pve_rest_py'
+                              ? getPveRestRunner()
+                              : preset === 'pve_ssh_cli'
+                                ? getPveCliRunner()
+                                : preset === 'dd_rest_py'
+                                  ? getDdRestRunner()
+                                  : preset === 'dd_ssh_cli'
+                                    ? getDdCliRunner()
+                                    : preset === 'veeam_rest_py'
+                                      ? getVeeamRestRunner()
+                                      : preset === 'veeam_ps_module'
+                                        ? getVeeamPsRunner()
+                                        : preset === 'msa_native_api_py'
+                                          ? getMsaNativeApiRunner()
+                                          : preset === 'msa_ssh_cli'
+                                            ? getMsaCliRunner()
+                                            : preset === 'nimble_rest_py'
+                                              ? getNimbleRestRunner()
+                                              : preset === 'nimble_ssh_cli'
+                                                ? getNimbleCliRunner()
+                                                : preset === 'me5_native_api_py'
+                                                  ? getMe5NativeApiRunner()
+                                                  : preset === 'me5_ssh_cli'
+                                                    ? getMe5CliRunner()
+                                                    : preset === 'hpe_wsapi_py'
+                                                      ? getHpeWsapiRunner()
+                                                      : preset === 'hpe_ssh_cli'
+                                                        ? getHpeCliRunner()
+                                                        : preset === 'ontap_rest_py'
+                                                          ? getOntapRestRunner()
+                                                          : preset === 'ontap_ssh_cli'
+                                                            ? getOntapCliRunner()
+                                                            : preset === 'powerstore_rest_py'
+                                                              ? getPowerStoreRestRunner()
+                                                              : preset === 'unity_rest_py'
+                                                                ? getUnityRestRunner()
+                                                                : preset === 'ibm_sv_rest_py'
+                                                                  ? getIbmSvRestRunner()
+                                                                  : preset === 'ibm_sv_ssh_cli'
+                                                                    ? getIbmSvCliRunner()
+                                                                    : preset === 'bmc_redfish_rest'
+                                                                      ? getRedfishBmcRunner()
+                                                                      : preset === 'linux_bash_cli'
+                                                                        ? getEnterpriseLinuxCliRunner()
+                                                                        : preset === 'vsphere_powercli'
+                                                                          ? getVspherePowerCliRunner()
+                                                                          : preset === 'vsphere_rest'
+                                                                            ? getVsphereRestRunner()
+                                                                            : preset === 'win_ps_cim'
+                                                                              ? getWindowsPsCimRunner()
+                                                                              : preset === 'win_native_cli'
+                                                                                ? getWindowsNativeCliRunner()
+                                                                                : preset === 'brocade_fos_rest'
+                                                                                  ? getBrocadeRestRunner()
+                                                                                  : preset === 'brocade_ssh_cli'
+                                                                                    ? getBrocadeCliRunner()
+                                                                                    : preset === 'nw_rest_v3'
+                                                                                      ? getNwRestRunner(language)
+                                                                                      : preset === 'nw_ssh_cli'
+                                                                                        ? getNwCliRunner()
+                                                                                        : preset === 'pure_rest_v2'
+                                                                                          ? getRestRunner(language)
+                                                                                          : getCliRunner(language);
 
   const runCmd =
     language === 'python'
@@ -6273,118 +9294,338 @@ export function generateScriptPair(
   const isWin = preset === 'win_ps_cim' || preset === 'win_native_cli';
   const isBrocade = preset === 'brocade_fos_rest' || preset === 'brocade_ssh_cli';
   const isNw = preset === 'nw_rest_v3' || preset === 'nw_ssh_cli';
+  const isM365 = preset === 'm365_graph_py' || preset === 'm365_exo_ps';
+  const isCiscoCatalyst = preset === 'cisco_iosxe_restconf_py' || preset === 'cisco_iosxe_ssh';
+  const isCiscoNexus = preset === 'cisco_nexus_nxapi_py' || preset === 'cisco_nexus_ssh';
+  const isCiscoMds = preset === 'cisco_mds_nxapi_py' || preset === 'cisco_mds_ssh';
+  const isIbmAix = preset === 'ibm_aix_ssh';
+  const isNutanix = preset === 'nutanix_v4_rest_py' || preset === 'nutanix_cvm_ssh';
+  const isHyperV = preset === 'hyperv_ps' || preset === 'hyperv_wmi_ps';
   const isCommvault = preset === 'commvault_rest_py' || preset === 'commvault_qcli';
   const isPpdm = preset === 'ppdm_rest_py';
-  const howToRunCmd = isCommvault
-    ? preset === 'commvault_rest_py'
-      ? `python3 ${file2.fileName} --host 192.0.2.170 --base-path /commandcenter/api --user collector_ro --insecure --test`
+  const isArista = preset === 'arista_eapi_py' || preset === 'arista_ssh_sh';
+  const isArubaCx = preset === 'aoscx_rest_py' || preset === 'aoscx_ssh_sh';
+  const isPanOs = preset === 'panos_api_py' || preset === 'panos_ssh_sh';
+  const isFortiGate = preset === 'fortigate_api_py' || preset === 'fortigate_ssh_sh';
+  const isF5 = preset === 'f5_api_py' || preset === 'f5_tmsh_sh';
+  const isAws = preset === 'aws_boto3_py' || preset === 'aws_cli_sh';
+  const isAzure = preset === 'azure_arg_py' || preset === 'azure_cli_sh';
+  const isGcp = preset === 'gcp_api_py' || preset === 'gcp_cli_sh';
+  const isServiceNow = preset === 'servicenow_api_py';
+  const isEntra = preset === 'entra_graph_py' || preset === 'entra_mggraph_ps';
+  const isAdDs = preset === 'ad_ps_runner' || preset === 'ad_ldap_runner';
+  const howToRunCmd = isAws
+    ? preset === 'aws_boto3_py'
+      ? `python3 ${file2.fileName} --services ${file1.fileName} --test`
+      : `chmod +x ${file2.fileName} && ./${file2.fileName} --commands ${file1.fileName} --test`
+    : isAzure
+      ? preset === 'azure_arg_py'
+        ? `python3 ${file2.fileName} --tenant-id <TENANT_ID> --client-id <CLIENT_ID> --queries ${file1.fileName} --test`
+        : `chmod +x ${file2.fileName} && ./${file2.fileName} --commands ${file1.fileName} --test`
+      : isGcp
+        ? preset === 'gcp_api_py'
+          ? `python3 ${file2.fileName} --scope projects/prod-erp-123456 --endpoints ${file1.fileName} --test`
+          : `chmod +x ${file2.fileName} && ./${file2.fileName} --commands ${file1.fileName} --test`
+        : isServiceNow
+          ? `python3 ${file2.fileName} --instance example-corp.service-now.com --user svc_cmdb_ro --tables ${file1.fileName} --test`
+          : isEntra
+            ? preset === 'entra_graph_py'
+              ? `python3 ${file2.fileName} --tenant-id contoso.onmicrosoft.com --client-id 00000000-0000-0000-0000-000000000101 --test`
+              : `pwsh -File .\\${file2.fileName} -TenantId contoso.onmicrosoft.com -Test`
+            : isAdDs
+    ? preset === 'ad_ps_runner'
+      ? `powershell -ExecutionPolicy Bypass -File .\\${file2.fileName} -Test`
+      : `powershell -ExecutionPolicy Bypass -File .\\${file2.fileName} -Test`
+    : isF5
+      ? preset === 'f5_api_py'
+        ? `python3 ${file2.fileName} --host 192.0.2.240 --port 443 --user collector_ro --insecure --test`
+        : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.240 --user collector_ro --test`
+      : isFortiGate
+        ? preset === 'fortigate_api_py'
+          ? `python3 ${file2.fileName} --host 192.0.2.250 --port 443 --insecure --test`
+          : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.250 --user collector_ro --test`
+        : isPanOs
+    ? preset === 'panos_api_py'
+      ? `python3 ${file2.fileName} --host 192.0.2.230 --port 443 --insecure --test`
+      : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.230 --user collector_ro --test`
+    : isArubaCx
+      ? preset === 'aoscx_rest_py'
+        ? `python3 ${file2.fileName} --host 192.0.2.250 --port 443 --user collector_ro --insecure --test`
+        : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.250 --user collector_ro --test`
+      : isArista
+        ? preset === 'arista_eapi_py'
+          ? `python3 ${file2.fileName} --host 192.0.2.254 --port 443 --user collector_ro --insecure --test`
+          : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.254 --user collector_ro --test`
+        : isM365
+    ? preset === 'm365_graph_py'
+      ? `python3 ${file2.fileName} --tenant-id contoso-lab.onmicrosoft.com --client-id 00000000-0000-0000-0000-000000000101 --test`
+      : `pwsh -File .\\${file2.fileName} -AppId 00000000-0000-0000-0000-000000000101 -CertificateThumbprint <CERT_THUMBPRINT> -Organization contoso-lab.onmicrosoft.com -Test`
+    : isCiscoCatalyst
+    ? preset === 'cisco_iosxe_restconf_py'
+      ? `python3 ${file2.fileName} --host 192.0.2.252 --port 443 --user collector_ro --insecure --test`
+      : `chmod +x ${file2.fileName} && ./${file2.fileName} --host=192.0.2.252 --user=collector_ro --test`
+    : isCiscoNexus
+    ? preset === 'cisco_nexus_nxapi_py'
+      ? `python3 ${file2.fileName} --host 192.0.2.160 --port 443 --user collector_ro --insecure --test`
+      : `chmod +x ${file2.fileName} && ./${file2.fileName} --host=192.0.2.160 --user=collector_ro --test`
+    : isCiscoMds
+    ? preset === 'cisco_mds_nxapi_py'
+      ? `python3 ${file2.fileName} --host 192.0.2.170 --port 443 --user collector_ro --insecure --test`
       : `chmod +x ${file2.fileName} && ./${file2.fileName} --host=192.0.2.170 --user=collector_ro --test`
-    : isPpdm
-    ? `python3 ${file2.fileName} --host 192.0.2.150 --port 8443 --user collector_ro --days 7 --insecure --test`
-    : isPowerMax
-    ? preset === 'powermax_rest_py'
-      ? `python3 ${file2.fileName} --host 192.0.2.140 --port 8443 --user collector_ro --insecure --test`
-      : `chmod +x ${file2.fileName} && ./${file2.fileName} --sid 000197801234 --test`
-    : isOneFs
-    ? preset === 'onefs_rest_py'
-      ? `python3 ${file2.fileName} --host 192.0.2.90 --port 8080 --user collector_ro --insecure --test`
-      : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.90 --user collector_ro --test`
-    : isPve
-    ? preset === 'pve_rest_py'
-      ? `python3 ${file2.fileName} --host 192.0.2.70 --port 8006 --token-id "collector_ro@pve!infra_ro" --insecure --test`
-      : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.70 --user root --test`
-    : isDd
-    ? preset === 'dd_rest_py'
-      ? `python3 ${file2.fileName} --host 192.0.2.80 --port 3009 --user collector_ro --insecure --test`
-      : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.80 --user collector_ro --test`
-    : isVeeam
-    ? preset === 'veeam_rest_py'
-      ? `python3 ${file2.fileName} --host 192.0.2.120 --port 9419 --api-version 1.3-rev2 --insecure --test`
-      : `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass; .\\${file2.fileName} -Server localhost -TestOnly`
-    : isMsa
-    ? preset === 'msa_native_api_py'
-      ? `python3 ${file2.fileName} --host 192.0.2.98 --user collector_ro --insecure --test`
-      : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.98 --user collector_ro --test`
-    : isNimble
-    ? preset === 'nimble_rest_py'
-      ? `python3 ${file2.fileName} --host 192.0.2.99 --port 5392 --user collector_ro --insecure --test`
-      : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.99 --user collector_ro --test`
-    : isMe5
-    ? preset === 'me5_native_api_py'
-      ? `python3 ${file2.fileName} --host 192.0.2.75 --user collector_ro --insecure --test`
-      : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.75 --user collector_ro --test`
-    : isHpe
-    ? preset === 'hpe_wsapi_py'
-      ? `python3 ${file2.fileName} --host 192.0.2.95 --port 443 --user collector_ro --insecure --test`
-      : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.95 --user collector_ro --test`
-    : isOntap
-    ? preset === 'ontap_rest_py'
-      ? `python3 ${file2.fileName} --cluster 192.0.2.90 --user collector_ro --insecure --test`
-      : `chmod +x ${file2.fileName} && ./${file2.fileName} --cluster 192.0.2.90 --user collector_ro --test`
-    : isPowerStore
-      ? `python3 ${file2.fileName} --cluster 192.0.2.70 --user collector_ro --insecure --test`
-      : isUnity
-        ? `python3 ${file2.fileName} --host 192.0.2.78 --user collector_ro --insecure --test`
-        : isIbmSv
-          ? preset === 'ibm_sv_rest_py'
-            ? `python3 ${file2.fileName} --host 192.0.2.85 --port 7443 --user collector_ro --insecure --test`
-            : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.85 --user collector_ro --test`
-      : isRedfish
-        ? `python3 ${file2.fileName} --host 192.0.2.60 --user collector_ro --insecure --test`
-    : isLinux
-      ? `chmod +x ${file2.fileName} && sudo ./${file2.fileName} --test && sudo ./${file2.fileName}`
-      : isVsphere
-        ? preset === 'vsphere_powercli'
-          ? `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass; .\\${file2.fileName} -Server VC-PROD-01.corp.local -TestOnly`
-          : `python3 ${file2.fileName} --server VC-PROD-01.corp.local --user svc_infraro@vsphere.local --insecure --test`
-        : isWin
-          ? preset === 'win_ps_cim'
-            ? `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass; .\\${file2.fileName}`
-            : `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass; .\\${file2.fileName}`
-          : isBrocade
-            ? preset === 'brocade_fos_rest'
-              ? `export BROCADE_IP=192.0.2.80 BROCADE_USER=collector_ro && python3 ${file2.fileName}`
-              : `export BROCADE_IP=192.0.2.80 BROCADE_USER=collector_ro && chmod +x ${file2.fileName} && ./${file2.fileName}`
-            : isNw
-              ? preset === 'nw_rest_v3'
-                ? language === 'powershell'
-                  ? `$env:NW_SERVER='nw-prod-01.corp.example.com'; $env:NW_USER='collector_ro'; pwsh -File .\\${file2.fileName}`
-                  : `export NW_SERVER=nw-prod-01.corp.example.com NW_USER=collector_ro && python3 ${file2.fileName}`
-                : `export NW_SERVER=nw-prod-01.corp.example.com NW_SSH_USER=collector_ro && chmod +x ${file2.fileName} && ./${file2.fileName}`
-              : preset === 'pure_rest_v2'
-                ? language === 'powershell'
-                  ? `$env:PURE_VIP='192.0.2.10'; $env:PURE_API_TOKEN='<readonly_token>'; pwsh -File .\\${file2.fileName}`
-                  : `export PURE_VIP=192.0.2.10 PURE_API_TOKEN=<readonly_token> && python3 ${file2.fileName}`
-                : language === 'python'
-                  ? `export PURE_VIP=192.0.2.10 PURE_USER=collector_ro && python3 ${file2.fileName}`
-                  : `export PURE_VIP=192.0.2.10 PURE_USER=collector_ro && chmod +x ${file2.fileName} && ./${file2.fileName}`;
+    : isIbmAix
+    ? `chmod +x ${file2.fileName} && ./${file2.fileName} --host=192.0.2.60 --user=collector_ro --test`
+    : isNutanix
+      ? preset === 'nutanix_v4_rest_py'
+        ? `python3 ${file2.fileName} --host 192.0.2.180 --port 9440 --auth-mode apikey --insecure --test`
+        : `chmod +x ${file2.fileName} && ./${file2.fileName} --host=192.0.2.181 --user=nutanix --test`
+      : isHyperV
+        ? preset === 'hyperv_ps'
+          ? `powershell -ExecutionPolicy Bypass -File .\\${file2.fileName} -ComputerName 192.0.2.200 -Test`
+          : `powershell -ExecutionPolicy Bypass -File .\\${file2.fileName} -ComputerName 192.0.2.200 -Test`
+        : isCommvault
+          ? preset === 'commvault_rest_py'
+            ? `python3 ${file2.fileName} --host 192.0.2.170 --base-path /commandcenter/api --user collector_ro --insecure --test`
+            : `chmod +x ${file2.fileName} && ./${file2.fileName} --host=192.0.2.170 --user=collector_ro --test`
+          : isPpdm
+            ? `python3 ${file2.fileName} --host 192.0.2.150 --port 8443 --user collector_ro --days 7 --insecure --test`
+            : isPowerMax
+              ? preset === 'powermax_rest_py'
+                ? `python3 ${file2.fileName} --host 192.0.2.140 --port 8443 --user collector_ro --insecure --test`
+                : `chmod +x ${file2.fileName} && ./${file2.fileName} --sid 000197801234 --test`
+              : isOneFs
+                ? preset === 'onefs_rest_py'
+                  ? `python3 ${file2.fileName} --host 192.0.2.90 --port 8080 --user collector_ro --insecure --test`
+                  : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.90 --user collector_ro --test`
+                : isPve
+                  ? preset === 'pve_rest_py'
+                    ? `python3 ${file2.fileName} --host 192.0.2.70 --port 8006 --token-id "collector_ro@pve!infra_ro" --insecure --test`
+                    : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.70 --user root --test`
+                  : isDd
+                    ? preset === 'dd_rest_py'
+                      ? `python3 ${file2.fileName} --host 192.0.2.80 --port 3009 --user collector_ro --insecure --test`
+                      : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.80 --user collector_ro --test`
+                    : isVeeam
+                      ? preset === 'veeam_rest_py'
+                        ? `python3 ${file2.fileName} --host 192.0.2.120 --port 9419 --api-version 1.3-rev2 --insecure --test`
+                        : `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass; .\\${file2.fileName} -Server localhost -TestOnly`
+                      : isMsa
+                        ? preset === 'msa_native_api_py'
+                          ? `python3 ${file2.fileName} --host 192.0.2.98 --user collector_ro --insecure --test`
+                          : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.98 --user collector_ro --test`
+                        : isNimble
+                          ? preset === 'nimble_rest_py'
+                            ? `python3 ${file2.fileName} --host 192.0.2.99 --port 5392 --user collector_ro --insecure --test`
+                            : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.99 --user collector_ro --test`
+                          : isMe5
+                            ? preset === 'me5_native_api_py'
+                              ? `python3 ${file2.fileName} --host 192.0.2.75 --user collector_ro --insecure --test`
+                              : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.75 --user collector_ro --test`
+                            : isHpe
+                              ? preset === 'hpe_wsapi_py'
+                                ? `python3 ${file2.fileName} --host 192.0.2.95 --port 443 --user collector_ro --insecure --test`
+                                : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.95 --user collector_ro --test`
+                              : isOntap
+                                ? preset === 'ontap_rest_py'
+                                  ? `python3 ${file2.fileName} --cluster 192.0.2.90 --user collector_ro --insecure --test`
+                                  : `chmod +x ${file2.fileName} && ./${file2.fileName} --cluster 192.0.2.90 --user collector_ro --test`
+                                : isPowerStore
+                                  ? `python3 ${file2.fileName} --cluster 192.0.2.70 --user collector_ro --insecure --test`
+                                  : isUnity
+                                    ? `python3 ${file2.fileName} --host 192.0.2.78 --user collector_ro --insecure --test`
+                                    : isIbmSv
+                                      ? preset === 'ibm_sv_rest_py'
+                                        ? `python3 ${file2.fileName} --host 192.0.2.85 --port 7443 --user collector_ro --insecure --test`
+                                        : `chmod +x ${file2.fileName} && ./${file2.fileName} --host 192.0.2.85 --user collector_ro --test`
+                                      : isRedfish
+                                        ? `python3 ${file2.fileName} --host 192.0.2.60 --user collector_ro --insecure --test`
+                                        : isLinux
+                                          ? `chmod +x ${file2.fileName} && sudo ./${file2.fileName} --test && sudo ./${file2.fileName}`
+                                          : isVsphere
+                                            ? preset === 'vsphere_powercli'
+                                              ? `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass; .\\${file2.fileName} -Server VC-PROD-01.corp.local -TestOnly`
+                                              : `python3 ${file2.fileName} --server VC-PROD-01.corp.local --user svc_infraro@vsphere.local --insecure --test`
+                                            : isWin
+                                              ? preset === 'win_ps_cim'
+                                                ? `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass; .\\${file2.fileName}`
+                                                : `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass; .\\${file2.fileName}`
+                                              : isBrocade
+                                                ? preset === 'brocade_fos_rest'
+                                                  ? `export BROCADE_IP=192.0.2.80 BROCADE_USER=collector_ro && python3 ${file2.fileName}`
+                                                  : `export BROCADE_IP=192.0.2.80 BROCADE_USER=collector_ro && chmod +x ${file2.fileName} && ./${file2.fileName}`
+                                                : isNw
+                                                  ? preset === 'nw_rest_v3'
+                                                    ? language === 'powershell'
+                                                      ? `$env:NW_SERVER='nw-prod-01.corp.example.com'; $env:NW_USER='collector_ro'; pwsh -File .\\${file2.fileName}`
+                                                      : `export NW_SERVER=nw-prod-01.corp.example.com NW_USER=collector_ro && python3 ${file2.fileName}`
+                                                    : `export NW_SERVER=nw-prod-01.corp.example.com NW_SSH_USER=collector_ro && chmod +x ${file2.fileName} && ./${file2.fileName}`
+                                                  : preset === 'pure_rest_v2'
+                                                    ? language === 'powershell'
+                                                      ? `$env:PURE_VIP='192.0.2.10'; $env:PURE_API_TOKEN='<readonly_token>'; pwsh -File .\\${file2.fileName}`
+                                                      : `export PURE_VIP=192.0.2.10 PURE_API_TOKEN=<readonly_token> && python3 ${file2.fileName}`
+                                                    : language === 'python'
+                                                      ? `export PURE_VIP=192.0.2.10 PURE_USER=collector_ro && python3 ${file2.fileName}`
+                                                      : `export PURE_VIP=192.0.2.10 PURE_USER=collector_ro && chmod +x ${file2.fileName} && ./${file2.fileName}`;
 
-  const readmeContent = isVeeam
+  const readmeContent = (isAws || isAzure || isGcp || isServiceNow || isEntra)
     ? [
-        `# InfraBlueprint — Veeam Backup & Replication Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+      `# InfraBlueprint — ${view.blueprint.deviceFamily} Script Bundle`,
+      '',
+      `- Method: ${view.methodMeta.label}`,
+      `- Track: ${view.version.label}`,
+      `- File 1 (Targets): ${file1.fileName} (${file1.count} active targets)`,
+      `- File 2 (Collector): ${file2.fileName}`,
+      '',
+      '## Quick Start',
+      `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+      `2. Run pre-assessment probe: \`${howToRunCmd}\``,
+      `3. Run full collection (drop \`--test\`) to generate timestamped raw ZIP + \`collection_manifest.json\`.`,
+      '',
+    ].join('\n')
+    : isAdDs
+    ? [
+      `# InfraBlueprint — Active Directory Domain Services Script Bundle`,
+      '',
+      `- Method: ${effectiveMethod === 'ad_ps' ? 'PowerShell ActiveDirectory + GroupPolicy Modules (ADWS TCP 9389 · Standard Domain User)' : 'Native LDAP/LDAPS (.NET DirectorySearcher · TCP 389/636)'}`,
+      `- Track: ${view.version.label}`,
+      `- File 1 (Queries): ${file1.fileName} (${file1.count} active targets)`,
+      `- File 2 (Collector): ${file2.fileName}`,
+      '',
+      '## Quick Start',
+      `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder on a domain-joined jump host.`,
+      `2. Run pre-assessment probe: \`${howToRunCmd}\``,
+      `3. Collect full ZIP bundle: \`powershell -ExecutionPolicy Bypass -File .\\${file2.fileName}\``,
+      '',
+    ].join('\n')
+    : isF5
+      ? [
+        `# InfraBlueprint — F5 BIG-IP Collection Bundle`,
         '',
-        `- Method: ${effectiveMethod === 'veeam_rest' ? 'VBR REST API (HTTPS TCP 9419 · OAuth2 Bearer + mandatory x-api-version · auto refresh_token · graceful HTTP 403 · finally: logout)' : 'Veeam.Backup.PowerShell Module (Windows VBR / Remote Console · Connect-VBRServer · UTF-8 JSON -Depth 4 · Disconnect-VBRServer)'}`,
-        `- Deployment Tier: ${view.tier.name}`,
-        `- Version Track: ${view.version.label}`,
-        `- Report Mode: ${selection.reportMode}`,
-        `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
+        `- Method: ${effectiveMethod === 'f5_icontrol_rest' ? 'iControl REST API (HTTPS TCP 443 · X-F5-Auth-Token + finally DELETE · Auditor)' : 'SSH tmsh Fallback (TCP 22 · Auditor)'}`,
+        `- Version Scope: ${view.version.label}`,
+        `- File 1 (Targets): ${file1.fileName} (${file1.count} active targets)`,
         `- File 2 (Collector): ${file2.fileName}`,
         '',
         '## Quick Start',
         `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
-        `2. Dry-run connectivity test: \`${howToRunCmd}\``,
-        effectiveMethod === 'veeam_rest'
-          ? `3. Collect full JSON ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.120 --port 9419 --api-version 1.3-rev2 --days 7 --endpoints ${file1.fileName} --insecure\``
-          : `3. Collect full PowerShell JSON ZIP bundle: \`.\\${file2.fileName} -Server localhost -Days 7 -CommandsFile ${file1.fileName}\``,
-        '',
-        '## Key Guardrails',
-        '- Always include x-api-version (1.3-rev2 on v13.2; 1.2-rev1 on v12.3) on every REST call.',
-        '- HTTP 403 on /license, /configBackup, or /securityAnalyzer/bestPractices under Veeam Backup Viewer is logged cleanly to collection_manifest.json.',
-        '- Linux VSA (v13+) does not host Windows PowerShell locally — use REST API TCP 9419.',
+        `2. Run pre-assessment probe: \`${howToRunCmd}\``,
+        effectiveMethod === 'f5_icontrol_rest'
+          ? `3. Collect full ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.240 --user collector_ro --endpoints ${file1.fileName} --insecure\``
+          : `3. Collect CLI bundle: \`./${file2.fileName} --host 192.0.2.240 --user collector_ro --commands ${file1.fileName}\``,
         '',
       ].join('\n')
-    : isMsa
+      : isFortiGate
+        ? [
+          `# InfraBlueprint — Fortinet FortiGate Collection Bundle`,
+          '',
+          `- Method: ${effectiveMethod === 'fortios_rest' ? 'FortiOS REST API v2 (HTTPS TCP 443 · Bearer Token header · ?vdom=*)' : 'FortiOS SSH CLI Fallback (TCP 22)'}`,
+          `- Version Scope: ${view.version.label}`,
+          `- File 1 (Endpoints): ${file1.fileName} (${file1.count} active targets)`,
+          `- File 2 (Collector): ${file2.fileName}`,
+          '',
+          '## Quick Start',
+          `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+          `2. Run pre-assessment probe: \`${howToRunCmd}\``,
+          effectiveMethod === 'fortios_rest'
+            ? `3. Collect full ZIP bundle: \`FORTIGATE_API_TOKEN=<token> python3 ${file2.fileName} --host 192.0.2.250 --endpoints ${file1.fileName} --insecure\``
+            : `3. Collect CLI bundle: \`./${file2.fileName} --host 192.0.2.250 --user collector_ro --commands ${file1.fileName}\``,
+          '',
+        ].join('\n')
+        : isPanOs
     ? [
+      `# InfraBlueprint — Palo Alto PAN-OS Collection Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+      '',
+      `- Method: ${effectiveMethod === 'panos_api' ? 'PAN-OS XML + REST API (HTTPS TCP 443 · X-PAN-KEY header · auto {VER} detection)' : 'PAN-OS SSH CLI Fallback (TCP 22 · set cli pager off)'}`,
+      `- Version Scope: ${view.version.label}`,
+      `- File 1 (Targets): ${file1.fileName} (${file1.count} active targets)`,
+      `- File 2 (Collector): ${file2.fileName}`,
+      '',
+      '## Quick Start',
+      `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+      `2. Run pre-assessment probe: \`${howToRunCmd}\``,
+      effectiveMethod === 'panos_api'
+        ? `3. Collect full ZIP bundle: \`PANOS_API_KEY=<key> python3 ${file2.fileName} --host 192.0.2.230 --endpoints ${file1.fileName} --insecure\``
+        : `3. Collect CLI bundle: \`./${file2.fileName} --host 192.0.2.230 --user collector_ro --commands ${file1.fileName}\``,
+      '',
+    ].join('\n')
+    : isArubaCx
+      ? [
+        `# InfraBlueprint — HPE Aruba CX Collection Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+        '',
+        `- Method: ${effectiveMethod === 'aoscx_rest' ? 'AOS-CX REST API (/rest/v10.09 · CookieJar + finally logout · group auditors)' : 'AOS-CX SSH CLI Fallback (TCP 22 · no page)'}`,
+        `- Version Scope: ${view.version.label}`,
+        `- File 1 (Targets): ${file1.fileName} (${file1.count} active targets)`,
+        `- File 2 (Collector): ${file2.fileName}`,
+        '',
+        '## Quick Start',
+        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+        `2. Run pre-assessment probe: \`${howToRunCmd}\``,
+        effectiveMethod === 'aoscx_rest'
+          ? `3. Collect full ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.250 --user collector_ro --endpoints ${file1.fileName} --insecure\``
+          : `3. Collect CLI bundle: \`./${file2.fileName} --host 192.0.2.250 --user collector_ro --commands ${file1.fileName}\``,
+        '',
+      ].join('\n')
+      : isArista
+        ? [
+          `# InfraBlueprint — Arista EOS Collection Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+          '',
+          `- Method: ${effectiveMethod === 'arista_eapi' ? 'Arista eAPI JSON-RPC (/command-api · role network-operator)' : 'Arista SSH CLI Fallback (TCP 22 · terminal length 0 · | json)'}`,
+          `- Version Scope: ${view.version.label}`,
+          `- File 1 (Commands): ${file1.fileName} (${file1.count} active targets)`,
+          `- File 2 (Collector): ${file2.fileName}`,
+          '',
+          '## Quick Start',
+          `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+          `2. Run pre-assessment probe: \`${howToRunCmd}\``,
+          effectiveMethod === 'arista_eapi'
+            ? `3. Collect full ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.254 --user collector_ro --commands ${file1.fileName} --insecure\``
+            : `3. Collect CLI bundle: \`./${file2.fileName} --host 192.0.2.254 --user collector_ro --commands ${file1.fileName}\``,
+          '',
+        ].join('\n')
+        : isM365
+    ? [
+      `# InfraBlueprint — Microsoft 365 Tenant Collection Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+      '',
+      `- Method: ${effectiveMethod === 'ms_graph_rest' ? 'Microsoft Graph REST API v1.0 & /beta (HTTPS TCP 443 · OAuth2 Client Credentials)' : 'Exchange Online PowerShell v3 (ExchangeOnlineManagement 3.11.1+ · App-Only CBA Certificate Auth)'}`,
+      `- Tenant Tier: ${view.tier.name}`,
+      `- Track: ${view.version.label}`,
+      `- Report Mode: ${selection.reportMode}`,
+      `- File 1 (Manifest Targets): ${file1.fileName} (${file1.count} active targets)`,
+      `- File 2 (Collector Runner): ${file2.fileName}`,
+      '',
+      '## Quick Start',
+      `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+      `2. Run pre-assessment probe: \`${howToRunCmd}\``,
+      effectiveMethod === 'ms_graph_rest'
+        ? `3. Full collection (add --cloud gcchigh for US Gov): \`python3 ${file2.fileName} --tenant-id contoso-lab.onmicrosoft.com --client-id <APP_ID> --endpoints ${file1.fileName}\``
+        : `3. Full EXO collection: \`pwsh -File .\\${file2.fileName} -AppId <APP_ID> -CertificateThumbprint <THUMB> -Organization contoso-lab.onmicrosoft.com -CommandsFile ${file1.fileName}\``,
+      '',
+    ].join('\n')
+    : isVeeam
+    ? [
+      `# InfraBlueprint — Veeam Backup & Replication Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+      '',
+      `- Method: ${effectiveMethod === 'veeam_rest' ? 'VBR REST API (HTTPS TCP 9419 · OAuth2 Bearer + mandatory x-api-version · auto refresh_token · graceful HTTP 403 · finally: logout)' : 'Veeam.Backup.PowerShell Module (Windows VBR / Remote Console · Connect-VBRServer · UTF-8 JSON -Depth 4 · Disconnect-VBRServer)'}`,
+      `- Deployment Tier: ${view.tier.name}`,
+      `- Version Track: ${view.version.label}`,
+      `- Report Mode: ${selection.reportMode}`,
+      `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
+      `- File 2 (Collector): ${file2.fileName}`,
+      '',
+      '## Quick Start',
+      `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+      `2. Dry-run connectivity test: \`${howToRunCmd}\``,
+      effectiveMethod === 'veeam_rest'
+        ? `3. Collect full JSON ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.120 --port 9419 --api-version 1.3-rev2 --days 7 --endpoints ${file1.fileName} --insecure\``
+        : `3. Collect full PowerShell JSON ZIP bundle: \`.\\${file2.fileName} -Server localhost -Days 7 -CommandsFile ${file1.fileName}\``,
+      '',
+      '## Key Guardrails',
+      '- Always include x-api-version (1.3-rev2 on v13.2; 1.2-rev1 on v12.3) on every REST call.',
+      '- HTTP 403 on /license, /configBackup, or /securityAnalyzer/bestPractices under Veeam Backup Viewer is logged cleanly to collection_manifest.json.',
+      '- Linux VSA (v13+) does not host Windows PowerShell locally — use REST API TCP 9419.',
+      '',
+    ].join('\n')
+    : isMsa
+      ? [
         `# InfraBlueprint — HPE MSA 2070 / 2060 / 2050 Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
         '',
         `- Method: ${effectiveMethod === 'msa_native_api' ? 'MSA Native HTTPS API (SHA256 user_pass or --ldap Basic · wbi · datatype: json · 0.3s pacing · /api/exit)' : 'HPE MSA SSH CLI (SSH TCP 22 · set cli-parameters pager off)'}`,
@@ -6406,305 +9647,305 @@ export function generateScriptPair(
         '# Remember: *-numeric capacity fields return 512-byte sectors ((blocks * 512) / 1024^3 = GiB).',
         '',
       ].join('\n')
-    : isNimble
-    ? [
-        `# InfraBlueprint — HPE Nimble Storage / Alletra 5000 & 6000 Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
-        '',
-        `- Method: ${effectiveMethod === 'nimble_rest' ? 'NimbleOS REST v1 (HTTPS TCP 5392 · POST /v1/tokens -> X-Auth-Token -> startRow/pageSize -> DELETE /v1/tokens/{id})' : 'HPE NimbleOS SSH CLI (SSH TCP 22 · guest role)'}`,
-        `- Hardware Series: ${view.tier.name}`,
-        `- Array OS Release: ${view.version.label}`,
-        `- Report Mode: ${selection.reportMode}`,
-        `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
-        `- File 2 (Collector): ${file2.fileName}`,
-        '',
-        '> Architecture Note: HPE Alletra 5000 / 6000 shares NimbleOS (TCP 5392) with Nimble Storage, separate from Alletra 9000 / MP / Primera (WSAPI 443).',
-        '',
-        '## Quick Start',
-        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
-        `2. Dry-run connectivity & token cleanup test: \`${howToRunCmd}\``,
-        effectiveMethod === 'nimble_rest'
-          ? `3. Collect full JSON ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.99 --port 5392 --user collector_ro --insecure\``
-          : `3. Collect complete CLI bundle: \`./${file2.fileName} --host 192.0.2.99 --user collector_ro --manifest ${file1.fileName}\``,
-        '',
-        '## Read-Only Onboarding & Mixed Unit Reminder',
-        'useradmin --add collector_ro --full_name "Read Only Collector" --role guest --description "InfraBlueprint read-only collection"',
-        '# CRITICAL: volumes.size is in MiB (/ 1024 = GiB), whereas vol_usage_compressed_bytes & pool/disk bytes are in Bytes (/ 1024^3 = GiB).',
-        '',
-      ].join('\n')
-    : isMe5
-    ? [
-        `# InfraBlueprint — Dell PowerVault ME5 / ME4 Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
-        '',
-        `- Method: ${effectiveMethod === 'me_native_api' ? 'PowerVault Native HTTPS API (SHA256 user_pass or --ldap Basic · datatype: json · 0.3s pacing · /api/exit)' : 'PowerVault SSH CLI (SSH TCP 22 · set cli-parameters pager off)'}`,
-        `- Hardware Series: ${view.tier.name}`,
-        `- Firmware Release: ${view.version.label}`,
-        `- Report Mode: ${selection.reportMode}`,
-        `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
-        `- File 2 (Collector): ${file2.fileName}`,
-        '',
-        '## Quick Start',
-        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
-        `2. Dry-run connectivity & session release test: \`${howToRunCmd}\``,
-        effectiveMethod === 'me_native_api'
-          ? `3. Collect full JSON ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.75 --user collector_ro --insecure\` (pass \`--ldap\` for AD/LDAP accounts)`
-          : `3. Collect complete CLI bundle: \`./${file2.fileName} --host 192.0.2.75 --user collector_ro --manifest ${file1.fileName}\``,
-        '',
-        '## Read-Only Onboarding & Conversion Reminder',
-        'create user base 2 interfaces api,cli,wbi roles monitor password "<StrongPass>" collector_ro',
-        '# Remember: *-numeric capacity fields return 512-byte sectors ((blocks * 512) / 1024^3 = GiB).',
-        '',
-      ].join('\n')
-    : isHpe
-    ? [
-        `# InfraBlueprint — HPE Alletra / Primera Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
-        '',
-        `- Method: ${effectiveMethod === 'hpe_wsapi' ? 'HPE WSAPI v1 (HTTPS TCP 443 / 8080 on 3PAR · X-HP3PAR-WSAPI-SessionKey -> DELETE session)' : 'HPE Storage OS SSH CLI (SSH TCP 22 · show* commands)'}`,
-        `- Hardware Tier: ${view.tier.name}`,
-        `- OS Release: ${view.version.label}`,
-        `- Report Mode: ${selection.reportMode}`,
-        `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
-        `- File 2 (Collector): ${file2.fileName}`,
-        '',
-        '> Note: HPE Alletra 5000 / 6000 uses NimbleOS (separate architecture/API) and is NOT covered by this blueprint.',
-        '',
-        '## Quick Start',
-        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
-        `2. Dry-run connectivity & session test: \`${howToRunCmd}\``,
-        effectiveMethod === 'hpe_wsapi'
-          ? `3. Collect full JSON ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.95 --port 443 --user collector_ro --insecure\` (use \`--port 8080\` for legacy 3PAR 3.3.x)`
-          : `3. Collect complete CLI + Hardware PD/Node bundle: \`./${file2.fileName} --host 192.0.2.95 --user collector_ro --manifest ${file1.fileName}\``,
-        '',
-        '## Read-Only Onboarding & WSAPI Check (HPE CLI)',
-        'createuser -c <ReadOnlyPassword> collector_ro browse all',
-        'showwsapi',
-        '',
-      ].join('\n')
-    : isOntap
-    ? [
-        `# InfraBlueprint — NetApp ONTAP Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
-        '',
-        `- Method: ${effectiveMethod === 'ontap_rest' ? 'ONTAP REST API (HTTPS TCP 443 · HAL+JSON · _links.next.href)' : 'ONTAP SSH CLI (SSH TCP 22 · rows 0; paging disabled)'}`,
-        `- Hardware Tier: ${view.tier.name}`,
-        `- ONTAP Version: ${view.version.label}`,
-        `- Report Mode: ${selection.reportMode}`,
-        `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
-        `- File 2 (Collector): ${file2.fileName}`,
-        '',
-        '## Quick Start',
-        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
-        `2. Dry-run connectivity test: \`${howToRunCmd}\``,
-        effectiveMethod === 'ontap_rest'
-          ? `3. Collect full HAL+JSON ZIP bundle: \`python3 ${file2.fileName} --cluster 192.0.2.90 --user collector_ro --insecure\``
-          : `3. Collect CLI bundle: \`./${file2.fileName} --cluster 192.0.2.90 --user collector_ro --manifest ${file1.fileName}\``,
-        '',
-      ].join('\n')
-    : isIbmSv
-    ? [
-        `# InfraBlueprint — IBM FlashSystem & SAN Volume Controller Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
-        '',
-        `- Method: ${effectiveMethod === 'ibm_sv_rest' ? 'Storage Virtualize REST API (HTTPS TCP 7443 POST-Only · X-Auth-Token JWT · {"bytes": true})' : 'Storage Virtualize SSH CLI (SSH TCP 22 · svcinfo ls* -bytes -delim , · Monitor Role)'}`,
-        `- Hardware Series: ${view.tier.name}`,
-        `- Storage Virtualize Code Track: ${view.version.label}`,
-        `- Report Mode: ${selection.reportMode}`,
-        `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
-        `- File 2 (Collector): ${file2.fileName}`,
-        '',
-        '## Quick Start',
-        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
-        `2. Dry-run connectivity test: \`${howToRunCmd}\``,
-        effectiveMethod === 'ibm_sv_rest'
-          ? `3. Collect full Byte-precision JSON ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.85 --port 7443 --user collector_ro --insecure\``
-          : `3. Collect full CSV ZIP bundle: \`./${file2.fileName} --host 192.0.2.85 --user collector_ro --manifest ${file1.fileName}\``,
-        '',
-        '## Read-Only Monitor Onboarding (IBM Docs mkusergrp)',
-        'mkusergrp -name ReadOnly_API -role Monitor -disablerest no -disablecli no',
-        'mkuser -name collector_ro -usergrp ReadOnly_API -password "<StrongPass>"',
-        '# Remember: ALWAYS filter lsmdiskgrp on parent_mdisk_grp_id == "" before summing cluster capacity!',
-        '',
-      ].join('\n')
-    : isUnity
-    ? [
-        `# InfraBlueprint — Dell Unity XT / Unity Family Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
-        '',
-        '- Method: Unisphere Management REST API (HTTPS TCP 443 · X-EMC-REST-CLIENT: true · explicit fields= · EMC-CSRF-TOKEN -> POST /action/logout)',
-        `- Hardware Series: ${view.tier.name}`,
-        `- Unity OE Release: ${view.version.label}`,
-        `- Report Mode: ${selection.reportMode}`,
-        `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
-        `- File 2 (Collector): ${file2.fileName}`,
-        '',
-        '## Quick Start',
-        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
-        `2. Dry-run connectivity & CSRF logout check: \`${howToRunCmd}\``,
-        `3. Collect full JSON ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.78 --user collector_ro --insecure\``,
-        '',
-        '## Read-Only operator Onboarding (Dell KB 000022794)',
-        'uemcli -d 192.0.2.78 -u Local/admin -p <AdminPass> /user/account create -name collector_ro -role operator -type local -passwd "<StrongPass>"',
-        '# Note: TLS 1.2+ is mandatory on Unity OE 5.5+; explicit fields= lists replace any wildcard query.',
-        '',
-      ].join('\n')
-    : isPowerStore
-    ? [
-        `# InfraBlueprint — Dell PowerStore Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
-        '',
-        '- Method: PowerStore REST API (HTTPS TCP 443 · DELL-EMC-TOKEN + auth_cookie -> POST /logout)',
-        `- Hardware Tier: ${view.tier.name}`,
-        `- PowerStoreOS Release: ${view.version.label}`,
-        `- Report Mode: ${selection.reportMode}`,
-        `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
-        `- File 2 (Collector): ${file2.fileName}`,
-        '',
-        '## Quick Start',
-        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
-        `2. Dry-run connectivity & logout check: \`${howToRunCmd}\``,
-        `3. Collect full ZIP bundle: \`python3 ${file2.fileName} --cluster 192.0.2.70 --user collector_ro --insecure\``,
-        '4. Handles `?select=*`, HTTP `206` `Content-Range` pagination, `POST /metrics/generate`, and HTTP `403` skips cleanly.',
-        '',
-      ].join('\n')
-    : isRedfish
-    ? [
-        `# InfraBlueprint — Bare-Metal Server BMC Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
-        '',
-        '- Method: DMTF Redfish REST API (HTTPS TCP 443 · X-Auth-Token + finally: DELETE)',
-        `- Hardware Vendor Tier: ${view.tier.name}`,
-        `- Redfish Generation: ${view.version.label}`,
-        `- Report Mode: ${selection.reportMode}`,
-        `- File 1 (Manifest): ${file1.fileName} (${file1.count} active Redfish resource keys)`,
-        `- File 2 (Collector): ${file2.fileName}`,
-        '',
-        '## Quick Start',
-        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
-        `2. Dry-run connectivity & session cleanup check: \`${howToRunCmd}\``,
-        `3. Collect full ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.60 --user collector_ro --insecure\``,
-        '4. Output: `redfish_raw_<bmc_ip>_<timestamp>.zip` containing `collection-date.json` + all Redfish JSON payloads.',
-        '',
-      ].join('\n')
-    : isLinux
-    ? [
-        `# InfraBlueprint — Enterprise Linux Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
-        '',
-        '- Method: Native Bash CLI Collector (Local sudo OR SSH TCP 22)',
-        `- Distribution Tier: ${view.tier.name}`,
-        `- OS Release Track: ${view.version.label}`,
-        `- Report Mode: ${selection.reportMode}`,
-        `- File 1 (Commands): ${file1.fileName} (${file1.count} active targets)`,
-        `- File 2 (Collector): ${file2.fileName}`,
-        '',
-        '## Quick Start',
-        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` together in \`/tmp/linux_collect/\`.`,
-        '2. Local run: `chmod +x collect_linux.sh && sudo ./collect_linux.sh --test && sudo ./collect_linux.sh`',
-        '3. Remote SSH run: `./collect_linux.sh --ssh collector_ro@192.0.2.35 --test && ./collect_linux.sh --ssh collector_ro@192.0.2.35`',
-        '4. Output: `/tmp/linux_raw_<hostname>_<timestamp>.tar.gz` (strictly zero access to /etc/shadow).',
-        '',
-      ].join('\n')
-    : isVsphere
-    ? [
-        `# InfraBlueprint — VMware vSphere / ESXi Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
-        '',
-        `- Method: ${effectiveMethod === 'vcf_powercli' ? 'VCF PowerCLI / vSphere SOAP API (HTTPS 443 · 0 Unmapped)' : 'vCenter Automation REST API (/api/* · Partial)'}`,
-        `- Version Scope: ${view.version.label}`,
-        `- Report Mode: ${selection.reportMode}`,
-        `- File 1 (Targets): ${file1.fileName} (${file1.count} active targets)`,
-        `- File 2 (Collector): ${file2.fileName}`,
-        '',
-        '## Quick Start',
-        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
-        effectiveMethod === 'vcf_powercli'
-          ? '2. Install VCF.PowerCLI (`Install-Module VCF.PowerCLI -Scope CurrentUser`), then test read-only connectivity first with `-TestOnly`.'
-          : '2. Run with `--test` first to verify `POST /api/session` + `DELETE /api/session` cleanup.',
-        `3. Run: \`${howToRunCmd}\``,
-        '',
-      ].join('\n')
-    : isWin
-    ? [
-        `# InfraBlueprint — Windows Server Single-Host Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
-        '',
-        `- Method: ${effectiveMethod === 'ps_cim' ? 'PowerShell & CIM (Get-CimInstance + Storage/NetTCPIP + Registry)' : 'Native OS CLI Tools'}`,
-        `- OS Scope: ${view.version.label}`,
-        `- Report Mode: ${selection.reportMode}`,
-        `- File 1 (Commands): ${file1.fileName} (${file1.count} active targets)`,
-        `- File 2 (Collector): ${file2.fileName}`,
-        '',
-        '## Quick Start (Run as Local Administrator)',
-        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` together in \`C:\\Temp\\WinCollect\\\`.`,
-        '2. Allow execution for this session ONLY: `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`',
-        effectiveMethod === 'ps_cim'
-          ? `3. Run locally: \`.\\${file2.fileName}\` (or remote via WinRM: \`.\\${file2.fileName} -ComputerName WIN-APP-01.corp.local\`).`
-          : `3. Run locally: \`.\\${file2.fileName}\``,
-        '',
-      ].join('\n')
-    : isBrocade
-    ? [
-        `# InfraBlueprint — Direct Single-Switch Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
-        '',
-        `- Method: ${effectiveMethod === 'fos_rest' ? 'FOS REST API (HTTPS TCP 443 · Custom_Basic + /rest/logout)' : 'FOS SSH CLI (SSH TCP 22 · role: user)'}`,
-        `- Version Scope: ${view.version.label}`,
-        `- Report Mode: ${selection.reportMode}`,
-        `- File 1 (Targets): ${file1.fileName} (${file1.count} active targets)`,
-        `- File 2 (Collector): ${file2.fileName}`,
-        '',
-        '## Quick Start',
-        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
-        effectiveMethod === 'fos_rest'
-          ? '2. Set `BROCADE_IP` (e.g. `192.0.2.80`), `BROCADE_USER` (`collector_ro`), and `BROCADE_PASSWORD` (or enter when prompted). Run `--test` first to verify auth & logout cleanly.'
-          : '2. Set `BROCADE_IP`, `BROCADE_USER` (`collector_ro`), and optional `BROCADE_SSH_KEY`.',
-        `3. Run: \`${runCmd}\``,
-        '',
-        '## Client Prerequisites (Run once on switch as admin)',
-        'userconfig --add collector_ro -r user -d "Read-Only Collector"',
-        'userconfig --change collector_ro -l 1-128 -h 128',
-        'mgmtapp --show',
-        '',
-      ].join('\n')
-    : isNw
-    ? [
-        `# InfraBlueprint — Collection Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
-        '',
-        `- Method: ${effectiveMethod === 'rest_v3' ? 'REST API v3 (HTTPS TCP 9090)' : 'Linux / NVE Native CLI (SSH TCP 22)'}`,
-        `- Version Scope: ${view.version.label}`,
-        `- Report Mode: ${selection.reportMode}`,
-        `- File 1 (Commands / Endpoints): ${file1.fileName} (${file1.count} targets)`,
-        `- File 2 (Dynamic Runner): ${file2.fileName}`,
-        '',
-        '## Quick Start',
-        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
-        effectiveMethod === 'rest_v3'
-          ? '2. Set `NW_SERVER`, `NW_USER` (e.g. `collector_ro`), and `NW_PASSWORD` (or enter at prompt).'
-          : '2. Set `NW_SERVER` (`localhost` if running directly on NVE) and `NW_SSH_USER`.',
-        `3. Run: \`${runCmd}\``,
-        '',
-        '## Client Prerequisites (Run once on NetWorker Server)',
-        'authc_mgmt -u Administrator -p "<AdminPassword>" -e add-user -D user-name=collector_ro -D user-password="<ReadOnlyPassword>"',
-        'printf ". type: NSR usergroup; name: Monitors\\nupdate users: + \\"user=collector_ro,host=*\\"\\n" | nsradmin -s localhost -i -',
-        '',
-      ].join('\n')
-    : [
-        `# InfraBlueprint — Collection Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
-        '',
-        `- Method: ${effectiveMethod === 'rest_v2' ? 'REST API v2 (HTTPS TCP 443)' : 'SSH CLI (TCP 22)'}`,
-        `- Version Scope: ${view.version.label}`,
-        `- Report Mode: ${selection.reportMode}`,
-        `- File 1 (Commands / Endpoints): ${file1.fileName} (${file1.count} targets)`,
-        `- File 2 (Dynamic Runner): ${file2.fileName}`,
-        '',
-        '## Quick Start',
-        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
-        effectiveMethod === 'rest_v2'
-          ? '2. Set `PURE_VIP` and `PURE_API_TOKEN` (from a `readonly` user) or enter them when prompted.'
-          : '2. Set `PURE_VIP`, `PURE_USER` (e.g. `collector_ro`), and optional `PURE_SSH_KEY`, or enter them when prompted.',
-        `3. Run: \`${runCmd}\``,
-        '',
-        '## Client Prerequisites (Run once on array as array_admin)',
-        '# 1. Create the local read-only user',
-        'pureadmin create --role readonly collector_ro',
-        '',
-        '# 2. Generate an API token for that user',
-        'pureadmin create --api-token collector_ro',
-        '',
-        '# 3. Reveal and copy the API token',
-        'pureadmin list --api-token --expose collector_ro',
-        '',
-      ].join('\n');
+      : isNimble
+        ? [
+          `# InfraBlueprint — HPE Nimble Storage / Alletra 5000 & 6000 Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+          '',
+          `- Method: ${effectiveMethod === 'nimble_rest' ? 'NimbleOS REST v1 (HTTPS TCP 5392 · POST /v1/tokens -> X-Auth-Token -> startRow/pageSize -> DELETE /v1/tokens/{id})' : 'HPE NimbleOS SSH CLI (SSH TCP 22 · guest role)'}`,
+          `- Hardware Series: ${view.tier.name}`,
+          `- Array OS Release: ${view.version.label}`,
+          `- Report Mode: ${selection.reportMode}`,
+          `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
+          `- File 2 (Collector): ${file2.fileName}`,
+          '',
+          '> Architecture Note: HPE Alletra 5000 / 6000 shares NimbleOS (TCP 5392) with Nimble Storage, separate from Alletra 9000 / MP / Primera (WSAPI 443).',
+          '',
+          '## Quick Start',
+          `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+          `2. Dry-run connectivity & token cleanup test: \`${howToRunCmd}\``,
+          effectiveMethod === 'nimble_rest'
+            ? `3. Collect full JSON ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.99 --port 5392 --user collector_ro --insecure\``
+            : `3. Collect complete CLI bundle: \`./${file2.fileName} --host 192.0.2.99 --user collector_ro --manifest ${file1.fileName}\``,
+          '',
+          '## Read-Only Onboarding & Mixed Unit Reminder',
+          'useradmin --add collector_ro --full_name "Read Only Collector" --role guest --description "InfraBlueprint read-only collection"',
+          '# CRITICAL: volumes.size is in MiB (/ 1024 = GiB), whereas vol_usage_compressed_bytes & pool/disk bytes are in Bytes (/ 1024^3 = GiB).',
+          '',
+        ].join('\n')
+        : isMe5
+          ? [
+            `# InfraBlueprint — Dell PowerVault ME5 / ME4 Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+            '',
+            `- Method: ${effectiveMethod === 'me_native_api' ? 'PowerVault Native HTTPS API (SHA256 user_pass or --ldap Basic · datatype: json · 0.3s pacing · /api/exit)' : 'PowerVault SSH CLI (SSH TCP 22 · set cli-parameters pager off)'}`,
+            `- Hardware Series: ${view.tier.name}`,
+            `- Firmware Release: ${view.version.label}`,
+            `- Report Mode: ${selection.reportMode}`,
+            `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
+            `- File 2 (Collector): ${file2.fileName}`,
+            '',
+            '## Quick Start',
+            `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+            `2. Dry-run connectivity & session release test: \`${howToRunCmd}\``,
+            effectiveMethod === 'me_native_api'
+              ? `3. Collect full JSON ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.75 --user collector_ro --insecure\` (pass \`--ldap\` for AD/LDAP accounts)`
+              : `3. Collect complete CLI bundle: \`./${file2.fileName} --host 192.0.2.75 --user collector_ro --manifest ${file1.fileName}\``,
+            '',
+            '## Read-Only Onboarding & Conversion Reminder',
+            'create user base 2 interfaces api,cli,wbi roles monitor password "<StrongPass>" collector_ro',
+            '# Remember: *-numeric capacity fields return 512-byte sectors ((blocks * 512) / 1024^3 = GiB).',
+            '',
+          ].join('\n')
+          : isHpe
+            ? [
+              `# InfraBlueprint — HPE Alletra / Primera Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+              '',
+              `- Method: ${effectiveMethod === 'hpe_wsapi' ? 'HPE WSAPI v1 (HTTPS TCP 443 / 8080 on 3PAR · X-HP3PAR-WSAPI-SessionKey -> DELETE session)' : 'HPE Storage OS SSH CLI (SSH TCP 22 · show* commands)'}`,
+              `- Hardware Tier: ${view.tier.name}`,
+              `- OS Release: ${view.version.label}`,
+              `- Report Mode: ${selection.reportMode}`,
+              `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
+              `- File 2 (Collector): ${file2.fileName}`,
+              '',
+              '> Note: HPE Alletra 5000 / 6000 uses NimbleOS (separate architecture/API) and is NOT covered by this blueprint.',
+              '',
+              '## Quick Start',
+              `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+              `2. Dry-run connectivity & session test: \`${howToRunCmd}\``,
+              effectiveMethod === 'hpe_wsapi'
+                ? `3. Collect full JSON ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.95 --port 443 --user collector_ro --insecure\` (use \`--port 8080\` for legacy 3PAR 3.3.x)`
+                : `3. Collect complete CLI + Hardware PD/Node bundle: \`./${file2.fileName} --host 192.0.2.95 --user collector_ro --manifest ${file1.fileName}\``,
+              '',
+              '## Read-Only Onboarding & WSAPI Check (HPE CLI)',
+              'createuser -c <ReadOnlyPassword> collector_ro browse all',
+              'showwsapi',
+              '',
+            ].join('\n')
+            : isOntap
+              ? [
+                `# InfraBlueprint — NetApp ONTAP Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+                '',
+                `- Method: ${effectiveMethod === 'ontap_rest' ? 'ONTAP REST API (HTTPS TCP 443 · HAL+JSON · _links.next.href)' : 'ONTAP SSH CLI (SSH TCP 22 · rows 0; paging disabled)'}`,
+                `- Hardware Tier: ${view.tier.name}`,
+                `- ONTAP Version: ${view.version.label}`,
+                `- Report Mode: ${selection.reportMode}`,
+                `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
+                `- File 2 (Collector): ${file2.fileName}`,
+                '',
+                '## Quick Start',
+                `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+                `2. Dry-run connectivity test: \`${howToRunCmd}\``,
+                effectiveMethod === 'ontap_rest'
+                  ? `3. Collect full HAL+JSON ZIP bundle: \`python3 ${file2.fileName} --cluster 192.0.2.90 --user collector_ro --insecure\``
+                  : `3. Collect CLI bundle: \`./${file2.fileName} --cluster 192.0.2.90 --user collector_ro --manifest ${file1.fileName}\``,
+                '',
+              ].join('\n')
+              : isIbmSv
+                ? [
+                  `# InfraBlueprint — IBM FlashSystem & SAN Volume Controller Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+                  '',
+                  `- Method: ${effectiveMethod === 'ibm_sv_rest' ? 'Storage Virtualize REST API (HTTPS TCP 7443 POST-Only · X-Auth-Token JWT · {"bytes": true})' : 'Storage Virtualize SSH CLI (SSH TCP 22 · svcinfo ls* -bytes -delim , · Monitor Role)'}`,
+                  `- Hardware Series: ${view.tier.name}`,
+                  `- Storage Virtualize Code Track: ${view.version.label}`,
+                  `- Report Mode: ${selection.reportMode}`,
+                  `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
+                  `- File 2 (Collector): ${file2.fileName}`,
+                  '',
+                  '## Quick Start',
+                  `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+                  `2. Dry-run connectivity test: \`${howToRunCmd}\``,
+                  effectiveMethod === 'ibm_sv_rest'
+                    ? `3. Collect full Byte-precision JSON ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.85 --port 7443 --user collector_ro --insecure\``
+                    : `3. Collect full CSV ZIP bundle: \`./${file2.fileName} --host 192.0.2.85 --user collector_ro --manifest ${file1.fileName}\``,
+                  '',
+                  '## Read-Only Monitor Onboarding (IBM Docs mkusergrp)',
+                  'mkusergrp -name ReadOnly_API -role Monitor -disablerest no -disablecli no',
+                  'mkuser -name collector_ro -usergrp ReadOnly_API -password "<StrongPass>"',
+                  '# Remember: ALWAYS filter lsmdiskgrp on parent_mdisk_grp_id == "" before summing cluster capacity!',
+                  '',
+                ].join('\n')
+                : isUnity
+                  ? [
+                    `# InfraBlueprint — Dell Unity XT / Unity Family Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+                    '',
+                    '- Method: Unisphere Management REST API (HTTPS TCP 443 · X-EMC-REST-CLIENT: true · explicit fields= · EMC-CSRF-TOKEN -> POST /action/logout)',
+                    `- Hardware Series: ${view.tier.name}`,
+                    `- Unity OE Release: ${view.version.label}`,
+                    `- Report Mode: ${selection.reportMode}`,
+                    `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
+                    `- File 2 (Collector): ${file2.fileName}`,
+                    '',
+                    '## Quick Start',
+                    `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+                    `2. Dry-run connectivity & CSRF logout check: \`${howToRunCmd}\``,
+                    `3. Collect full JSON ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.78 --user collector_ro --insecure\``,
+                    '',
+                    '## Read-Only operator Onboarding (Dell KB 000022794)',
+                    'uemcli -d 192.0.2.78 -u Local/admin -p <AdminPass> /user/account create -name collector_ro -role operator -type local -passwd "<StrongPass>"',
+                    '# Note: TLS 1.2+ is mandatory on Unity OE 5.5+; explicit fields= lists replace any wildcard query.',
+                    '',
+                  ].join('\n')
+                  : isPowerStore
+                    ? [
+                      `# InfraBlueprint — Dell PowerStore Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+                      '',
+                      '- Method: PowerStore REST API (HTTPS TCP 443 · DELL-EMC-TOKEN + auth_cookie -> POST /logout)',
+                      `- Hardware Tier: ${view.tier.name}`,
+                      `- PowerStoreOS Release: ${view.version.label}`,
+                      `- Report Mode: ${selection.reportMode}`,
+                      `- File 1 (Manifest): ${file1.fileName} (${file1.count} active targets)`,
+                      `- File 2 (Collector): ${file2.fileName}`,
+                      '',
+                      '## Quick Start',
+                      `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+                      `2. Dry-run connectivity & logout check: \`${howToRunCmd}\``,
+                      `3. Collect full ZIP bundle: \`python3 ${file2.fileName} --cluster 192.0.2.70 --user collector_ro --insecure\``,
+                      '4. Handles `?select=*`, HTTP `206` `Content-Range` pagination, `POST /metrics/generate`, and HTTP `403` skips cleanly.',
+                      '',
+                    ].join('\n')
+                    : isRedfish
+                      ? [
+                        `# InfraBlueprint — Bare-Metal Server BMC Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+                        '',
+                        '- Method: DMTF Redfish REST API (HTTPS TCP 443 · X-Auth-Token + finally: DELETE)',
+                        `- Hardware Vendor Tier: ${view.tier.name}`,
+                        `- Redfish Generation: ${view.version.label}`,
+                        `- Report Mode: ${selection.reportMode}`,
+                        `- File 1 (Manifest): ${file1.fileName} (${file1.count} active Redfish resource keys)`,
+                        `- File 2 (Collector): ${file2.fileName}`,
+                        '',
+                        '## Quick Start',
+                        `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+                        `2. Dry-run connectivity & session cleanup check: \`${howToRunCmd}\``,
+                        `3. Collect full ZIP bundle: \`python3 ${file2.fileName} --host 192.0.2.60 --user collector_ro --insecure\``,
+                        '4. Output: `redfish_raw_<bmc_ip>_<timestamp>.zip` containing `collection-date.json` + all Redfish JSON payloads.',
+                        '',
+                      ].join('\n')
+                      : isLinux
+                        ? [
+                          `# InfraBlueprint — Enterprise Linux Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+                          '',
+                          '- Method: Native Bash CLI Collector (Local sudo OR SSH TCP 22)',
+                          `- Distribution Tier: ${view.tier.name}`,
+                          `- OS Release Track: ${view.version.label}`,
+                          `- Report Mode: ${selection.reportMode}`,
+                          `- File 1 (Commands): ${file1.fileName} (${file1.count} active targets)`,
+                          `- File 2 (Collector): ${file2.fileName}`,
+                          '',
+                          '## Quick Start',
+                          `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` together in \`/tmp/linux_collect/\`.`,
+                          '2. Local run: `chmod +x collect_linux.sh && sudo ./collect_linux.sh --test && sudo ./collect_linux.sh`',
+                          '3. Remote SSH run: `./collect_linux.sh --ssh collector_ro@192.0.2.35 --test && ./collect_linux.sh --ssh collector_ro@192.0.2.35`',
+                          '4. Output: `/tmp/linux_raw_<hostname>_<timestamp>.tar.gz` (strictly zero access to /etc/shadow).',
+                          '',
+                        ].join('\n')
+                        : isVsphere
+                          ? [
+                            `# InfraBlueprint — VMware vSphere / ESXi Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+                            '',
+                            `- Method: ${effectiveMethod === 'vcf_powercli' ? 'VCF PowerCLI / vSphere SOAP API (HTTPS 443 · 0 Unmapped)' : 'vCenter Automation REST API (/api/* · Partial)'}`,
+                            `- Version Scope: ${view.version.label}`,
+                            `- Report Mode: ${selection.reportMode}`,
+                            `- File 1 (Targets): ${file1.fileName} (${file1.count} active targets)`,
+                            `- File 2 (Collector): ${file2.fileName}`,
+                            '',
+                            '## Quick Start',
+                            `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+                            effectiveMethod === 'vcf_powercli'
+                              ? '2. Install VCF.PowerCLI (`Install-Module VCF.PowerCLI -Scope CurrentUser`), then test read-only connectivity first with `-TestOnly`.'
+                              : '2. Run with `--test` first to verify `POST /api/session` + `DELETE /api/session` cleanup.',
+                            `3. Run: \`${howToRunCmd}\``,
+                            '',
+                          ].join('\n')
+                          : isWin
+                            ? [
+                              `# InfraBlueprint — Windows Server Single-Host Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+                              '',
+                              `- Method: ${effectiveMethod === 'ps_cim' ? 'PowerShell & CIM (Get-CimInstance + Storage/NetTCPIP + Registry)' : 'Native OS CLI Tools'}`,
+                              `- OS Scope: ${view.version.label}`,
+                              `- Report Mode: ${selection.reportMode}`,
+                              `- File 1 (Commands): ${file1.fileName} (${file1.count} active targets)`,
+                              `- File 2 (Collector): ${file2.fileName}`,
+                              '',
+                              '## Quick Start (Run as Local Administrator)',
+                              `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` together in \`C:\\Temp\\WinCollect\\\`.`,
+                              '2. Allow execution for this session ONLY: `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`',
+                              effectiveMethod === 'ps_cim'
+                                ? `3. Run locally: \`.\\${file2.fileName}\` (or remote via WinRM: \`.\\${file2.fileName} -ComputerName WIN-APP-01.corp.local\`).`
+                                : `3. Run locally: \`.\\${file2.fileName}\``,
+                              '',
+                            ].join('\n')
+                            : isBrocade
+                              ? [
+                                `# InfraBlueprint — Direct Single-Switch Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+                                '',
+                                `- Method: ${effectiveMethod === 'fos_rest' ? 'FOS REST API (HTTPS TCP 443 · Custom_Basic + /rest/logout)' : 'FOS SSH CLI (SSH TCP 22 · role: user)'}`,
+                                `- Version Scope: ${view.version.label}`,
+                                `- Report Mode: ${selection.reportMode}`,
+                                `- File 1 (Targets): ${file1.fileName} (${file1.count} active targets)`,
+                                `- File 2 (Collector): ${file2.fileName}`,
+                                '',
+                                '## Quick Start',
+                                `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+                                effectiveMethod === 'fos_rest'
+                                  ? '2. Set `BROCADE_IP` (e.g. `192.0.2.80`), `BROCADE_USER` (`collector_ro`), and `BROCADE_PASSWORD` (or enter when prompted). Run `--test` first to verify auth & logout cleanly.'
+                                  : '2. Set `BROCADE_IP`, `BROCADE_USER` (`collector_ro`), and optional `BROCADE_SSH_KEY`.',
+                                `3. Run: \`${runCmd}\``,
+                                '',
+                                '## Client Prerequisites (Run once on switch as admin)',
+                                'userconfig --add collector_ro -r user -d "Read-Only Collector"',
+                                'userconfig --change collector_ro -l 1-128 -h 128',
+                                'mgmtapp --show',
+                                '',
+                              ].join('\n')
+                              : isNw
+                                ? [
+                                  `# InfraBlueprint — Collection Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+                                  '',
+                                  `- Method: ${effectiveMethod === 'rest_v3' ? 'REST API v3 (HTTPS TCP 9090)' : 'Linux / NVE Native CLI (SSH TCP 22)'}`,
+                                  `- Version Scope: ${view.version.label}`,
+                                  `- Report Mode: ${selection.reportMode}`,
+                                  `- File 1 (Commands / Endpoints): ${file1.fileName} (${file1.count} targets)`,
+                                  `- File 2 (Dynamic Runner): ${file2.fileName}`,
+                                  '',
+                                  '## Quick Start',
+                                  `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+                                  effectiveMethod === 'rest_v3'
+                                    ? '2. Set `NW_SERVER`, `NW_USER` (e.g. `collector_ro`), and `NW_PASSWORD` (or enter at prompt).'
+                                    : '2. Set `NW_SERVER` (`localhost` if running directly on NVE) and `NW_SSH_USER`.',
+                                  `3. Run: \`${runCmd}\``,
+                                  '',
+                                  '## Client Prerequisites (Run once on NetWorker Server)',
+                                  'authc_mgmt -u Administrator -p "<AdminPassword>" -e add-user -D user-name=collector_ro -D user-password="<ReadOnlyPassword>"',
+                                  'printf ". type: NSR usergroup; name: Monitors\\nupdate users: + \\"user=collector_ro,host=*\\"\\n" | nsradmin -s localhost -i -',
+                                  '',
+                                ].join('\n')
+                                : [
+                                  `# InfraBlueprint — Collection Script Bundle (${view.blueprint.brand} ${view.blueprint.deviceFamily})`,
+                                  '',
+                                  `- Method: ${effectiveMethod === 'rest_v2' ? 'REST API v2 (HTTPS TCP 443)' : 'SSH CLI (TCP 22)'}`,
+                                  `- Version Scope: ${view.version.label}`,
+                                  `- Report Mode: ${selection.reportMode}`,
+                                  `- File 1 (Commands / Endpoints): ${file1.fileName} (${file1.count} targets)`,
+                                  `- File 2 (Dynamic Runner): ${file2.fileName}`,
+                                  '',
+                                  '## Quick Start',
+                                  `1. Keep \`${file1.fileName}\` and \`${file2.fileName}\` in the same folder.`,
+                                  effectiveMethod === 'rest_v2'
+                                    ? '2. Set `PURE_VIP` and `PURE_API_TOKEN` (from a `readonly` user) or enter them when prompted.'
+                                    : '2. Set `PURE_VIP`, `PURE_USER` (e.g. `collector_ro`), and optional `PURE_SSH_KEY`, or enter them when prompted.',
+                                  `3. Run: \`${runCmd}\``,
+                                  '',
+                                  '## Client Prerequisites (Run once on array as array_admin)',
+                                  '# 1. Create the local read-only user',
+                                  'pureadmin create --role readonly collector_ro',
+                                  '',
+                                  '# 2. Generate an API token for that user',
+                                  'pureadmin create --api-token collector_ro',
+                                  '',
+                                  '# 3. Reveal and copy the API token',
+                                  'pureadmin list --api-token --expose collector_ro',
+                                  '',
+                                ].join('\n');
 
   const perms = view.activePermissions;
   const scopeTitle = activeScopeLabel ?? 'Active Scope';
@@ -6712,9 +9953,13 @@ export function generateScriptPair(
   const rolesText = perms.activeRoles.map((r) => r.roleOrScope).join(', ');
   const scopeHeaderLines = [
     `# ==============================================================================`,
+    `# InfraBlueprint Collector Runner (Stable Core + Live Scope Metadata)`,
     `# Active Scope    : ${scopeTitle} (${perms.selectedCount} / ${perms.totalCount} endpoints selected)`,
+    `# Active Purpose  : ${scopeTitle}`,
+    `# Scope Coverage  : Selected ${perms.selectedCount} / ${perms.totalCount} targets from ${file1.fileName}`,
     `# Permission Tier : ${tierLabel}`,
     `# Required Roles  : ${rolesText}`,
+    `# Contract Output : Writes raw payloads + collection_manifest.json + errors.log into timestamped .zip; supports --test pre-assessment`,
     `# ==============================================================================`,
   ];
 
@@ -6728,13 +9973,24 @@ export function generateScriptPair(
     return `${scopeHeaderLines.join('\n')}\n${rawContent}`;
   };
 
+  const contractSection = [
+    '',
+    '## Output Contract & Pre-Assessment',
+    `- Active Purpose: ${scopeTitle} (${perms.selectedCount} / ${perms.totalCount} targets)`,
+    `- Permission Tier: ${tierLabel}`,
+    `- Required Roles / Scopes: ${rolesText}`,
+    `- Pre-Assessment Probe: \`${howToRunCmd}\``,
+    '- Standard Evidence Bundle: Writes raw collected files + `collection_manifest.json` (schemaVersion 1.0.0) + `errors.log` inside a timestamped `.zip`.',
+    '',
+  ].join('\n');
+
   return {
     effectiveMethod,
     commandsFileName: file1.fileName,
     commandsFileContent: file1.content,
     runnerFileName: file2.fileName,
     runnerFileContent: injectScopeHeader(file2.content),
-    readmeContent,
+    readmeContent: `${readmeContent.trimEnd()}\n${contractSection}`,
     howToRunCmd,
     targetCount: file1.count,
   };

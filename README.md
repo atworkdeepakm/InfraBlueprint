@@ -2,7 +2,7 @@
 
 **InfraBlueprint** is a 100% client-side, offline-ready **Enterprise Infrastructure Data Collection Catalog** built for Infrastructure & Migration Engineers.
 
-It covers **pre-parsing collection planning** only — zero backend server, zero external runtime API calls, zero SQL/ETL parsers — delivering requirements, read-only onboarding guides, a dedicated **`API & Scope`** page with Live 3-Tier Permission Engine, method-driven collector scripts/runbooks, synthetic official-schema raw outputs, interactive 2D Architecture / Object Model diagrams (with Arrows.app JSON import/export), **`Baseline` / `General` / `Detailed` / `Custom`** multi-sheet `.xlsx` Report Header specifications, and a built-in **Device Catalog & Request** directory (78 platforms across 10 domains with dynamic registry sync and local request queue export).
+It covers **pre-parsing collection planning & local evidence validation** — zero backend server, zero external runtime API calls, zero SQL/ETL parsers — delivering requirements, read-only onboarding guides, a dedicated **`API & Scope`** page with a 2-Way **Purpose Advisor** & Live 3-Tier Permission Engine, standardized `collection_manifest.json` (`1.0.0`) collector scripts (Dynamic File 1 + Stable File 2), synthetic official-schema raw outputs, interactive 2D Architecture / Object Model diagrams (with Arrows.app JSON import/export), exact job-style 8-column **`Baseline`** / **`General`** / **`Detailed`** / **`Custom`** `.xlsx` Report Header specifications, a 100% local in-browser **`Validate`** tab (3-way capture reconciliation, local mirror & Type A–D report diff), and a built-in **Device Catalog & Request** directory (99 platforms across 10 domains with 40 live blueprints synced dynamically).
 
 ---
 
@@ -27,11 +27,29 @@ It covers **pre-parsing collection planning** only — zero backend server, zero
 | **Backup & Data Protection** | Dell Technologies PowerProtect Data Manager (`PPDM OVA`, `DM5500`) | PPDM `20.x`, `19.18–19.19`, `19.16–19.17`, `19.14 Legacy` | PPDM REST API v2/v3 (`HTTPS 8443` + 1-indexed `?page=1` + JWT refresh/logout Python), HTML5 Web UI (Runbook) | `src/data/blueprints/dellPpdm.ts` |
 | **Backup & Data Protection** | Commvault Cloud / CommCell (`On-Premises`, `HyperScale X`, `Cloud SaaS`) | FR `11.36+`, `11.32 LTS`, `11.28`, `11.24 EOS` | Command Center REST (`Base64 /Login` + `Accept: application/json` Python), QCommand (`qlogin`/`qlist` Bash), Command Center UI (Runbook) | `src/data/blueprints/commvaultCommCell.ts` |
 | **Network & SAN Switches** | Broadcom / Brocade Fibre Channel SAN Switches (`Gen 8`, `Gen 7`, `Gen 6`) | Fabric OS `10.0.x`, `9.2.x`, `8.2.x`, `Pre-8.2` | FOS REST API (Direct Python), SSH CLI (Bash), Web Tools HTML5 (Runbook) | `src/data/blueprints/brocadeSanSwitch.ts` |
+| **Network & SAN Switches** | Cisco Systems MDS 9000 Series (`NX-OS SAN`) | NX-OS `9.x`, `8.x` | NX-API REST / SSH CLI (`show zoneset / fcns`), Device Manager (Runbook) | `src/data/blueprints/ciscoMds9000.ts` |
+| **Network & SAN Switches** | Cisco Systems Nexus 9000 Series (`NX-OS`) | NX-OS `10.x`, `9.3` | NX-API REST / SSH CLI (`show vpc / vlan / bgp`), NDFC UI (Runbook) | `src/data/blueprints/ciscoNexus9000.ts` |
+| **Network & SAN Switches** | Cisco Systems Catalyst 9000 Series (`IOS-XE`) | IOS-XE `17.x`, `16.x` | RESTCONF / SSH CLI (`show switch / vlan / cdp`), Catalyst Center UI (Runbook) | `src/data/blueprints/ciscoCatalyst9000.ts` |
+| **Network & SAN Switches** | Arista Networks 7000 Series Switches (`EOS`) | EOS `4.3x`, `4.2x` | eAPI JSON-RPC / SSH CLI (`\| json`), CloudVision Portal (Runbook) | `src/data/blueprints/aristaEos.ts` |
+| **Network & SAN Switches** | HPE Aruba Networking Aruba CX Switches (`AOS-CX`) | AOS-CX `10.1x` | AOS-CX REST API (`v10.04+`), SSH CLI, Aruba Central UI (Runbook) | `src/data/blueprints/hpeArubaCx.ts` |
+| **Network & Firewalls** | Palo Alto Networks Next-Generation Firewalls (`PAN-OS`) | PAN-OS `11.x`, `10.2` | PAN-OS XML / REST API, Panorama / Firewall CLI, Web UI (Runbook) | `src/data/blueprints/paloAltoPanOs.ts` |
+| **Network & Firewalls** | Fortinet FortiGate Next-Generation Firewalls (`FortiOS`) | FortiOS `7.4 / 7.6`, `7.2` | FortiOS Monitor & CMDB REST API, SSH CLI, FortiManager UI (Runbook) | `src/data/blueprints/fortinetFortiGate.ts` |
+| **Network & Firewalls** | F5 BIG-IP (`LTM / DNS — TMOS`) | TMOS `17.x`, `15.1–16.x` | iControl REST API (Python `GET`), `tmsh` SSH CLI (Bash), Configuration Utility UI (Runbook) | `src/data/blueprints/f5BigIp.ts` |
 | **Compute / OS** | Microsoft Windows Server (`Bare-Metal`, `VM Guest`, `Cluster Node`) | Windows Server `2025`, `2022`, `2019`, `2016` | PowerShell & CIM (Local / WinRM), Native OS CLI, WAC / Server Manager (Runbook) | `src/data/blueprints/windowsServer.ts` |
 | **Compute / OS** | Enterprise Linux (`RHEL / Rocky / Alma`, `Ubuntu LTS`, `SUSE SLES`) | RHEL `7–10` · Ubuntu `20.04–26.04` · SLES `15–16` | Native Bash CLI (Local / SSH), `sos report` / `supportconfig` (Runbook), Cockpit / YaST (Runbook) | `src/data/blueprints/enterpriseLinux.ts` |
+| **Compute / OS** | IBM AIX (`PowerVM LPARs & VIO`) | AIX `7.3`, `7.2` | Read-Only SSH CLI (`lparstat`, `prtconf`, `lsvg`, `lspv`, `lsdev`, `fcstat`), HMC UI (Runbook) | `src/data/blueprints/ibmAix.ts` |
 | **Compute / OS** | Bare-Metal Server BMC (`Dell iDRAC`, `HPE iLO`, `Lenovo XCC`, `OpenBMC`) | Redfish `2023–2026.2`, `2020–2022`, `Older iDRAC8/iLO5` | DMTF Redfish REST API (Python), Vendor BMC CLI (`racadm`/`ilorest` Runbook), BMC Web Console (Runbook) | `src/data/blueprints/serverBmcRedfish.ts` |
 | **Virtualization** | VMware by Broadcom vSphere / ESXi (`vCenter Cluster`, `VCF / vSAN HCI`, `Standalone ESXi`) | vSphere `9.0 / VCF 9`, `8.0 U1–U3`, `7.0 (EoGS)` | VCF PowerCLI, RVTools 4.8.2 (Runbook), vCenter REST API | `src/data/blueprints/vmwareVsphere.ts` |
 | **Virtualization** | Proxmox Server Solutions Proxmox VE (`Enterprise Cluster`, `Ceph HCI`, `Single Node`) | PVE `9.0 / 9.1`, `8.2–8.4 LTS`, `8.0–8.1`, `7.4 (EOL)` | PVE REST API (`HTTPS 8006` + `PVEAPIToken` Python), `pvesh --output-format json` SSH CLI (Bash), PVE Web UI (Runbook) | `src/data/blueprints/proxmoxVe.ts` |
+| **Virtualization** | Microsoft Hyper-V & Failover Clustering | Windows Server `2025`, `2022`, `2019` | PowerShell (`Get-VM`, `Get-VMHost`, `Get-Cluster*`), Hyper-V Manager UI (Runbook) | `src/data/blueprints/microsoftHyperV.ts` |
+| **Hyperconverged / Virtualization** | Nutanix AOS & Prism Central (`v4 API`) | AOS `6.10 / 7.0`, `6.5 LTS` | Prism Central / Prism Element REST API, `ncli` / `acli` CLI, Prism UI (Runbook) | `src/data/blueprints/nutanixAos.ts` |
+| **Cloud, Identity & SaaS** | Microsoft 365 (`Core Tenant — Entra, Licenses, Exchange, SPO, Teams`) | Graph `v1.0 + /beta` · EXO `3.11.1+` | Microsoft Graph REST API (Python), Exchange Online PowerShell v3 (`Exchange.ManageAsApp` PS), Admin Center UI (Runbook) | `src/data/blueprints/microsoft365Tenant.ts` |
+| **Cloud, Identity & SaaS** | Microsoft Entra ID Standalone (`Graph API v1.0 & SDK`) | Graph `v1.0 / beta`, US Gov GCC High | Microsoft Graph REST API (Python), `Microsoft.Graph` PowerShell SDK, Entra Portal UI (Runbook) | `src/data/blueprints/microsoftEntraId.ts` |
+| **Cloud, Identity & SaaS** | Microsoft Active Directory Domain Services (`AD DS`) | Windows Server `2025–2016` DFL/FFL | ActiveDirectory PowerShell (`Get-AD*`, `repadmin`, `dcdiag`), ADUC / Sites & Services UI (Runbook) | `src/data/blueprints/activeDirectory.ts` |
+| **Cloud, Identity & SaaS** | ServiceNow CMDB (`Table REST API & CSDM`) | Australia / Zurich, Yokohama / Xanadu | Table REST API (`/api/now/table/*` Python `GET`), List View Export UI (Runbook) | `src/data/blueprints/serviceNowCmdb.ts` |
+| **Public Cloud** | Amazon Web Services (`AWS Multi-Region Cloud`) | AWS API + Organizations (`Commercial`, `GovCloud`) | `boto3` SDK (Python), AWS CLI v2 (Bash), Management Console UI (Runbook) | `src/data/blueprints/awsCloud.ts` |
+| **Public Cloud** | Microsoft Azure (`Resource Graph & ARM REST API`) | ARM / Resource Graph (`Commercial`, `US Gov`) | Resource Graph & ARM REST API (Python), Azure CLI (`az` Bash), Azure Portal UI (Runbook) | `src/data/blueprints/azureCloud.ts` |
+| **Public Cloud** | Google Cloud Platform (`Cloud Asset Inventory & REST API`) | Cloud Asset Inventory `v1` | Cloud Asset & Compute REST API (Python), `gcloud` CLI (Bash), Cloud Console UI (Runbook) | `src/data/blueprints/gcpCloud.ts` |
 
 ---
 
@@ -49,7 +67,7 @@ npm run dev
 # Run TypeScript type check
 npm run typecheck
 
-# Validate all 22 device blueprints (headers, clickables, JSON payloads & object models)
+# Validate all 40 device blueprints (headers, clickables, JSON payloads & object models)
 npm run validate-blueprints
 
 # Build production static bundle into dist/

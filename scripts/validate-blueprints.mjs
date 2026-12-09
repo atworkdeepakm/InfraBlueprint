@@ -26,10 +26,10 @@ try {
   });
 
   const { BLUEPRINTS, DOMAINS, resolveBlueprintView } = require(tmpOut);
-  assert.ok(BLUEPRINTS.length >= 22, `Expected >= 22 registered blueprints, found ${BLUEPRINTS.length}`);
+  assert.ok(BLUEPRINTS.length >= 40, `Expected >= 40 registered blueprints, found ${BLUEPRINTS.length}`);
 
   const activeDomainIds = DOMAINS.filter((d) => d.active).map((d) => d.id);
-  for (const expectedDomain of ['storage_san', 'backup', 'network_san', 'compute_os', 'virtualization']) {
+  for (const expectedDomain of ['storage_san', 'backup', 'network_san', 'compute_os', 'virtualization', 'cloud_identity']) {
     assert.ok(activeDomainIds.includes(expectedDomain), `Missing active domain: ${expectedDomain}`);
   }
 
@@ -128,6 +128,94 @@ try {
           cmd.httpMethod,
           'GET',
           `commvault-commcell: all REST data endpoints must use GET, found ${cmd.httpMethod} on ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'nutanix-aos-prism' && cmd.method === 'nutanix_v4_rest' && cmd.kind === 'data') {
+        assert.equal(
+          cmd.httpMethod,
+          'GET',
+          `nutanix-aos-prism: all REST data endpoints must use GET, found ${cmd.httpMethod} on ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'ibm-aix-powervm' && cmd.method === 'ssh_cli') {
+        assert.ok(
+          !cmd.commandOrPath.includes('df --output'),
+          `ibm-aix-powervm: forbidden GNU flag "df --output" found in command ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'cisco-mds-9000' && cmd.method === 'cisco_nxapi' && cmd.kind === 'data') {
+        assert.ok(
+          cmd.commandOrPath.trim().startsWith('show '),
+          `cisco-mds-9000: all NX-API commands must be read-only 'show ...', found "${cmd.commandOrPath}" on ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'cisco-nexus-9000' && cmd.method === 'cisco_nxapi' && cmd.kind === 'data') {
+        assert.ok(
+          cmd.commandOrPath.trim().startsWith('show '),
+          `cisco-nexus-9000: all NX-API commands must be read-only 'show ...', found "${cmd.commandOrPath}" on ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'cisco-catalyst-9000-iosxe' && cmd.method === 'cisco_restconf' && cmd.kind === 'data') {
+        assert.strictEqual(
+          cmd.httpMethod,
+          'GET',
+          `cisco-catalyst-9000-iosxe: all RESTCONF data endpoints must use GET, found ${cmd.httpMethod} on ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'microsoft-365-tenant' && cmd.method === 'ms_graph_rest' && cmd.kind === 'data') {
+        assert.strictEqual(
+          cmd.httpMethod,
+          'GET',
+          `microsoft-365-tenant: all Graph REST data endpoints must use GET, found ${cmd.httpMethod} on ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'hpe-aruba-cx-aoscx' && cmd.method === 'aoscx_rest' && cmd.kind === 'data') {
+        assert.strictEqual(
+          cmd.httpMethod,
+          'GET',
+          `hpe-aruba-cx-aoscx: all REST data endpoints must use GET, found ${cmd.httpMethod} on ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'palo-alto-panos' && cmd.method === 'panos_api' && cmd.kind === 'data') {
+        assert.strictEqual(
+          cmd.httpMethod,
+          'GET',
+          `palo-alto-panos: all API data calls must use GET, found ${cmd.httpMethod} on ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'fortinet-fortigate-fortios' && cmd.method === 'fortios_rest' && cmd.kind === 'data') {
+        assert.strictEqual(
+          cmd.httpMethod,
+          'GET',
+          `fortinet-fortigate-fortios: all API data calls must use GET, found ${cmd.httpMethod} on ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'f5-bigip-tmos' && cmd.method === 'f5_icontrol_rest' && cmd.kind === 'data') {
+        assert.strictEqual(
+          cmd.httpMethod,
+          'GET',
+          `f5-bigip-tmos: all API data calls must use GET, found ${cmd.httpMethod} on ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'servicenow-cmdb' && cmd.method === 'servicenow_rest' && cmd.kind === 'data') {
+        assert.strictEqual(
+          cmd.httpMethod,
+          'GET',
+          `servicenow-cmdb: all Table API data calls must use GET, found ${cmd.httpMethod} on ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'microsoft-entra-id' && cmd.method === 'ms_graph_rest' && cmd.kind === 'data') {
+        assert.strictEqual(
+          cmd.httpMethod,
+          'GET',
+          `microsoft-entra-id: all Microsoft Graph data calls must use GET, found ${cmd.httpMethod} on ${cmd.id}`,
+        );
+      }
+      if (bp.id === 'gcp-cloud-infrastructure' && cmd.method === 'gcp_asset_rest' && cmd.kind === 'data') {
+        assert.strictEqual(
+          cmd.httpMethod,
+          'GET',
+          `gcp-cloud-infrastructure: all Cloud Asset REST calls must use GET, found ${cmd.httpMethod} on ${cmd.id}`,
         );
       }
       if (bp.id === 'veeam-vbr' && cmd.method === 'veeam_ps') {

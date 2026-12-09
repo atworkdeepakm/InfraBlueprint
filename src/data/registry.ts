@@ -15,11 +15,29 @@ import dellDataDomainBlueprint from './blueprints/dellDataDomain';
 import dellPpdmBlueprint from './blueprints/dellPpdm';
 import commvaultCommCellBlueprint from './blueprints/commvaultCommCell';
 import brocadeSanSwitchBlueprint from './blueprints/brocadeSanSwitch';
+import ciscoCatalyst9000Blueprint from './blueprints/ciscoCatalyst9000';
+import ciscoMds9000Blueprint from './blueprints/ciscoMds9000';
+import ciscoNexus9000Blueprint from './blueprints/ciscoNexus9000';
 import windowsServerBlueprint from './blueprints/windowsServer';
 import enterpriseLinuxBlueprint from './blueprints/enterpriseLinux';
+import ibmAixBlueprint from './blueprints/ibmAix';
 import serverBmcRedfishBlueprint from './blueprints/serverBmcRedfish';
 import vmwareVsphereBlueprint from './blueprints/vmwareVsphere';
 import proxmoxVeBlueprint from './blueprints/proxmoxVe';
+import microsoftHyperVBlueprint from './blueprints/microsoftHyperV';
+import nutanixAosBlueprint from './blueprints/nutanixAos';
+import microsoft365TenantBlueprint from './blueprints/microsoft365Tenant';
+import aristaEosBlueprint from './blueprints/aristaEos';
+import hpeArubaCxBlueprint from './blueprints/hpeArubaCx';
+import paloAltoPanOsBlueprint from './blueprints/paloAltoPanOs';
+import fortinetFortiGateBlueprint from './blueprints/fortinetFortiGate';
+import f5BigIpBlueprint from './blueprints/f5BigIp';
+import activeDirectoryBlueprint from './blueprints/activeDirectory';
+import awsCloudBlueprint from './blueprints/awsCloud';
+import azureCloudBlueprint from './blueprints/azureCloud';
+import gcpCloudBlueprint from './blueprints/gcpCloud';
+import serviceNowCmdbBlueprint from './blueprints/serviceNowCmdb';
+import microsoftEntraIdBlueprint from './blueprints/microsoftEntraId';
 import type {
   DeviceBlueprint,
   DomainId,
@@ -64,8 +82,8 @@ export const DOMAINS: DomainMeta[] = [
     label: 'Network & SAN Switches',
     shortLabel: 'Network & SAN Switches',
     active: true,
-    description: 'Direct single-switch Fibre Channel SAN collection: Fabric OS REST, zoning, FLOGI/FDMI, optics, and ISL trunks.',
-    plannedDevices: ['Brocade SAN Switches (Device #3)', 'Cisco MDS NX-OS', 'Cisco Nexus / Arista EOS'],
+    description: 'SAN switches, data center leaf/spine, campus switches, NGFW appliances, and ADC/load balancers (FOS, NX-OS, IOS-XE, Arista EOS, Aruba AOS-CX, PAN-OS, FortiOS, TMOS).',
+    plannedDevices: ['Brocade SAN Switches (Device #3)', 'Cisco MDS 9000 NX-OS (Device #26)', 'Cisco Nexus 9000 NX-OS (Device #27)', 'Cisco Catalyst 9000 IOS-XE (Device #28)', 'Arista 7000 EOS (Device #30)', 'HPE Aruba CX (Device #31)', 'Palo Alto PAN-OS (Device #32)', 'Fortinet FortiGate NGFW (Device #33)', 'F5 BIG-IP TMOS (Device #34)'],
   },
   {
     id: 'compute_os',
@@ -77,6 +95,7 @@ export const DOMAINS: DomainMeta[] = [
     plannedDevices: [
       'Microsoft Windows Server (Device #4)',
       'Enterprise Linux — RHEL / Ubuntu / SLES (Device #6)',
+      'IBM AIX / PowerVM (Device #25)',
       'Bare-Metal Server BMC — DMTF Redfish (Device #7)',
       'Cisco UCS',
     ],
@@ -88,15 +107,15 @@ export const DOMAINS: DomainMeta[] = [
     active: true,
     description:
       'Single vCenter Server or standalone ESXi cluster inventory, datastores, FC HBAs, VMDKs, snapshots & licenses.',
-    plannedDevices: ['VMware vSphere / ESXi (Device #5)', 'Proxmox VE (Device #18)', 'Nutanix AHV', 'Microsoft Hyper-V', 'Red Hat OpenShift Virt'],
+    plannedDevices: ['VMware vSphere / ESXi (Device #5)', 'Proxmox VE (Device #18)', 'Microsoft Hyper-V (Device #23)', 'Nutanix AOS & Prism Central (Device #24)', 'Red Hat OpenShift Virt'],
   },
   {
     id: 'cloud_identity',
-    label: 'Cloud & Identity',
-    shortLabel: 'Cloud & Identity',
-    active: false,
-    description: 'Cloud infrastructure inventory, IAM roles, and directory services.',
-    plannedDevices: ['AWS Organization', 'Azure Resource Graph', 'Active Directory / Entra ID'],
+    label: 'Cloud, Identity & SaaS',
+    shortLabel: 'Cloud, Identity & SaaS',
+    active: true,
+    description: 'Public clouds (AWS, Azure, GCP), SaaS tenants, directory services (Microsoft 365, AD DS), and CMDB platforms.',
+    plannedDevices: ['Microsoft 365 (Core Tenant) (Device #29)', 'Microsoft Active Directory (Device #35)', 'Amazon Web Services (Device #36)', 'Microsoft Azure (Device #37)', 'Google Cloud Platform (Device #38)', 'ServiceNow CMDB (Device #39)', 'Microsoft Entra ID (Device #40)'],
   },
 ];
 
@@ -156,11 +175,29 @@ export const BLUEPRINTS: DeviceBlueprint[] = [
   dellPpdmBlueprint,
   commvaultCommCellBlueprint,
   brocadeSanSwitchBlueprint,
+  ciscoMds9000Blueprint,
+  ciscoNexus9000Blueprint,
+  ciscoCatalyst9000Blueprint,
   windowsServerBlueprint,
   enterpriseLinuxBlueprint,
+  ibmAixBlueprint,
   serverBmcRedfishBlueprint,
   vmwareVsphereBlueprint,
   proxmoxVeBlueprint,
+  microsoftHyperVBlueprint,
+  nutanixAosBlueprint,
+  microsoft365TenantBlueprint,
+  aristaEosBlueprint,
+  hpeArubaCxBlueprint,
+  paloAltoPanOsBlueprint,
+  fortinetFortiGateBlueprint,
+  f5BigIpBlueprint,
+  activeDirectoryBlueprint,
+  awsCloudBlueprint,
+  azureCloudBlueprint,
+  gcpCloudBlueprint,
+  serviceNowCmdbBlueprint,
+  microsoftEntraIdBlueprint,
 ];
 
 export const ROADMAP_DEVICES: RoadmapDeviceStub[] = [
@@ -173,20 +210,12 @@ export const ROADMAP_DEVICES: RoadmapDeviceStub[] = [
     expectedBlueprintFile: 'src/data/blueprints/ciscoUcs.ts',
   },
   {
-    id: 'cisco-mds-nxos',
+    id: 'arista-eos',
     domainId: 'network_san',
-    brand: 'Cisco',
-    deviceFamily: 'MDS 9000 (NX-OS)',
+    brand: 'Arista',
+    deviceFamily: '7000 Series (EOS)',
     status: 'coming_soon',
-    expectedBlueprintFile: 'src/data/blueprints/ciscoMdsNxos.ts',
-  },
-  {
-    id: 'cisco-nexus-arista',
-    domainId: 'network_san',
-    brand: 'Cisco / Arista',
-    deviceFamily: 'Nexus / Arista EOS',
-    status: 'coming_soon',
-    expectedBlueprintFile: 'src/data/blueprints/ethernetSwitches.ts',
+    expectedBlueprintFile: 'src/data/blueprints/aristaEos.ts',
   },
   {
     id: 'cohesity-dp',
@@ -195,22 +224,6 @@ export const ROADMAP_DEVICES: RoadmapDeviceStub[] = [
     deviceFamily: 'DataProtect',
     status: 'coming_soon',
     expectedBlueprintFile: 'src/data/blueprints/cohesityDataProtect.json',
-  },
-  {
-    id: 'nutanix-ahv',
-    domainId: 'virtualization',
-    brand: 'Nutanix',
-    deviceFamily: 'AHV / Prism Central & Element',
-    status: 'coming_soon',
-    expectedBlueprintFile: 'src/data/blueprints/nutanixAhv.ts',
-  },
-  {
-    id: 'ms-hyperv',
-    domainId: 'virtualization',
-    brand: 'Microsoft',
-    deviceFamily: 'Hyper-V / SCVMM',
-    status: 'coming_soon',
-    expectedBlueprintFile: 'src/data/blueprints/hyperV.ts',
   },
   {
     id: 'openshift-virt',

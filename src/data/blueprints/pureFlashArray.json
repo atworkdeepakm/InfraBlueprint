@@ -13,6 +13,55 @@
     "REST API v2 (/api/2.x/*) does NOT exist on Purity//FA 5.3. Use SSH CLI (pure* --csv) or legacy REST v1.x (/api/1.19/*).",
     "Web UI CSV exports omit granular initiator-to-target login matrices, VLAN/MTU details, and microsecond latency counters."
   ],
+  "purposeInsights": [
+    {
+      "purpose": "capacity_finops",
+      "headline": "Capacity & Dedupe Reclamation",
+      "clientOutcomes": [
+        "Data reduction ratio, thin overcommit & reclaimable orphaned volume space",
+        "Zero-IO zombie snapshots & SafeMode protection overhead"
+      ]
+    },
+    {
+      "purpose": "migration_sizing",
+      "headline": "SAN Fabric & Host Cutover Map",
+      "clientOutcomes": [
+        "Complete WWN/iQN host initiator masking, LUN IDs & host-group mappings",
+        "Active Pod ActiveDR / ActiveCluster replication links & target latencies"
+      ]
+    },
+    {
+      "purpose": "security_audit",
+      "headline": "Encryption, Directory & Admin Audit",
+      "clientOutcomes": [
+        "Array encryption at rest, KMIP key servers & SafeMode snapshot lock state",
+        "Directory service LDAP/AD bindings & admin role assignments (no elevated secrets)"
+      ]
+    },
+    {
+      "purpose": "infra_inventory",
+      "headline": "Full FlashArray Chassis & Purity Baseline",
+      "clientOutcomes": [
+        "Dual-controller CT0/CT1 serials, DirectFlash shelves & Purity//FA release",
+        "FC/iSCSI/NVMe network port topology & LIF IP configuration"
+      ]
+    },
+    {
+      "purpose": "health_sla",
+      "headline": "Array Performance & Fault Triage",
+      "clientOutcomes": [
+        "Open critical/warning array alerts, failed drives & controller failover state",
+        "Read/write latency, IOPS & bandwidth headroom across arrays & volumes"
+      ]
+    }
+  ],
+  "companionMethodHints": [
+    {
+      "whenPurposes": ["security_audit"],
+      "message": "Need granular interactive audit/support bundles beyond REST v2 read-only views? Compare SSH CLI (pure*) fallback options.",
+      "targetMethodId": "ssh_cli"
+    }
+  ],
   "clientChecklistHeader": "Pure Storage FlashArray — Read-Only Collection Prerequisites",
   "clientSetupStepsMarkdown": "Pure Storage FlashArray — Client Read-Only Onboarding Guide\n===========================================================\n\nTarget Endpoint: Floating Management VIP (vir0) — never ct0.eth0 / ct1.eth0\nRequired Port:   HTTPS TCP 443 (REST API v2) or SSH TCP 22 (SSH CLI)\nRequired Role:   Read Only (readonly) — never array_admin or storage_admin\n\nOption 1: Web GUI (Recommended for Clients — ~2 mins)\n  1. Open https://<FLASHARRAY_VIP> in a browser and log in as an array_admin.\n  2. Navigate to Settings -> Users -> + (Create User).\n  3. Enter username collector_ro, set a strong password, select Role = Read Only (readonly), and click Create.\n  4. Locate collector_ro in the Users list, click the three dots (...) on the right, and click Create API Token.\n  5. Copy the generated API token and share ONLY: (a) Management VIP (vir0), (b) confirmation that TCP 443 is open from collector host, and (c) the readonly API token. (Do not share the user password or enable SSH if using REST API v2.)\n\nOption 2: FlashArray SSH CLI (~1 min)\n  1. SSH into <FLASHARRAY_VIP> (TCP 22) as an array_admin.\n  2. Run: pureadmin create --role readonly collector_ro\n  3. Run: pureadmin create --api-token collector_ro\n  4. Run: pureadmin list --api-token --expose collector_ro\n\nStep 3: 1-Minute Verification Test (Run on Collector Host)\n  1. Version probe: curl -sk https://<FLASHARRAY_VIP>/api/api_version\n  2. Token login:   curl -ski -X POST https://<FLASHARRAY_VIP>/api/2.x/login -H \"api-token: <READONLY_TOKEN>\"",
   "prerequisiteSummary": {

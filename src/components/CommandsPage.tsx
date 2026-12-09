@@ -114,11 +114,13 @@ export function CommandsPage({
 
   const isUnsupported = view.methodSupport.status === 'unsupported';
   const modeLabel =
-    selection.reportMode === 'general'
-      ? 'General'
-      : selection.reportMode === 'detailed'
-        ? 'Detailed'
-        : 'Custom';
+    selection.reportMode === 'baseline'
+      ? 'Baseline'
+      : selection.reportMode === 'general'
+        ? 'General'
+        : selection.reportMode === 'detailed'
+          ? 'Detailed'
+          : 'Custom';
 
   const authFlowText =
     view.blueprint.authFlowBannerByMethod?.[view.methodMeta.id] ??
@@ -268,15 +270,25 @@ export function CommandsPage({
                       </span>
                     </td>
                     <td className="px-3 py-2.5 align-top">
-                      <code
-                        className={`font-mono font-semibold ${
-                          unavailable
-                            ? 'line-through text-red-700 dark:text-red-300'
-                            : 'text-slate-900 dark:text-slate-100'
-                        }`}
-                      >
-                        {cmd.effectiveCommandOrPath}
-                      </code>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <code
+                          className={`font-mono font-semibold ${
+                            unavailable
+                              ? 'line-through text-red-700 dark:text-red-300'
+                              : 'text-slate-900 dark:text-slate-100'
+                          }`}
+                        >
+                          {cmd.effectiveCommandOrPath}
+                        </code>
+                        {cmd.schemaStatus === 'endpoint_verified' && (
+                          <span
+                            title="Endpoint URI is verified from vendor documentation; raw JSON schema sample pending live capture"
+                            className="inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-amber-300/80 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-800/70"
+                          >
+                            URI Verified • Schema Pending
+                          </span>
+                        )}
+                      </div>
                       <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                         {cmd.versionNote ?? cmd.description}
                       </div>

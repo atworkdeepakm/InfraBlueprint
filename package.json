@@ -12,7 +12,8 @@
     "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit",
     "validate-blueprints": "node ./scripts/validate-blueprints.mjs",
     "build": "node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/vite/bin/vite.js build",
-    "preview": "node ./node_modules/vite/bin/vite.js preview"
+    "preview": "node ./node_modules/vite/bin/vite.js preview",
+    "extract:m365": "python tools/extract_m365_openapi.py --profile core-m365 --out-dir docs/extracted/core-m365"
   },
   "dependencies": {
     "jszip": "^3.10.1",

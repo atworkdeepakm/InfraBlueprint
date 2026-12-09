@@ -237,7 +237,7 @@ export function getCoreAnchorEndpointIds(
   return anchors;
 }
 
-function computeSheetsFromSelectedEndpoints(
+export function computeSheetsFromSelectedEndpoints(
   blueprint: DeviceBlueprint,
   methodId: CollectionMethodId,
   selectedEndpointIds: Set<string>,
@@ -261,7 +261,7 @@ function isExtendedOnlySheet(blueprint: DeviceBlueprint, sheetName: string): boo
   return rows.length > 0 && rows.every((h) => Boolean(h.isExtendedField));
 }
 
-function computeDefaultHeaderIdsForSheets(
+export function computeDefaultHeaderIdsForSheets(
   blueprint: DeviceBlueprint,
   sheetNames: Set<string>,
   includeExtendedFields: boolean,
@@ -723,7 +723,11 @@ export function resetScopeToLeastPrivilege(
 export function isTabInBaseline(
   blueprint: DeviceBlueprint,
   tab: ReportTabSpec,
+  methodId?: CollectionMethodId,
 ): boolean {
+  if (tab.baselineMethods && methodId && !tab.baselineMethods.includes(methodId)) {
+    return false;
+  }
   const hasExplicitTabBaseline = blueprint.reportTabs.some(
     (t) => t.inBaseline !== undefined,
   );
@@ -749,10 +753,13 @@ export function isHeaderInBaseline(
   return true;
 }
 
-export function getBaselineTabs(blueprint: DeviceBlueprint): ReportTabSpec[] {
+export function getBaselineTabs(
+  blueprint: DeviceBlueprint,
+  methodId?: CollectionMethodId,
+): ReportTabSpec[] {
   return blueprint.reportTabs
     .map((tab, originalIndex) => ({ tab, originalIndex }))
-    .filter(({ tab }) => isTabInBaseline(blueprint, tab))
+    .filter(({ tab }) => isTabInBaseline(blueprint, tab, methodId))
     .sort((a, b) => {
       const orderA = a.tab.baselineOrder ?? 9999;
       const orderB = b.tab.baselineOrder ?? 9999;
@@ -769,7 +776,7 @@ export function syncScopeToBaseline(
 ): ScopeSelectionState {
   const baselineRole = getBaselineMethodRole(blueprint, methodId);
   const dataCmds = getMethodDataCommands(blueprint, methodId);
-  const baselineTabs = getBaselineTabs(blueprint);
+  const baselineTabs = getBaselineTabs(blueprint, methodId);
   const baselineTabNames = new Set(baselineTabs.map((t) => t.reportName));
 
   const baselineHeaders = blueprint.reportHeaders.filter(
@@ -784,6 +791,12 @@ export function syncScopeToBaseline(
     methodId === 'uemcli' ||
     methodId === 'veeam_ps' ||
     methodId === 'vcenter_rest' ||
+    methodId === 'exo_ps' ||
+    methodId === 'ad_ldap' ||
+    methodId === 'aws_cli' ||
+    methodId === 'azure_cli' ||
+    methodId === 'gcp_cli' ||
+    methodId === 'mg_graph_ps' ||
     methodId === 'sos_bundle';
   const isWebUiMethod = methodId === 'web_ui' || methodId === 'rvtools';
 

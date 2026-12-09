@@ -21,8 +21,10 @@ import type {
 import { resolveBlueprintView } from './utils/blueprintResolver';
 import {
   COLLECTION_PURPOSE_META,
-  applyPurposePreset,
   buildInitialScopeState,
+  getBaselineMethodRole,
+  getMethodDataCommands,
+  normalizeCommandScopeMeta,
   resetScopeToLeastPrivilege,
   setEndpointsInScope,
   setIncludeExtendedFieldsInScope,
@@ -32,6 +34,7 @@ import {
   toggleHeaderInScope,
   toggleSheetInScope,
 } from './utils/scopePermissionEngine';
+import { applyPurposeGoals } from './utils/purposeAdvisor';
 import { WizardView } from './components/WizardView';
 import { ApiScopePage } from './components/ApiScopePage';
 import { RequirementsPage } from './components/RequirementsPage';
@@ -40,7 +43,13 @@ import { CommandsPage } from './components/CommandsPage';
 import { RawOutputPage } from './components/RawOutputPage';
 import { ArchitecturePage } from './components/ArchitecturePage';
 import { ScriptsPage } from './components/ScriptsPage';
+import { ValidatePage } from './components/ValidatePage';
 import { DeviceCatalogPage } from './components/DeviceCatalogPage';
+import type { IngestedBundle } from './utils/validation/bundleIngestor';
+import {
+  getValidationTabBadge,
+  reconcileCaptureBundle,
+} from './utils/validation/captureReconciler';
 
 export type PageId =
   | 'scope'
@@ -49,7 +58,8 @@ export type PageId =
   | 'commands'
   | 'raw'
   | 'architecture'
-  | 'scripts';
+  | 'scripts'
+  | 'validate';
 
 const PAGES: { id: PageId; label: string }[] = [
   { id: 'scope', label: 'API & Scope' },
@@ -59,6 +69,7 @@ const PAGES: { id: PageId; label: string }[] = [
   { id: 'raw', label: 'Raw Output' },
   { id: 'architecture', label: 'Architecture' },
   { id: 'scripts', label: 'Scripts / Runbook' },
+  { id: 'validate', label: 'Validate' },
 ];
 
 export function App() {
@@ -118,11 +129,20 @@ export function App() {
   );
   const [activeReportSheet, setActiveReportSheet] = useState<string>('Systeminfo');
   const [deepLinkRawFileName, setDeepLinkRawFileName] = useState<string | null>(null);
+  const [validationBundle, setValidationBundle] = useState<IngestedBundle | null>(null);
+  const [validationReconcileMode, setValidationReconcileMode] = useState<
+    'active_scope' | 'full_catalog'
+  >('active_scope');
 
   const blueprint = useMemo(
     () => getBlueprintById(selection.deviceId),
     [selection.deviceId],
   );
+
+  // Clear loaded local validation bundle cleanly whenever the user switches to a different Device
+  useEffect(() => {
+    setValidationBundle(null);
+  }, [blueprint.id]);
 
   // Reset unified scope cleanly whenever Device, Version Track, or Collection Method changes
   useEffect(() => {
@@ -144,6 +164,16 @@ export function App() {
         scopeState,
       }),
     [blueprint, selection, scopeState],
+  );
+
+  const validationReconcile = useMemo(() => {
+    if (!validationBundle) return null;
+    return reconcileCaptureBundle(validationBundle, view, validationReconcileMode);
+  }, [validationBundle, view, validationReconcileMode]);
+
+  const validationBadge = useMemo(
+    () => getValidationTabBadge(validationReconcile),
+    [validationReconcile],
   );
 
   useEffect(() => {
@@ -276,8 +306,94 @@ export function App() {
   };
 
   const handleApplyPurpose = (purpose: CollectionPurpose) => {
-    setScopeState(
-      applyPurposePreset(blueprint, selection.versionId, selection.method, purpose),
+    setScopeState((prev) =>
+      applyPurposeGoals(
+        blueprint,
+        selection.versionId,
+        selection.method,
+        [purpose],
+        Boolean(prev.strictLeastPrivilege),
+      ).scopeState,
+    );
+  };
+
+  const handleToggleGoal = (purpose: CollectionPurpose) => {
+    setScopeState((prev) => {
+      const current =
+        prev.activeGoals && prev.activeGoals.length > 0
+          ? prev.activeGoals
+          : prev.activePurpose === 'custom'
+            ? []
+            : [prev.activePurpose];
+      let nextGoals: CollectionPurpose[];
+      if (purpose === 'least_core' || purpose === 'all_readonly') {
+        nextGoals = [purpose];
+      } else {
+        const coreGoals = current.filter(
+          (g) => g !== 'least_core' && g !== 'all_readonly',
+        );
+        if (coreGoals.includes(purpose)) {
+          const reduced = coreGoals.filter((g) => g !== purpose);
+          nextGoals = reduced.length > 0 ? reduced : ['least_core'];
+        } else {
+          nextGoals = [...coreGoals, purpose];
+        }
+      }
+      return applyPurposeGoals(
+        blueprint,
+        selection.versionId,
+        selection.method,
+        nextGoals,
+        Boolean(prev.strictLeastPrivilege),
+      ).scopeState;
+    });
+  };
+
+  const handleToggleStrictLeastPrivilege = (strict: boolean) => {
+    setScopeState((prev) => {
+      const goals = prev.activeGoals ?? (prev.activePurpose === 'custom' ? [] : [prev.activePurpose]);
+      if (prev.activePurpose === 'custom' && goals.length === 0) {
+        if (strict) {
+          const baselineRole = getBaselineMethodRole(blueprint, selection.method);
+          const elevatedIds = getMethodDataCommands(blueprint, selection.method)
+            .filter(
+              (c) =>
+                prev.selectedEndpointIds.has(c.id) &&
+                normalizeCommandScopeMeta(c, baselineRole).permissionTier !== 'least_readonly',
+            )
+            .map((c) => c.id);
+          const stripped = setEndpointsInScope(
+            prev,
+            blueprint,
+            selection.versionId,
+            selection.method,
+            elevatedIds,
+            false,
+          );
+          return { ...stripped, strictLeastPrivilege: true };
+        }
+        return { ...prev, strictLeastPrivilege: false };
+      }
+      return applyPurposeGoals(
+        blueprint,
+        selection.versionId,
+        selection.method,
+        goals,
+        strict,
+      ).scopeState;
+    });
+  };
+
+  const handleAddGapEndpoints = (endpointIds: string[]) => {
+    setScopeState((prev) =>
+      setEndpointsInScope(
+        prev,
+        blueprint,
+        selection.versionId,
+        selection.method,
+        endpointIds,
+        true,
+      ),
     );
   };
 
@@ -388,10 +504,18 @@ export function App() {
     navigateToPage('raw');
   };
 
-  const activeScopeLabel =
-    scopeState.activePurpose === 'custom'
-      ? 'Custom Scope'
-      : COLLECTION_PURPOSE_META[scopeState.activePurpose].label;
+  const activeScopeLabel = useMemo(() => {
+    const goals = scopeState.activeGoals;
+    const baseLabel =
+      goals && goals.length > 1
+        ? goals.map((g) => COLLECTION_PURPOSE_META[g].shortLabel).join(' + ')
+        : scopeState.activePurpose === 'custom'
+          ? 'Custom Scope'
+          : COLLECTION_PURPOSE_META[scopeState.activePurpose].label;
+    return scopeState.strictLeastPrivilege
+      ? `${baseLabel} (Strict Least-Privilege)`
+      : baseLabel;
+  }, [scopeState.activeGoals, scopeState.activePurpose, scopeState.strictLeastPrivilege]);
 
   const activeDomain =
     DOMAINS.find((d) => d.id === selection.domainId) ?? DOMAINS[0];
@@ -561,6 +685,20 @@ export function App() {
               }
               if (page.id === 'raw') badge = String(view.syntheticFiles.length);
               if (page.id === 'scripts') badge = scriptsBadgeLabel;
+              if (page.id === 'validate' && validationBadge) {
+                badge = validationBadge.label;
+              }
+
+              const badgeToneClass =
+                page.id === 'validate' && validationBadge
+                  ? validationBadge.tone === 'emerald'
+                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                    : validationBadge.tone === 'amber'
+                      ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
+                      : 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+                  : isActive
+                    ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
+                    : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400';
 
               return (
                 <button
@@ -576,11 +714,7 @@ export function App() {
                   <span>{getPageLabel(page)}</span>
                   {badge && (
                     <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-mono ${
-                        isActive
-                          ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
-                          : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
-                      }`}
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-mono ${badgeToneClass}`}
                     >
                       {badge}
                     </span>
@@ -624,6 +758,10 @@ export function App() {
               selection={selection}
               scopeState={scopeState}
               onApplyPurpose={handleApplyPurpose}
+              onToggleGoal={handleToggleGoal}
+              onToggleStrictLeastPrivilege={handleToggleStrictLeastPrivilege}
+              onAddGapEndpoints={handleAddGapEndpoints}
+              onSwitchMethod={(method) => handleSelectionChange({ method })}
               onToggleEndpoint={handleToggleEndpoint}
               onSetEndpoints={handleSetEndpoints}
               onToggleIncludeExtendedFields={handleToggleIncludeExtendedFields}
@@ -680,6 +818,7 @@ export function App() {
             <RawOutputPage
               view={view}
               selection={selection}
+              activeScopeLabel={activeScopeLabel}
               initialFileName={deepLinkRawFileName}
               onConsumeInitialFile={() => setDeepLinkRawFileName(null)}
             />
@@ -698,6 +837,19 @@ export function App() {
               view={view}
               selection={selection}
               activeScopeLabel={activeScopeLabel}
+            />
+          )}
+
+          {activePage === 'validate' && (
+            <ValidatePage
+              view={view}
+              selection={selection}
+              activeScopeLabel={activeScopeLabel}
+              bundle={validationBundle}
+              reconcileMode={validationReconcileMode}
+              onSetBundle={setValidationBundle}
+              onChangeReconcileMode={setValidationReconcileMode}
+              onViewRequirements={() => navigateToPage('requirements')}
             />
           )}
 

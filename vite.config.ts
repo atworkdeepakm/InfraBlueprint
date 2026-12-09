@@ -45,6 +45,12 @@ export default defineConfig({
           if (normalized.includes('/src/components/ArchitecturePage.tsx')) {
             return 'architecture-diagrams';
           }
+          if (
+            normalized.includes('/src/utils/validation/') ||
+            normalized.includes('/src/components/ValidatePage.tsx')
+          ) {
+            return 'validation-engine';
+          }
         },
       },
     },

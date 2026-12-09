@@ -11,11 +11,13 @@ import {
 } from 'lucide-react';
 import type { ResolvedBlueprintView, SelectionState, SyntheticFile } from '../types/blueprint';
 import { downloadTextFile, exportSyntheticPackZip } from '../utils/exporters';
+import { buildSyntheticManifestFile } from '../utils/manifestBuilder';
 import { CopyButton } from './CopyButton';
 
 interface RawOutputPageProps {
   view: ResolvedBlueprintView;
   selection: SelectionState;
+  activeScopeLabel?: string;
   initialFileName?: string | null;
   onConsumeInitialFile?: () => void;
 }
@@ -77,56 +79,71 @@ function SyntaxViewer({ file }: { file: SyntheticFile }) {
   );
 }
 
+function getFileKey(file: SyntheticFile): string {
+  return file.id ? `${file.id}::${file.fileName}` : `${file.method}::${file.fileName}`;
+}
+
 export function RawOutputPage({
   view,
   selection,
+  activeScopeLabel,
   initialFileName,
   onConsumeInitialFile,
 }: RawOutputPageProps) {
+  const manifestFile = useMemo(
+    () => buildSyntheticManifestFile(view, selection, activeScopeLabel),
+    [view, selection, activeScopeLabel],
+  );
+
+  const allFiles = useMemo(
+    () => [manifestFile, ...view.syntheticFiles],
+    [manifestFile, view.syntheticFiles],
+  );
+
   const [fileSearch, setFileSearch] = useState('');
   const [activeFileId, setActiveFileId] = useState<string>(() => {
     if (initialFileName) {
-      const found = view.syntheticFiles.find((f) => f.fileName === initialFileName);
-      if (found) return found.id;
+      const found = allFiles.find((f) => f.fileName === initialFileName);
+      if (found) return getFileKey(found);
     }
-    return view.syntheticFiles[0]?.id ?? '';
+    return allFiles[0] ? getFileKey(allFiles[0]) : '';
   });
   const [zipBusy, setZipBusy] = useState(false);
 
   useEffect(() => {
     if (!initialFileName) return;
-    const found = view.syntheticFiles.find((f) => f.fileName === initialFileName);
+    const found = allFiles.find((f) => f.fileName === initialFileName);
     if (found) {
-      setActiveFileId(found.id);
+      setActiveFileId(getFileKey(found));
     }
     onConsumeInitialFile?.();
-  }, [initialFileName, view.syntheticFiles, onConsumeInitialFile]);
+  }, [initialFileName, allFiles, onConsumeInitialFile]);
 
   const filteredFiles = useMemo(() => {
     const q = fileSearch.trim().toLowerCase();
-    if (!q) return view.syntheticFiles;
-    return view.syntheticFiles.filter(
+    if (!q) return allFiles;
+    return allFiles.filter(
       (f) =>
         f.fileName.toLowerCase().includes(q) ||
         f.sourceCommandOrPath.toLowerCase().includes(q),
     );
-  }, [view.syntheticFiles, fileSearch]);
+  }, [allFiles, fileSearch]);
 
   useEffect(() => {
-    if (!view.syntheticFiles.some((f) => f.id === activeFileId)) {
-      setActiveFileId(view.syntheticFiles[0]?.id ?? '');
+    if (!allFiles.some((f) => getFileKey(f) === activeFileId)) {
+      setActiveFileId(allFiles[0] ? getFileKey(allFiles[0]) : '');
     }
-  }, [view.syntheticFiles, activeFileId]);
+  }, [allFiles, activeFileId]);
 
   const activeFile =
-    view.syntheticFiles.find((f) => f.id === activeFileId) ??
+    allFiles.find((f) => getFileKey(f) === activeFileId) ??
     filteredFiles[0] ??
-    view.syntheticFiles[0];
+    allFiles[0];
 
   const handleDownloadZip = async () => {
     setZipBusy(true);
     try {
-      await exportSyntheticPackZip({ view, selection });
+      await exportSyntheticPackZip({ view, selection, activeScopeLabel });
     } finally {
       setZipBusy(false);
     }
@@ -142,14 +159,14 @@ export function RawOutputPage({
             <span>SYNTHETIC — Official {view.blueprint.brand} Schema</span>
           </span>
           <span className="text-xs text-slate-500 dark:text-slate-400">
-            {view.syntheticFiles.length} synced files
+            {allFiles.length} synced files (incl. collection_manifest.json)
           </span>
         </div>
 
         <button
           type="button"
           onClick={handleDownloadZip}
-          disabled={zipBusy || view.syntheticFiles.length === 0}
+          disabled={zipBusy || allFiles.length === 0}
           className="inline-flex items-center gap-1.5 rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors cursor-pointer"
         >
           <Archive className="h-3.5 w-3.5" />
@@ -176,7 +193,8 @@ export function RawOutputPage({
 
           <div className="flex-1 divide-y divide-slate-100 overflow-y-auto dark:divide-slate-800">
             {filteredFiles.map((file) => {
-              const selected = activeFile?.id === file.id;
+              const fileKey = getFileKey(file);
+              const selected = activeFile ? getFileKey(activeFile) === fileKey : false;
               const Icon =
                 file.format === 'json'
                   ? FileCode2
@@ -185,9 +203,9 @@ export function RawOutputPage({
                     : FileText;
               return (
                 <button
-                  key={file.id}
+                  key={fileKey}
                   type="button"
-                  onClick={() => setActiveFileId(file.id)}
+                  onClick={() => setActiveFileId(fileKey)}
                   className={`flex w-full items-start justify-between gap-2 px-3 py-2.5 text-left transition-colors cursor-pointer ${
                     selected
                       ? 'bg-indigo-50 border-l-2 border-l-indigo-600 dark:bg-indigo-950/50 dark:border-l-indigo-400'
@@ -200,6 +218,16 @@ export function RawOutputPage({
                       <span className="truncate font-mono text-xs font-semibold text-slate-900 dark:text-slate-100">
                         {file.fileName}
                       </span>
+                      {file.id === '__collection_manifest__' && (
+                        <span className="shrink-0 rounded bg-indigo-100 px-1.5 py-0.2 text-[9px] font-bold text-indigo-800 dark:bg-indigo-950/80 dark:text-indigo-300">
+                          Manifest Contract
+                        </span>
+                      )}
+                      {file.schemaStatus === 'endpoint_verified' && (
+                        <span className="shrink-0 rounded bg-amber-100 px-1 py-0.2 text-[9px] font-bold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                          URI
+                        </span>
+                      )}
                     </div>
                     <div className="mt-0.5 truncate font-mono text-[10px] text-slate-500 dark:text-slate-400">
                       {file.sourceCommandOrPath}
@@ -233,9 +261,14 @@ export function RawOutputPage({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <CopyButton text={activeFile.content} label="Copy" size="sm" />
+                    <CopyButton
+                      text={activeFile.content || activeFile.sourceCommandOrPath}
+                      label={activeFile.isPlaceholder ? 'Copy URI' : 'Copy'}
+                      size="sm"
+                    />
                     <button
                       type="button"
+                      disabled={Boolean(activeFile.isPlaceholder || !activeFile.content)}
                       onClick={() =>
                         downloadTextFile(
                           activeFile.fileName,
@@ -245,7 +278,7 @@ export function RawOutputPage({
                             : 'text/plain;charset=utf-8',
                         )
                       }
-                      className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-45 disabled:cursor-not-allowed dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
                     >
                       <Download className="h-3.5 w-3.5" />
                       <span>Download</span>
@@ -269,7 +302,35 @@ export function RawOutputPage({
               </div>
 
               <div className="flex-1 overflow-auto bg-slate-50 dark:bg-slate-950">
-                <SyntaxViewer file={activeFile} />
+                {activeFile.isPlaceholder || (activeFile.schemaStatus === 'endpoint_verified' && !activeFile.content) ? (
+                  <div className="p-6">
+                    <div className="max-w-2xl rounded-xl border border-amber-200/90 bg-white p-5 shadow-xs dark:border-amber-900/70 dark:bg-slate-900">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800 ring-1 ring-amber-300/80 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-800/70">
+                          URI Verified • Schema Pending
+                        </span>
+                        <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                          Target output: {activeFile.fileName}
+                        </span>
+                      </div>
+
+                      <div className="mt-4 rounded-lg bg-slate-50 p-3 font-mono text-xs text-indigo-700 dark:bg-slate-950 dark:text-indigo-300">
+                        {activeFile.sourceCommandOrPath}
+                      </div>
+
+                      <p className="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                        {activeFile.description}
+                      </p>
+
+                      <div className="mt-4 rounded-lg border border-slate-200/80 bg-slate-50/70 p-3 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-400">
+                        <strong>Zero Fabricated Fields Policy:</strong> This endpoint/command URI is confirmed in the official{' '}
+                        {view.blueprint.brand} vendor PDF / Developer Portal reference, and no synthetic JSON fields have been invented. Capture a live response sample to populate the exact schema.
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <SyntaxViewer file={activeFile} />
+                )}
               </div>
             </>
           ) : (

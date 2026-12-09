@@ -2950,6 +2950,1426 @@ export function ArchitecturePage({
     );
   };
 
+  const renderMicrosoft365Svg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.72)';
+    const borderColor = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textMuted = '#475569';
+    return (
+      <svg viewBox="0 0 980 560" className="w-full h-auto" xmlns="http://www.w3.org/2000/svg">
+        <rect width="980" height="560" rx="14" fill={bg} />
+        <text x="28" y="34" fill={textMain} fontSize="16" fontWeight="700">
+          Microsoft 365 (Core Tenant) — Graph REST API (:443 OAuth2) &amp; EXO PowerShell v3 Architecture
+        </text>
+        <text x="28" y="54" fill={textMuted} fontSize="12">
+          Collector -&gt; Entra App Registration (Secret / CBA Cert) -&gt; 41 Core Graph GET + 10 EXO Cmdlets -&gt; 5 Baseline Tabs + Governance / EXO
+        </text>
+
+        <rect x="24" y="72" width="932" height="118" rx="10" fill={laneTopBg} stroke="#c7d2fe" />
+        <text x="40" y="94" fill="#3730a3" fontSize="12" fontWeight="700">TIER 1 — COLLECTOR &amp; ENTRA ID APP REGISTRATION (HTTPS TCP 443)</text>
+        <rect x="44" y="106" width="276" height="68" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="58" y="128" fill={textMain} fontSize="13" fontWeight="700">collect_m365_graph.py (Stdlib)</text>
+        <text x="58" y="146" fill={textMuted} fontSize="11">@odata.nextLink + 429 Retry-After</text>
+        <text x="58" y="162" fill="#4338ca" fontSize="11">Commercial &amp; Sovereign (.us)</text>
+
+        <rect x="348" y="106" width="284" height="68" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="362" y="128" fill={textMain} fontSize="13" fontWeight="700">Entra ID App Gatekeeper</text>
+        <text x="362" y="146" fill={textMuted} fontSize="11">Tier 1 Core (13 Baseline) • Tier 2 Modular</text>
+        <text x="362" y="162" fill="#0369a1" fontSize="11">Tier 3 SPO / EXO Cert (Intune/Defender Separate)</text>
+
+        <rect x="660" y="106" width="276" height="68" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="674" y="128" fill={textMain} fontSize="13" fontWeight="700">Collect-M365EXO.ps1 (v3.11.1+)</text>
+        <text x="674" y="146" fill={textMuted} fontSize="11">App-Only Cert Auth (Exchange.ManageAsApp)</text>
+        <text x="674" y="162" fill="#b45309" fontSize="11">Shared Mailbox ACLs, DKIM &amp; Connectors</text>
+
+        <rect x="24" y="206" width="932" height="170" rx="10" fill={laneMidBg} stroke={borderColor} />
+        <text x="40" y="228" fill="#1e293b" fontSize="12" fontWeight="700">TIER 2 — CORE M365 WORKLOAD PILLARS (OPENAPI GRAPH v1.0 &amp; EXCHANGE ONLINE)</text>
+        <rect x="44" y="242" width="212" height="114" rx="8" fill={cardBg} stroke="#93c5fd" />
+        <text x="58" y="264" fill={textMain} fontSize="12" fontWeight="700">1. Tenant &amp; 2. Subscriptions</text>
+        <text x="58" y="282" fill={textMuted} fontSize="11">organization / domains (AD Sync)</text>
+        <text x="58" y="298" fill={textMuted} fontSize="11">subscribedSkus (prepaid vs used)</text>
+        <text x="58" y="314" fill={textMuted} fontSize="11">directory/subscriptions (Expiry)</text>
+        <text x="58" y="332" fill="#0369a1" fontSize="11">Shelfware &amp; Renewal Deadlines</text>
+
+        <rect x="272" y="242" width="212" height="114" rx="8" fill={cardBg} stroke="#93c5fd" />
+        <text x="286" y="264" fill={textMain} fontSize="12" fontWeight="700">3. Users &amp; 4. Groups / Apps</text>
+        <text x="286" y="282" fill={textMuted} fontSize="11">users + directoryRoles (GA)</text>
+        <text x="286" y="298" fill={textMuted} fontSize="11">groups + applications (Secrets)</text>
+        <text x="286" y="314" fill={textMuted} fontSize="11">servicePrincipals + oauth2Grants</text>
+        <text x="286" y="332" fill="#0369a1" fontSize="11">Disabled-User License Waste</text>
+
+        <rect x="500" y="242" width="212" height="114" rx="8" fill={cardBg} stroke="#93c5fd" />
+        <text x="514" y="264" fill={textMain} fontSize="12" fontWeight="700">5. Workload Usage &amp; Teams</text>
+        <text x="514" y="282" fill={textMuted} fontSize="11">getMailboxUsageDetail CSV</text>
+        <text x="514" y="298" fill={textMuted} fontSize="11">getSharePointSite + OneDrive CSV</text>
+        <text x="514" y="314" fill={textMuted} fontSize="11">teams + sites + Service Health</text>
+        <text x="514" y="332" fill="#0369a1" fontSize="11">Raw Bytes &amp; EXO Delegation ACLs</text>
+
+        <rect x="728" y="242" width="208" height="114" rx="8" fill={cardBg} stroke="#93c5fd" />
+        <text x="742" y="264" fill={textMain} fontSize="12" fontWeight="700">6. Governance &amp; PIM</text>
+        <text x="742" y="282" fill={textMuted} fontSize="11">conditionalAccess + NamedLoc</text>
+        <text x="742" y="298" fill={textMuted} fontSize="11">authz + Cross-Tenant Policies</text>
+        <text x="742" y="314" fill={textMuted} fontSize="11">PIM Schedules + MFA Reg Details</text>
+        <text x="742" y="332" fill="#0369a1" fontSize="11">Entra P1/P2 403 Guardrails</text>
+
+        <rect x="24" y="392" width="932" height="142" rx="10" fill={laneBotBg} stroke="#a5f3fc" />
+        <text x="40" y="414" fill="#155e75" fontSize="12" fontWeight="700">TIER 3 — STANDARDIZED EVIDENCE BUNDLE &amp; 5 BASELINE + 3 DETAILED SHEETS</text>
+        <rect x="44" y="428" width="430" height="90" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="58" y="450" fill={textMain} fontSize="12" fontWeight="700">Raw JSON + Usage CSV + Manifest Contract (.zip)</text>
+        <text x="58" y="468" fill={textMuted} fontSize="11">41 Graph GET + 10 EXO JSON payloads + collection_manifest.json</text>
+        <text x="58" y="484" fill={textMuted} fontSize="11">Handles 403 NonPremiumTenant &amp; displayConcealedNames cleanly</text>
+        <text x="58" y="502" fill="#0f766e" fontSize="11">Companion Catalogs: Intune MDM • Defender XDR • Purview</text>
+
+        <rect x="496" y="428" width="440" height="90" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="510" y="450" fill={textMain} fontSize="12" fontWeight="700">5 Baseline Tabs + 3 Extended / EXO Sheets (8-Col .xlsx)</text>
+        <text x="510" y="468" fill={textMuted} fontSize="11">Tenant &amp; Connections • Subscriptions &amp; Licensing • Users &amp; Roles</text>
+        <text x="510" y="484" fill={textMuted} fontSize="11">Groups &amp; Apps • Workload Storage &amp; Usage (13 Tier 1 Baseline)</text>
+        <text x="510" y="502" fill="#0369a1" fontSize="11">Detailed: Governance &amp; PIM • Teams/SPO Health • EXO Governance</text>
+      </svg>
+    );
+  };
+
+  const renderServiceNowCmdbSvg = () => {
+    const collectorLabel =
+      selection.method === 'servicenow_rest'
+        ? 'Python Collector (Table API v2)'
+        : 'ServiceNow CMDB Web UI';
+    return (
+      <svg viewBox="0 0 920 350" className="w-full h-auto max-w-4xl mx-auto" role="img" aria-label="ServiceNow CMDB Read-Only REST Collection Architecture">
+        <defs><marker id="snow-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" className="text-slate-400" /></marker></defs>
+        <rect x="20" y="40" width="215" height="250" rx="10" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.5" />
+        <text x="127" y="72" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13px] font-semibold">Collector Host</text>
+        <text x="127" y="96" textAnchor="middle" className="fill-slate-600 dark:fill-slate-400 text-[11px]">{collectorLabel}</text>
+        <text x="127" y="130" textAnchor="middle" className="fill-emerald-700 dark:fill-emerald-400 text-[10.5px] font-medium">HTTPS 443 Read-Only</text>
+        <text x="127" y="152" textAnchor="middle" className="fill-slate-600 dark:fill-slate-400 text-[10.5px]">OAuth 2.0 / Service Account</text>
+        <text x="127" y="176" textAnchor="middle" className="fill-slate-600 dark:fill-slate-400 text-[10.5px]">sysparm_limit Pagination</text>
+        <text x="127" y="200" textAnchor="middle" className="fill-amber-700 dark:fill-amber-400 text-[10.5px]">429 Retry-After Backoff</text>
+        <text x="127" y="236" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">Strict GET Table API Only</text>
+
+        <line x1="235" y1="165" x2="294" y2="165" stroke="currentColor" className="text-slate-400" strokeWidth="1.8" markerEnd="url(#snow-arrow)" />
+
+        <rect x="298" y="40" width="238" height="250" rx="10" className="fill-white dark:fill-slate-900 stroke-emerald-400 dark:stroke-emerald-700" strokeWidth="1.5" />
+        <text x="417" y="72" textAnchor="middle" className="fill-emerald-700 dark:fill-emerald-300 text-[13px] font-semibold">ServiceNow Table API v2</text>
+        <text x="417" y="96" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10.5px]">/api/now/table/&lt;table&gt;</text>
+        <text x="417" y="130" textAnchor="middle" className="fill-emerald-700 dark:fill-emerald-400 text-[10.5px] font-medium">sn_cmdb_user / cmdb_read</text>
+        <text x="417" y="154" textAnchor="middle" className="fill-slate-600 dark:fill-slate-400 text-[10.5px]">sysparm_display_value=all</text>
+        <text x="417" y="178" textAnchor="middle" className="fill-slate-600 dark:fill-slate-400 text-[10.5px]">sys_id Join Preservation</text>
+        <text x="417" y="202" textAnchor="middle" className="fill-amber-700 dark:fill-amber-400 text-[10.5px]">sys_db_object ACL Gated</text>
+
+        <line x1="536" y1="165" x2="590" y2="165" stroke="currentColor" className="text-slate-400" strokeWidth="1.8" markerEnd="url(#snow-arrow)" />
+
+        <rect x="594" y="28" width="306" height="292" rx="10" className="fill-white dark:fill-slate-900 stroke-indigo-300 dark:stroke-indigo-700" strokeWidth="1.5" />
+        <text x="747" y="56" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13px] font-semibold">CMDB Tables &amp; Topology</text>
+        <text x="614" y="88" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-semibold">Compute &amp; Hypervisors</text>
+        <text x="614" y="106" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">cmdb_ci_server · cmdb_ci_vm_instance · cmdb_ci_esx_server</text>
+        <text x="614" y="134" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-semibold">Network, Storage &amp; Databases</text>
+        <text x="614" y="152" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">cmdb_ci_netgear · cmdb_ci_storage_server · cmdb_ci_db_instance</text>
+        <text x="614" y="180" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-semibold">Business Services &amp; Dependencies</text>
+        <text x="614" y="198" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">cmdb_ci_service · cmdb_rel_ci (Parent/Child Graph)</text>
+        <text x="614" y="226" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-semibold">Governance, Discovery &amp; Cost</text>
+        <text x="614" y="244" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">sys_user_group · alm_asset · discovery_status · sys_db_object</text>
+        <text x="614" y="286" className="fill-emerald-700 dark:fill-emerald-400 text-[10px] font-medium">Outputs: raw JSON + collection_manifest.json</text>
+      </svg>
+    );
+  };
+
+  const renderMicrosoftEntraIdSvg = () => {
+    const collectorLabel =
+      selection.method === 'ms_graph_rest'
+        ? 'Python Collector (Microsoft Graph REST)'
+        : selection.method === 'mg_graph_ps'
+          ? 'PowerShell Collector (Microsoft.Graph SDK)'
+          : 'Microsoft Entra Admin Center UI';
+    return (
+      <svg viewBox="0 0 920 350" className="w-full h-auto max-w-4xl mx-auto" role="img" aria-label="Microsoft Entra ID Standalone Collection Architecture">
+        <defs><marker id="entra-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" className="text-slate-400" /></marker></defs>
+        <rect x="20" y="40" width="215" height="250" rx="10" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.5" />
+        <text x="127" y="72" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13px] font-semibold">Collector / SDK</text>
+        <text x="127" y="96" textAnchor="middle" className="fill-slate-600 dark:fill-slate-400 text-[10.5px]">{collectorLabel}</text>
+        <text x="127" y="130" textAnchor="middle" className="fill-emerald-700 dark:fill-emerald-400 text-[10.5px] font-medium">OAuth 2.0 Client Credentials</text>
+        <text x="127" y="154" textAnchor="middle" className="fill-slate-600 dark:fill-slate-400 text-[10.5px]">@odata.nextLink Pagination</text>
+        <text x="127" y="178" textAnchor="middle" className="fill-amber-700 dark:fill-amber-400 text-[10.5px]">429 Retry-After Compliance</text>
+        <text x="127" y="212" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">HTTPS 443 Outbound Only</text>
+
+        <line x1="235" y1="165" x2="294" y2="165" stroke="currentColor" className="text-slate-400" strokeWidth="1.8" markerEnd="url(#entra-arrow)" />
+
+        <rect x="298" y="40" width="238" height="250" rx="10" className="fill-white dark:fill-slate-900 stroke-indigo-300 dark:stroke-indigo-700" strokeWidth="1.5" />
+        <text x="417" y="72" textAnchor="middle" className="fill-indigo-700 dark:fill-indigo-300 text-[13px] font-semibold">Microsoft Graph v1.0 / beta</text>
+        <text x="417" y="96" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10.5px]">graph.microsoft.com</text>
+        <text x="417" y="130" textAnchor="middle" className="fill-emerald-700 dark:fill-emerald-400 text-[10.5px] font-medium">Directory.Read.All / User.Read.All</text>
+        <text x="417" y="154" textAnchor="middle" className="fill-slate-600 dark:fill-slate-400 text-[10.5px]">Organization.Read.All · Group.Read.All</text>
+        <text x="417" y="178" textAnchor="middle" className="fill-slate-600 dark:fill-slate-400 text-[10.5px]">AuditLog.Read.All · Policy.Read.All</text>
+        <text x="417" y="202" textAnchor="middle" className="fill-amber-700 dark:fill-amber-400 text-[10.5px]">P1/P2 Gated: SignIns &amp; RiskyUsers</text>
+
+        <line x1="536" y1="165" x2="590" y2="165" stroke="currentColor" className="text-slate-400" strokeWidth="1.8" markerEnd="url(#entra-arrow)" />
+
+        <rect x="594" y="28" width="306" height="292" rx="10" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.5" />
+        <text x="747" y="56" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13px] font-semibold">Entra ID Identity Estate</text>
+        <text x="614" y="88" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-semibold">Tenant &amp; Licensing FinOps</text>
+        <text x="614" y="106" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">Organization, Verified Domains, Subscribed SKUs</text>
+        <text x="614" y="134" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-semibold">Identities, Groups &amp; Auth Methods</text>
+        <text x="614" y="152" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">Users, Hybrid Sync, Groups, MFA / FIDO2 Registration</text>
+        <text x="614" y="180" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-semibold">Apps, Secrets &amp; Privileged Roles</text>
+        <text x="614" y="198" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">App Registrations, Enterprise SPNs, Directory Role Members</text>
+        <text x="614" y="226" className="fill-slate-800 dark:fill-slate-200 text-[11px] font-semibold">Zero-Trust Governance</text>
+        <text x="614" y="244" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">Conditional Access Policies, Sign-In Logs, Risky Users</text>
+        <text x="614" y="286" className="fill-emerald-700 dark:fill-emerald-400 text-[10px] font-medium">Outputs: raw JSON + collection_manifest.json</text>
+      </svg>
+    );
+  };
+
+  const renderAwsCloudSvg = () => {
+    const collectorLabel =
+      selection.method === 'aws_boto3'
+        ? 'Python Collector (boto3 SDK)'
+        : selection.method === 'aws_cli'
+          ? 'Bash Collector (AWS CLI v2)'
+          : 'AWS Management Console UI';
+    return (
+      <svg viewBox="0 0 920 420" className="w-full h-auto max-w-4xl mx-auto" role="img" aria-label="AWS Multi-Region Cloud Architecture">
+        <defs><marker id="aws-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" className="text-slate-400" /></marker></defs>
+        <rect x="20" y="135" width="210" height="145" rx="10" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.5" />
+        <text x="125" y="168" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13px] font-semibold">Collection Host</text>
+        <text x="125" y="190" textAnchor="middle" className="fill-slate-600 dark:fill-slate-400 text-[11px]">{collectorLabel}</text>
+        <rect x="42" y="210" width="166" height="48" rx="6" className="fill-emerald-50 dark:fill-emerald-950/40 stroke-emerald-300 dark:stroke-emerald-800" strokeWidth="1" />
+        <text x="125" y="230" textAnchor="middle" className="fill-emerald-800 dark:fill-emerald-300 text-[10px] font-medium">ReadOnlyAccess / STS</text>
+        <text x="125" y="246" textAnchor="middle" className="fill-emerald-700 dark:fill-emerald-400 text-[10px]">SigV4 Outbound HTTPS 443</text>
+        <line x1="230" y1="208" x2="338" y2="208" stroke="currentColor" className="text-slate-400" strokeWidth="1.8" markerEnd="url(#aws-arrow)" />
+        <rect x="342" y="95" width="235" height="225" rx="10" className="fill-white dark:fill-slate-900 stroke-indigo-300 dark:stroke-indigo-700" strokeWidth="1.5" />
+        <text x="459" y="128" textAnchor="middle" className="fill-indigo-700 dark:fill-indigo-300 text-[13px] font-semibold">AWS STS, IAM &amp; Control Plane</text>
+        <text x="459" y="148" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10.5px]">Global us-east-1 + Regional Loop</text>
+        <rect x="364" y="168" width="191" height="40" rx="6" className="fill-slate-50 dark:fill-slate-800/80 stroke-slate-200 dark:stroke-slate-700" strokeWidth="1" />
+        <text x="459" y="185" textAnchor="middle" className="fill-slate-800 dark:fill-slate-200 text-[10.5px] font-medium">Global Services (IAM / S3 / CE)</text>
+        <text x="459" y="200" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">sts:GetCallerIdentity · s3:ListBuckets</text>
+        <rect x="364" y="218" width="191" height="40" rx="6" className="fill-slate-50 dark:fill-slate-800/80 stroke-slate-200 dark:stroke-slate-700" strokeWidth="1" />
+        <text x="459" y="235" textAnchor="middle" className="fill-slate-800 dark:fill-slate-200 text-[10.5px] font-medium">Regional APIs (All Opted-In)</text>
+        <text x="459" y="250" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">ec2:DescribeRegions -&gt; Paginators</text>
+        <rect x="364" y="268" width="191" height="36" rx="6" className="fill-amber-50 dark:fill-amber-950/30 stroke-amber-200 dark:stroke-amber-800" strokeWidth="1" />
+        <text x="459" y="290" textAnchor="middle" className="fill-amber-800 dark:fill-amber-300 text-[9.5px] font-medium">OwnerIds=[self] &amp; 12-Digit Account Text</text>
+        <rect x="660" y="55" width="235" height="82" rx="8" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.2" />
+        <text x="777" y="80" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold">Compute &amp; Containers</text>
+        <text x="777" y="99" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">EC2 Instances · EKS Clusters · Lambda</text>
+        <text x="777" y="116" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">EKS Extended Support EOL</text>
+        <rect x="660" y="167" width="235" height="82" rx="8" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.2" />
+        <text x="777" y="192" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold">Storage &amp; Databases</text>
+        <text x="777" y="211" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">EBS (Zombie gp2) · EFS · S3 BPA</text>
+        <text x="777" y="228" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">RDS / Aurora Versions &amp; Exposure</text>
+        <rect x="660" y="279" width="235" height="82" rx="8" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.2" />
+        <text x="777" y="304" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold">Networking, IAM &amp; FinOps</text>
+        <text x="777" y="323" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">VPC · Security Groups · ALB/NLB · NAT</text>
+        <text x="777" y="340" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">IAM MFA · 30d Cost Explorer Spend</text>
+      </svg>
+    );
+  };
+
+  const renderAzureCloudSvg = () => {
+    const collectorLabel =
+      selection.method === 'azure_arg_rest'
+        ? 'Python Collector (ARG + ARM REST)'
+        : selection.method === 'azure_cli'
+          ? 'Bash Collector (Azure CLI az graph)'
+          : 'Azure Resource Graph Explorer UI';
+    return (
+      <svg viewBox="0 0 920 420" className="w-full h-auto max-w-4xl mx-auto" role="img" aria-label="Microsoft Azure Resource Graph Architecture">
+        <defs><marker id="az-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" className="text-slate-400" /></marker></defs>
+        <rect x="20" y="135" width="210" height="145" rx="10" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.5" />
+        <text x="125" y="168" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13px] font-semibold">Collection Host</text>
+        <text x="125" y="190" textAnchor="middle" className="fill-slate-600 dark:fill-slate-400 text-[11px]">{collectorLabel}</text>
+        <rect x="42" y="210" width="166" height="48" rx="6" className="fill-emerald-50 dark:fill-emerald-950/40 stroke-emerald-300 dark:stroke-emerald-800" strokeWidth="1" />
+        <text x="125" y="230" textAnchor="middle" className="fill-emerald-800 dark:fill-emerald-300 text-[10px] font-medium">Built-in Reader RBAC</text>
+        <text x="125" y="246" textAnchor="middle" className="fill-emerald-700 dark:fill-emerald-400 text-[10px]">OAuth2 Bearer + HTTPS 443</text>
+        <line x1="230" y1="208" x2="338" y2="208" stroke="currentColor" className="text-slate-400" strokeWidth="1.8" markerEnd="url(#az-arrow)" />
+        <rect x="342" y="95" width="235" height="225" rx="10" className="fill-white dark:fill-slate-900 stroke-indigo-300 dark:stroke-indigo-700" strokeWidth="1.5" />
+        <text x="459" y="128" textAnchor="middle" className="fill-indigo-700 dark:fill-indigo-300 text-[13px] font-semibold">ARM &amp; Resource Graph</text>
+        <text x="459" y="148" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10.5px]">management.azure.com (:443)</text>
+        <rect x="364" y="168" width="191" height="40" rx="6" className="fill-slate-50 dark:fill-slate-800/80 stroke-slate-200 dark:stroke-slate-700" strokeWidth="1" />
+        <text x="459" y="185" textAnchor="middle" className="fill-slate-800 dark:fill-slate-200 text-[10.5px] font-medium">ARG KQL (2022-10-01)</text>
+        <text x="459" y="200" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">$skipToken Paging · 1,000 Rows/Req</text>
+        <rect x="364" y="218" width="191" height="40" rx="6" className="fill-slate-50 dark:fill-slate-800/80 stroke-slate-200 dark:stroke-slate-700" strokeWidth="1" />
+        <text x="459" y="235" textAnchor="middle" className="fill-slate-800 dark:fill-slate-200 text-[10.5px] font-medium">Management Group -&gt; Subs</text>
+        <text x="459" y="250" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">Inherited Read-Only Across Tenant</text>
+        <rect x="364" y="268" width="191" height="36" rx="6" className="fill-amber-50 dark:fill-amber-950/30 stroke-amber-200 dark:stroke-amber-800" strokeWidth="1" />
+        <text x="459" y="290" textAnchor="middle" className="fill-amber-800 dark:fill-amber-300 text-[9.5px] font-medium">Lowercase Resource ID Joins + 429 Retry</text>
+        <rect x="660" y="55" width="235" height="82" rx="8" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.2" />
+        <text x="777" y="80" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold">VMs, Disks &amp; Storage</text>
+        <text x="777" y="99" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">VM PowerState · AHB · Unattached Disks</text>
+        <text x="777" y="116" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">Storage Min TLS &amp; Public Blob Check</text>
+        <rect x="660" y="167" width="235" height="82" rx="8" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.2" />
+        <text x="777" y="192" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold">VNets, Basic IPs &amp; NSGs</text>
+        <text x="777" y="211" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">VNets · Peerings · ExpressRoute / VPN</text>
+        <text x="777" y="228" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">Retiring Basic Public IPs &amp; NSG Rules</text>
+        <rect x="660" y="279" width="235" height="82" rx="8" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.2" />
+        <text x="777" y="304" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold">PaaS DBs, AKS &amp; Key Vault</text>
+        <text x="777" y="323" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">Azure SQL / PG · AKS LTS · Key Vault</text>
+        <text x="777" y="340" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">Cost Management Reader (30d Spend)</text>
+      </svg>
+    );
+  };
+
+  const renderGcpCloudSvg = () => {
+    const collectorLabel =
+      selection.method === 'gcp_asset_rest'
+        ? 'Python Collector (GCP REST v1)'
+        : selection.method === 'gcp_cli'
+          ? 'Bash Collector (gcloud CLI)'
+          : 'Google Cloud Console UI';
+    return (
+      <svg viewBox="0 0 920 420" className="w-full h-auto max-w-4xl mx-auto" role="img" aria-label="Google Cloud Platform Architecture">
+        <defs><marker id="gcp-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" className="text-slate-400" /></marker></defs>
+        <rect x="20" y="135" width="210" height="145" rx="10" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.5" />
+        <text x="125" y="168" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13px] font-semibold">Collection Host</text>
+        <text x="125" y="190" textAnchor="middle" className="fill-slate-600 dark:fill-slate-400 text-[11px]">{collectorLabel}</text>
+        <rect x="42" y="210" width="166" height="48" rx="6" className="fill-emerald-50 dark:fill-emerald-950/40 stroke-emerald-300 dark:stroke-emerald-800" strokeWidth="1" />
+        <text x="125" y="230" textAnchor="middle" className="fill-emerald-800 dark:fill-emerald-300 text-[10px] font-medium">cloudasset.viewer + viewer</text>
+        <text x="125" y="246" textAnchor="middle" className="fill-emerald-700 dark:fill-emerald-400 text-[10px]">ADC / Workload Identity Bearer</text>
+        <line x1="230" y1="208" x2="338" y2="208" stroke="currentColor" className="text-slate-400" strokeWidth="1.8" markerEnd="url(#gcp-arrow)" />
+        <rect x="342" y="95" width="235" height="225" rx="10" className="fill-white dark:fill-slate-900 stroke-indigo-300 dark:stroke-indigo-700" strokeWidth="1.5" />
+        <text x="459" y="128" textAnchor="middle" className="fill-indigo-700 dark:fill-indigo-300 text-[13px] font-semibold">GCP Cloud Asset &amp; APIs</text>
+        <text x="459" y="148" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10.5px]">*.googleapis.com (HTTPS 443)</text>
+        <rect x="364" y="168" width="191" height="40" rx="6" className="fill-slate-50 dark:fill-slate-800/80 stroke-slate-200 dark:stroke-slate-700" strokeWidth="1" />
+        <text x="459" y="185" textAnchor="middle" className="fill-slate-800 dark:fill-slate-200 text-[10.5px] font-medium">Cloud Asset Inventory v1</text>
+        <text x="459" y="200" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">Org / Folder / Project Search</text>
+        <rect x="364" y="218" width="191" height="40" rx="6" className="fill-slate-50 dark:fill-slate-800/80 stroke-slate-200 dark:stroke-slate-700" strokeWidth="1" />
+        <text x="459" y="235" textAnchor="middle" className="fill-slate-800 dark:fill-slate-200 text-[10.5px] font-medium">Compute Engine aggregatedList</text>
+        <text x="459" y="250" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">All Zones in 1 Paginated Call</text>
+        <rect x="364" y="268" width="191" height="36" rx="6" className="fill-amber-50 dark:fill-amber-950/30 stroke-amber-200 dark:stroke-amber-800" strokeWidth="1" />
+        <text x="459" y="290" textAnchor="middle" className="fill-amber-800 dark:fill-amber-300 text-[9.5px] font-medium">X-Goog-User-Project + 64-Bit Strings</text>
+        <rect x="660" y="55" width="235" height="82" rx="8" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.2" />
+        <text x="777" y="80" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold">Compute VMs, GKE &amp; Cloud SQL</text>
+        <text x="777" y="99" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">VMs · GKE Master Version · Cloud SQL</text>
+        <text x="777" y="116" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">Release Schedule &amp; Engine EOL</text>
+        <rect x="660" y="167" width="235" height="82" rx="8" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.2" />
+        <text x="777" y="192" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold">Persistent Disks &amp; GCS</text>
+        <text x="777" y="211" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">Unattached Disks (users == null)</text>
+        <text x="777" y="228" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">GCS Public Access Prevention</text>
+        <rect x="660" y="279" width="235" height="82" rx="8" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.2" />
+        <text x="777" y="304" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold">VPC, Firewalls &amp; RESERVED IPs</text>
+        <text x="777" y="323" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">Global VPCs · Subnets · IAM Policies</text>
+        <text x="777" y="340" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">Unused RESERVED Static External IPs</text>
+      </svg>
+    );
+  };
+
+  const renderFortinetFortiGateSvg = () => {
+    const collectorLabel =
+      selection.method === 'fortios_rest'
+        ? 'Python Collector (FortiOS REST API)'
+        : selection.method === 'ssh_cli'
+          ? 'Bash / SSH Collector (FortiGate CLI)'
+          : 'FortiOS Web GUI Admin';
+    const transportLabel =
+      selection.method === 'fortios_rest'
+        ? 'HTTPS 443 · /api/v2/cmdb & monitor'
+        : selection.method === 'ssh_cli'
+          ? 'SSH 22 · get system / show firewall'
+          : 'HTTPS 443 · FortiGate Web Console';
+    return (
+      <svg
+        viewBox="0 0 920 420"
+        className="w-full h-auto max-w-4xl mx-auto"
+        role="img"
+        aria-label="Fortinet FortiGate Collection Architecture"
+      >
+        <defs>
+          <marker id="fg-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" className="text-slate-400" />
+          </marker>
+        </defs>
+        <rect x="20" y="135" width="210" height="145" rx="10" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.5" />
+        <text x="125" y="168" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13px] font-semibold">Collection Host</text>
+        <text x="125" y="190" textAnchor="middle" className="fill-slate-600 dark:fill-slate-400 text-[11px]">{collectorLabel}</text>
+        <rect x="42" y="210" width="166" height="48" rx="6" className="fill-emerald-50 dark:fill-emerald-950/40 stroke-emerald-300 dark:stroke-emerald-800" strokeWidth="1" />
+        <text x="125" y="230" textAnchor="middle" className="fill-emerald-800 dark:fill-emerald-300 text-[10px] font-medium">Read-Only accprofile</text>
+        <text x="125" y="246" textAnchor="middle" className="fill-emerald-700 dark:fill-emerald-400 text-[10px]">Bearer Token + Global VDOM</text>
+
+        <line x1="230" y1="208" x2="338" y2="208" stroke="currentColor" className="text-slate-400" strokeWidth="1.8" markerEnd="url(#fg-arrow)" />
+        <rect x="238" y="176" width="94" height="22" rx="4" className="fill-slate-100 dark:fill-slate-800" />
+        <text x="285" y="191" textAnchor="middle" className="fill-slate-600 dark:fill-slate-300 text-[9.5px] font-medium">Read-Only GET</text>
+
+        <rect x="342" y="95" width="235" height="225" rx="10" className="fill-white dark:fill-slate-900 stroke-indigo-300 dark:stroke-indigo-700" strokeWidth="1.5" />
+        <text x="459" y="128" textAnchor="middle" className="fill-indigo-700 dark:fill-indigo-300 text-[13px] font-semibold">FortiGate NGFW (FortiOS)</text>
+        <text x="459" y="148" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10.5px]">{transportLabel}</text>
+        <rect x="364" y="168" width="191" height="40" rx="6" className="fill-slate-50 dark:fill-slate-800/80 stroke-slate-200 dark:stroke-slate-700" strokeWidth="1" />
+        <text x="459" y="185" textAnchor="middle" className="fill-slate-800 dark:fill-slate-200 text-[10.5px] font-medium">CMDB Configuration Engine</text>
+        <text x="459" y="200" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">VDOM=root / global · Firewall · NAT</text>
+        <rect x="364" y="218" width="191" height="40" rx="6" className="fill-slate-50 dark:fill-slate-800/80 stroke-slate-200 dark:stroke-slate-700" strokeWidth="1" />
+        <text x="459" y="235" textAnchor="middle" className="fill-slate-800 dark:fill-slate-200 text-[10.5px] font-medium">Monitor Runtime Engine</text>
+        <text x="459" y="250" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">HA Cluster · IPsec · BGP · SD-WAN</text>
+        <rect x="364" y="268" width="191" height="36" rx="6" className="fill-amber-50 dark:fill-amber-950/30 stroke-amber-200 dark:stroke-amber-800" strokeWidth="1" />
+        <text x="459" y="290" textAnchor="middle" className="fill-amber-800 dark:fill-amber-300 text-[9.5px] font-medium">Trusthost ACL + Multi-VDOM Scope</text>
+
+        <line x1="577" y1="150" x2="655" y2="95" stroke="currentColor" className="text-slate-400" strokeWidth="1.4" markerEnd="url(#fg-arrow)" />
+        <line x1="577" y1="208" x2="655" y2="208" stroke="currentColor" className="text-slate-400" strokeWidth="1.4" markerEnd="url(#fg-arrow)" />
+        <line x1="577" y1="265" x2="655" y2="320" stroke="currentColor" className="text-slate-400" strokeWidth="1.4" markerEnd="url(#fg-arrow)" />
+
+        <rect x="660" y="55" width="235" height="82" rx="8" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.2" />
+        <text x="777" y="80" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold">Chassis, HA &amp; VDOMs</text>
+        <text x="777" y="99" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">system/status · ha-checksums · license</text>
+        <text x="777" y="116" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">Hardware CPU/Mem · FortiGuard State</text>
+
+        <rect x="660" y="167" width="235" height="82" rx="8" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.2" />
+        <text x="777" y="192" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold">Interfaces, Routing &amp; SD-WAN</text>
+        <text x="777" y="211" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">Physical/VLAN/Aggregate · Static Routes</text>
+        <text x="777" y="228" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">BGP Peers · SD-WAN Health Probes</text>
+
+        <rect x="660" y="279" width="235" height="82" rx="8" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.2" />
+        <text x="777" y="304" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold">Policies, NAT &amp; VPN Tunnels</text>
+        <text x="777" y="323" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">firewall/policy · vip · ippool · ipsec</text>
+        <text x="777" y="340" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">SSL-VPN Monitor · 100% Baseline Parity</text>
+      </svg>
+    );
+  };
+
+  const renderF5BigIpSvg = () => {
+    const collectorLabel =
+      selection.method === 'f5_icontrol_rest'
+        ? 'Python Collector (iControl REST)'
+        : selection.method === 'ssh_cli'
+          ? 'Bash / SSH Collector (tmsh CLI)'
+          : 'BIG-IP Configuration Utility';
+    const transportLabel =
+      selection.method === 'f5_icontrol_rest'
+        ? 'HTTPS 443 · /mgmt/tm/* & /shared/authn'
+        : selection.method === 'ssh_cli'
+          ? 'SSH 22 · tmsh show / list one-line'
+          : 'HTTPS 443 · Web Management Console';
+    return (
+      <svg
+        viewBox="0 0 920 420"
+        className="w-full h-auto max-w-4xl mx-auto"
+        role="img"
+        aria-label="F5 BIG-IP Collection Architecture"
+      >
+        <defs>
+          <marker id="f5-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" className="text-slate-400" />
+          </marker>
+        </defs>
+        <rect x="20" y="135" width="210" height="145" rx="10" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.5" />
+        <text x="125" y="168" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13px] font-semibold">Collection Host</text>
+        <text x="125" y="190" textAnchor="middle" className="fill-slate-600 dark:fill-slate-400 text-[11px]">{collectorLabel}</text>
+        <rect x="42" y="210" width="166" height="48" rx="6" className="fill-emerald-50 dark:fill-emerald-950/40 stroke-emerald-300 dark:stroke-emerald-800" strokeWidth="1" />
+        <text x="125" y="230" textAnchor="middle" className="fill-emerald-800 dark:fill-emerald-300 text-[10px] font-medium">Auditor Role (Read-Only)</text>
+        <text x="125" y="246" textAnchor="middle" className="fill-emerald-700 dark:fill-emerald-400 text-[10px]">X-F5-Auth-Token (1200s TTL)</text>
+
+        <line x1="230" y1="208" x2="338" y2="208" stroke="currentColor" className="text-slate-400" strokeWidth="1.8" markerEnd="url(#f5-arrow)" />
+        <rect x="238" y="176" width="94" height="22" rx="4" className="fill-slate-100 dark:fill-slate-800" />
+        <text x="285" y="191" textAnchor="middle" className="fill-slate-600 dark:fill-slate-300 text-[9.5px] font-medium">1 Token + GET</text>
+
+        <rect x="342" y="95" width="235" height="225" rx="10" className="fill-white dark:fill-slate-900 stroke-indigo-300 dark:stroke-indigo-700" strokeWidth="1.5" />
+        <text x="459" y="128" textAnchor="middle" className="fill-indigo-700 dark:fill-indigo-300 text-[13px] font-semibold">F5 BIG-IP (TMOS)</text>
+        <text x="459" y="148" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10.5px]">{transportLabel}</text>
+        <rect x="364" y="168" width="191" height="40" rx="6" className="fill-slate-50 dark:fill-slate-800/80 stroke-slate-200 dark:stroke-slate-700" strokeWidth="1" />
+        <text x="459" y="185" textAnchor="middle" className="fill-slate-800 dark:fill-slate-200 text-[10.5px] font-medium">icrd / restjavad Gateway</text>
+        <text x="459" y="200" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">Config + /stats Endpoints · Partitions</text>
+        <rect x="364" y="218" width="191" height="40" rx="6" className="fill-slate-50 dark:fill-slate-800/80 stroke-slate-200 dark:stroke-slate-700" strokeWidth="1" />
+        <text x="459" y="235" textAnchor="middle" className="fill-slate-800 dark:fill-slate-200 text-[10.5px] font-medium">TMM &amp; Sync/Failover Engine</text>
+        <text x="459" y="250" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">HA Device Group · Traffic Groups · SNAT</text>
+        <rect x="364" y="268" width="191" height="36" rx="6" className="fill-amber-50 dark:fill-amber-950/30 stroke-amber-200 dark:stroke-amber-800" strokeWidth="1" />
+        <text x="459" y="290" textAnchor="middle" className="fill-amber-800 dark:fill-amber-300 text-[9.5px] font-medium">Resource-Admin / Cert Boundary</text>
+
+        <line x1="577" y1="150" x2="655" y2="95" stroke="currentColor" className="text-slate-400" strokeWidth="1.4" markerEnd="url(#f5-arrow)" />
+        <line x1="577" y1="208" x2="655" y2="208" stroke="currentColor" className="text-slate-400" strokeWidth="1.4" markerEnd="url(#f5-arrow)" />
+        <line x1="577" y1="265" x2="655" y2="320" stroke="currentColor" className="text-slate-400" strokeWidth="1.4" markerEnd="url(#f5-arrow)" />
+
+        <rect x="660" y="55" width="235" height="82" rx="8" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.2" />
+        <text x="777" y="80" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold">Platform, HA &amp; Networking</text>
+        <text x="777" y="99" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">sys/hardware · cm/device · sync-status</text>
+        <text x="777" y="116" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">Self IPs · VLANs · Modules · Licenses</text>
+
+        <rect x="660" y="167" width="235" height="82" rx="8" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.2" />
+        <text x="777" y="192" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold">LTM Virtuals, Pools &amp; Nodes</text>
+        <text x="777" y="211" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">ltm/virtual + expandSubcollections</text>
+        <text x="777" y="228" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">Pool Members · Availability · Connections</text>
+
+        <rect x="660" y="279" width="235" height="82" rx="8" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.2" />
+        <text x="777" y="304" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold">SSL Certs, iRules &amp; GTM/DNS</text>
+        <text x="777" y="323" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">sys/file/ssl-cert · client-ssl · ltm/rule</text>
+        <text x="777" y="340" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">gtm/wideip · Optional ASM/WAF Policy</text>
+      </svg>
+    );
+  };
+
+  const renderActiveDirectorySvg = () => {
+    const collectorLabel =
+      selection.method === 'ad_ps'
+        ? 'Domain-Joined Windows Collector'
+        : selection.method === 'ad_ldap'
+          ? 'PowerShell / LDAPS Collector'
+          : 'RSAT ADUC / Sites & Services MMC';
+    const transportLabel =
+      selection.method === 'ad_ps'
+        ? 'ADWS TCP 9389 + WinRM/RPC + WMI'
+        : selection.method === 'ad_ldap'
+          ? 'LDAPS TCP 636 / GC 3269 (Read-Only)'
+          : 'MMC Snap-ins (RSAT)';
+    return (
+      <svg
+        viewBox="0 0 920 420"
+        className="w-full h-auto max-w-4xl mx-auto"
+        role="img"
+        aria-label="Microsoft Active Directory AD DS Collection Architecture"
+      >
+        <defs>
+          <marker id="ad-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" className="text-slate-400" />
+          </marker>
+        </defs>
+        <rect x="20" y="135" width="210" height="145" rx="10" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.5" />
+        <text x="125" y="168" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13px] font-semibold">Collection Host</text>
+        <text x="125" y="190" textAnchor="middle" className="fill-slate-600 dark:fill-slate-400 text-[11px]">{collectorLabel}</text>
+        <rect x="42" y="210" width="166" height="48" rx="6" className="fill-emerald-50 dark:fill-emerald-950/40 stroke-emerald-300 dark:stroke-emerald-800" strokeWidth="1" />
+        <text x="125" y="230" textAnchor="middle" className="fill-emerald-800 dark:fill-emerald-300 text-[10px] font-medium">Standard Domain User</text>
+        <text x="125" y="246" textAnchor="middle" className="fill-emerald-700 dark:fill-emerald-400 text-[10px]">Read-Only Directory &amp; GPOs</text>
+
+        <line x1="230" y1="208" x2="338" y2="208" stroke="currentColor" className="text-slate-400" strokeWidth="1.8" markerEnd="url(#ad-arrow)" />
+        <rect x="238" y="176" width="94" height="22" rx="4" className="fill-slate-100 dark:fill-slate-800" />
+        <text x="285" y="191" textAnchor="middle" className="fill-slate-600 dark:fill-slate-300 text-[9.5px] font-medium">Read-Only Query</text>
+
+        <rect x="342" y="95" width="235" height="225" rx="10" className="fill-white dark:fill-slate-900 stroke-indigo-300 dark:stroke-indigo-700" strokeWidth="1.5" />
+        <text x="459" y="128" textAnchor="middle" className="fill-indigo-700 dark:fill-indigo-300 text-[13px] font-semibold">Active Directory (AD DS)</text>
+        <text x="459" y="148" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10.5px]">{transportLabel}</text>
+        <rect x="364" y="168" width="191" height="40" rx="6" className="fill-slate-50 dark:fill-slate-800/80 stroke-slate-200 dark:stroke-slate-700" strokeWidth="1" />
+        <text x="459" y="185" textAnchor="middle" className="fill-slate-800 dark:fill-slate-200 text-[10.5px] font-medium">NTDS.dit &amp; Configuration Partition</text>
+        <text x="459" y="200" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">Forest · Domains · FSMO · Trusts · Sites</text>
+        <rect x="364" y="218" width="191" height="40" rx="6" className="fill-slate-50 dark:fill-slate-800/80 stroke-slate-200 dark:stroke-slate-700" strokeWidth="1" />
+        <text x="459" y="235" textAnchor="middle" className="fill-slate-800 dark:fill-slate-200 text-[10.5px] font-medium">SYSVOL, GPOs &amp; AD DNS</text>
+        <text x="459" y="250" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">GPO Links · Users · Groups · Computers</text>
+        <rect x="364" y="268" width="191" height="36" rx="6" className="fill-amber-50 dark:fill-amber-950/30 stroke-amber-200 dark:stroke-amber-800" strokeWidth="1" />
+        <text x="459" y="290" textAnchor="middle" className="fill-amber-800 dark:fill-amber-300 text-[9.5px] font-medium">LastLogon (DC Fan-Out) &amp; AD Recycle Bin</text>
+
+        <line x1="577" y1="150" x2="655" y2="95" stroke="currentColor" className="text-slate-400" strokeWidth="1.4" markerEnd="url(#ad-arrow)" />
+        <line x1="577" y1="208" x2="655" y2="208" stroke="currentColor" className="text-slate-400" strokeWidth="1.4" markerEnd="url(#ad-arrow)" />
+        <line x1="577" y1="265" x2="655" y2="320" stroke="currentColor" className="text-slate-400" strokeWidth="1.4" markerEnd="url(#ad-arrow)" />
+
+        <rect x="660" y="55" width="235" height="82" rx="8" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.2" />
+        <text x="777" y="80" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold">Forest, Domains &amp; DCs</text>
+        <text x="777" y="99" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">Get-ADForest · Get-ADDomain · FSMO</text>
+        <text x="777" y="116" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">Get-ADTrust · Replication &amp; DCs</text>
+
+        <rect x="660" y="167" width="235" height="82" rx="8" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.2" />
+        <text x="777" y="192" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold">Sites, Subnets, OUs &amp; GPOs</text>
+        <text x="777" y="211" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">ADReplicationSite · Subnet · SiteLink</text>
+        <text x="777" y="228" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">Get-GPO · GPInheritance · DNS Zones</text>
+
+        <rect x="660" y="279" width="235" height="82" rx="8" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.2" />
+        <text x="777" y="304" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[11.5px] font-semibold">Identity Hygiene &amp; Privileges</text>
+        <text x="777" y="323" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">Users · Computers · Service Accounts</text>
+        <text x="777" y="340" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">Privileged Groups · Password Policy</text>
+      </svg>
+    );
+  };
+
+  const renderAristaEosSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.72)';
+    const borderColor = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textMuted = '#475569';
+    return (
+      <svg viewBox="0 0 980 560" className="w-full h-auto" xmlns="http://www.w3.org/2000/svg">
+        <rect width="980" height="560" rx="14" fill={bg} />
+        <text x="28" y="34" fill={textMain} fontSize="16" fontWeight="700">
+          Arista 7000 Series (EOS 4.33 / 4.32) — eAPI JSON-RPC &amp; Sysdb Architecture
+        </text>
+        <text x="28" y="54" fill={textMuted} fontSize="12">
+          Read-Only Telemetry: Collector -&gt; Management1 (vrf MGMT :443 /command-api OR :22 | json) -&gt; Sysdb State Engine
+        </text>
+        <rect x="24" y="72" width="932" height="118" rx="10" fill={laneTopBg} stroke="#c7d2fe" />
+        <text x="40" y="94" fill="#3730a3" fontSize="12" fontWeight="700">CONTROL PLANE — SYSDB &amp; COLLECTION TRANSPORT</text>
+        <rect x="44" y="106" width="276" height="68" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="58" y="128" fill={textMain} fontSize="13" fontWeight="700">collect_arista_eapi.py / ssh</text>
+        <text x="58" y="146" fill={textMuted} fontSize="11">POST /command-api (runCmds json)</text>
+        <text x="58" y="162" fill="#4338ca" fontSize="11">Role: network-operator (RO)</text>
+        <rect x="348" y="106" width="284" height="68" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="362" y="128" fill={textMain} fontSize="13" fontWeight="700">Sysdb State Database</text>
+        <text x="362" y="146" fill={textMuted} fontSize="11">Real-Time EOS State Engine</text>
+        <text x="362" y="162" fill="#0369a1" fontSize="11">Management1 (vrf MGMT)</text>
+        <rect x="660" y="106" width="276" height="68" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="674" y="128" fill={textMain} fontSize="13" fontWeight="700">Chassis Hardware &amp; FRUs</text>
+        <text x="674" y="146" fill={textMuted} fontSize="11">7050X / 7500R3 / 720XP / vEOS</text>
+        <text x="674" y="162" fill="#0f766e" fontSize="11">PSUs • Fans • Thermal Sensors</text>
+        <rect x="24" y="206" width="932" height="156" rx="10" fill={laneMidBg} stroke={borderColor} />
+        <text x="40" y="228" fill="#1e293b" fontSize="12" fontWeight="700">L2 / HA / EVPN-VXLAN FABRIC LAYER</text>
+        <rect x="44" y="242" width="276" height="102" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="58" y="264" fill={textMain} fontSize="12" fontWeight="700">MLAG Active-Active HA</text>
+        <text x="58" y="284" fill={textMuted} fontSize="11">Vlan4094 Peer-Link / ConfigSanity</text>
+        <text x="58" y="302" fill={textMuted} fontSize="11">LACP Port-Channels</text>
+        <rect x="348" y="242" width="284" height="102" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="362" y="264" fill={textMain} fontSize="12" fontWeight="700">VLANs &amp; EVPN-VXLAN</text>
+        <text x="362" y="284" fill={textMuted} fontSize="11">Dictionary Keyed Maps (vlans.json)</text>
+        <text x="362" y="302" fill={textMuted} fontSize="11">Vxlan1 Loopback1 VNI Map</text>
+        <rect x="660" y="242" width="276" height="102" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="674" y="264" fill={textMain} fontSize="12" fontWeight="700">L3 VRFs &amp; BGP (vrf all)</text>
+        <text x="674" y="284" fill={textMuted} fontSize="11">Tenant VRFs + MGMT VRF</text>
+        <text x="674" y="302" fill={textMuted} fontSize="11">LLDP Physical Topology</text>
+        <rect x="24" y="378" width="932" height="154" rx="10" fill={laneBotBg} stroke="#a5f3fc" />
+        <text x="40" y="400" fill="#155e75" fontSize="12" fontWeight="700">PHYSICAL PORTS, OPTICS DOM &amp; 9 BASELINE SHEETS</text>
+        <rect x="44" y="416" width="430" height="96" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="58" y="438" fill={textMain} fontSize="12" fontWeight="700">Ethernet Ports &amp; SFP28/QSFP28 DOM</text>
+        <text x="58" y="458" fill={textMuted} fontSize="11">bandwidth (bps / 10^9 = Gbps) • FCS / CRC Errors</text>
+        <text x="58" y="476" fill={textMuted} fontSize="11">Tx / Rx Optical Power (dBm) &amp; Transceiver Serials</text>
+        <rect x="496" y="416" width="440" height="96" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="510" y="438" fill={textMain} fontSize="12" fontWeight="700">9 Baseline Workbook Tabs + Manifest</text>
+        <text x="510" y="458" fill={textMuted} fontSize="11">Switch Summary • Hardware • Interfaces • DOM • VLANs</text>
+        <text x="510" y="476" fill="#0369a1" fontSize="11">MLAG • LLDP • L3 VRFs • External Master EOSL/CVE DB</text>
+      </svg>
+    );
+  };
+
+  const renderHpeArubaCxSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.72)';
+    const borderColor = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textMuted = '#475569';
+    return (
+      <svg viewBox="0 0 980 560" className="w-full h-auto" xmlns="http://www.w3.org/2000/svg">
+        <rect width="980" height="560" rx="14" fill={bg} />
+        <text x="28" y="34" fill={textMain} fontSize="16" fontWeight="700">
+          HPE Aruba CX (AOS-CX 10.14 / 10.13) — OVSDB REST API (/rest/v10.09) Architecture
+        </text>
+        <text x="28" y="54" fill={textMuted} fontSize="12">
+          CookieJar Auth (group auditors) -&gt; ?depth=2 OVSDB Tables -&gt; Mandatory POST /logout in finally:
+        </text>
+        <rect x="24" y="72" width="932" height="118" rx="10" fill={laneTopBg} stroke="#c7d2fe" />
+        <text x="40" y="94" fill="#3730a3" fontSize="12" fontWeight="700">CONTROL PLANE — OVSDB STATE DATABASE &amp; SESSION GATE</text>
+        <rect x="44" y="106" width="276" height="68" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="58" y="128" fill={textMain} fontSize="13" fontWeight="700">collect_aoscx_api.py (Stdlib)</text>
+        <text x="58" y="146" fill={textMuted} fontSize="11">CookieJar + ?depth=2 Expansion</text>
+        <text x="58" y="162" fill="#4338ca" fontSize="11">POST /logout in finally:</text>
+        <rect x="348" y="106" width="284" height="68" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="362" y="128" fill={textMain} fontSize="13" fontWeight="700">OVSDB Single Source of Truth</text>
+        <text x="362" y="146" fill={textMuted} fontSize="11">System • Subsystem • Interface • VLAN</text>
+        <text x="362" y="162" fill="#0369a1" fontSize="11">Group: auditors (Read-Only)</text>
+        <rect x="660" y="106" width="276" height="68" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="674" y="128" fill={textMain} fontSize="13" fontWeight="700">Subsystems &amp; BOM SKUs</text>
+        <text x="674" y="146" fill={textMuted} fontSize="11">Chassis / Modules / Line Cards</text>
+        <text x="674" y="162" fill="#0f766e" fontSize="11">serial_number + part_number</text>
+        <rect x="24" y="206" width="932" height="156" rx="10" fill={laneMidBg} stroke={borderColor} />
+        <text x="40" y="228" fill="#1e293b" fontSize="12" fontWeight="700">L2 / HA / ROUTING LAYER</text>
+        <rect x="44" y="242" width="276" height="102" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="58" y="264" fill={textMain} fontSize="12" fontWeight="700">HA: VSX Core / VSF Stack</text>
+        <text x="58" y="284" fill={textMuted} fontSize="11">CX 8xxx/9xxx VSX (404 on VSF)</text>
+        <text x="58" y="302" fill={textMuted} fontSize="11">CX 6200/6300 VSF Stacks</text>
+        <rect x="348" y="242" width="284" height="102" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="362" y="264" fill={textMain} fontSize="12" fontWeight="700">VLANs, STP &amp; LACP LAGs</text>
+        <text x="362" y="284" fill={textMuted} fontSize="11">ID-Keyed JSON Maps (vlans.json)</text>
+        <text x="362" y="302" fill={textMuted} fontSize="11">Port Encode: 1/1/1 -&gt; 1%2F1%2F1</text>
+        <rect x="660" y="242" width="276" height="102" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="674" y="264" fill={textMain} fontSize="12" fontWeight="700">L3 VRFs, BGP, OSPF &amp; LLDP</text>
+        <text x="674" y="284" fill={textMuted} fontSize="11">default / mgmt / Tenant VRFs</text>
+        <text x="674" y="302" fill={textMuted} fontSize="11">Neighbor Chassis &amp; Port Map</text>
+        <rect x="24" y="378" width="932" height="154" rx="10" fill={laneBotBg} stroke="#a5f3fc" />
+        <text x="40" y="400" fill="#155e75" fontSize="12" fontWeight="700">PHYSICAL PORTS, POE POWER &amp; 8 BASELINE SHEETS</text>
+        <rect x="44" y="416" width="430" height="96" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="58" y="438" fill={textMain} fontSize="12" fontWeight="700">1/1/1..N Front-Panel Ports &amp; PoE+ (mW)</text>
+        <text x="58" y="458" fill={textMuted} fontSize="11">link_speed (bps / 10^9 = Gbps) • rx_crc_err Counters</text>
+        <text x="58" y="476" fill={textMuted} fontSize="11">PoE power_drawn (mW / 1000 = Watts) on Campus CX</text>
+        <rect x="496" y="416" width="440" height="96" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="510" y="438" fill={textMain} fontSize="12" fontWeight="700">8 Baseline Workbook Tabs + Manifest</text>
+        <text x="510" y="458" fill={textMuted} fontSize="11">Switch Summary • Hardware • Interfaces • VLANs</text>
+        <text x="510" y="476" fill="#0369a1" fontSize="11">HA (VSX/VSF) • LLDP • VRFs • External Master PSIRT/EOSL</text>
+      </svg>
+    );
+  };
+
+  const renderPaloAltoPanOsSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.72)';
+    const borderColor = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textMuted = '#475569';
+    return (
+      <svg viewBox="0 0 980 560" className="w-full h-auto" xmlns="http://www.w3.org/2000/svg">
+        <rect width="980" height="560" rx="14" fill={bg} />
+        <text x="28" y="34" fill={textMain} fontSize="16" fontWeight="700">
+          Palo Alto Networks NGFW (PAN-OS 11.2 / 11.1 / 10.2) — Hybrid XML + REST Architecture
+        </text>
+        <text x="28" y="54" fill={textMuted} fontSize="12">
+          Header X-PAN-KEY ONLY -&gt; mgmtd Plane: XML API (/api/?type=op) + Auto-Versioned REST (/restapi/v{'{VER}'})
+        </text>
+        <rect x="24" y="72" width="932" height="118" rx="10" fill={laneTopBg} stroke="#c7d2fe" />
+        <text x="40" y="94" fill="#3730a3" fontSize="12" fontWeight="700">MANAGEMENT CONTROL PLANE (HTTPS TCP 443 · X-PAN-KEY)</text>
+        <rect x="44" y="106" width="276" height="68" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="58" y="128" fill={textMain} fontSize="13" fontWeight="700">collect_panos_api.py</text>
+        <text x="58" y="146" fill={textMuted} fontSize="11">Reads sw-version -&gt; sets {'{VER}'}</text>
+        <text x="58" y="162" fill="#4338ca" fontSize="11">Role: CollectorRO (XML + REST RO)</text>
+        <rect x="348" y="106" width="284" height="68" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="362" y="128" fill={textMain} fontSize="13" fontWeight="700">XML Operational API (/api/)</text>
+        <text x="362" y="146" fill={textMuted} fontSize="11">Serial, PAN-OS Ver, Licenses, HA</text>
+        <text x="362" y="162" fill="#0369a1" fontSize="11">Sessions, Routes &amp; Effective Policy</text>
+        <rect x="660" y="106" width="276" height="68" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="674" y="128" fill={textMain} fontSize="13" fontWeight="700">REST Config API (/restapi/)</text>
+        <text x="674" y="146" fill={textMuted} fontSize="11">JSON Zones, Local Rules, NAT</text>
+        <text x="674" y="162" fill="#0f766e" fontSize="11">Address Objects (per vsys)</text>
+        <rect x="24" y="206" width="932" height="156" rx="10" fill={laneMidBg} stroke={borderColor} />
+        <text x="40" y="228" fill="#1e293b" fontSize="12" fontWeight="700">VIRTUAL SYSTEMS (vsys1), HA PAIR &amp; POLICY ENGINE</text>
+        <rect x="44" y="242" width="276" height="102" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="58" y="264" fill={textMain} fontSize="12" fontWeight="700">Panorama Effective Policy</text>
+        <text x="58" y="284" fill={textMuted} fontSize="11">security_rules_effective.xml</text>
+        <text x="58" y="302" fill={textMuted} fontSize="11">Captures Local + Pre/Post Push</text>
+        <rect x="348" y="242" width="284" height="102" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="362" y="264" fill={textMain} fontSize="12" fontWeight="700">Security Zones &amp; NAT Rules</text>
+        <text x="362" y="284" fill={textMuted} fontSize="11">Trust / Untrust / DMZ / Corp</text>
+        <text x="362" y="302" fill={textMuted} fontSize="11">Virtual Routers &amp; IPsec Tunnels</text>
+        <rect x="660" y="242" width="276" height="102" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="674" y="264" fill={textMain} fontSize="12" fontWeight="700">HA1/HA2 Failover &amp; Sync</text>
+        <text x="674" y="284" fill={textMuted} fontSize="11">Active/Passive · running-sync</text>
+        <text x="674" y="302" fill={textMuted} fontSize="11">GlobalProtect &amp; Threat Licenses</text>
+        <rect x="24" y="378" width="932" height="154" rx="10" fill={laneBotBg} stroke="#a5f3fc" />
+        <text x="40" y="400" fill="#155e75" fontSize="12" fontWeight="700">DATA PLANE ASICS &amp; 7 BASELINE SHEETS</text>
+        <rect x="44" y="416" width="430" height="96" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="58" y="438" fill={textMain} fontSize="12" fontWeight="700">Dedicated SP3 Data Plane + Session Table</text>
+        <text x="58" y="458" fill={textMuted} fontSize="11">num-active vs num-max Sessions • Throughput Kbps (/ 1000 = Mbps)</text>
+        <text x="58" y="476" fill={textMuted} fontSize="11">ethernet1/1..N, ae1, tunnel.1 (Virtual Interfaces)</text>
+        <rect x="496" y="416" width="440" height="96" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="510" y="438" fill={textMain} fontSize="12" fontWeight="700">7 Baseline Workbook Tabs + Manifest</text>
+        <text x="510" y="458" fill={textMuted} fontSize="11">Firewall Summary • HA • Interfaces &amp; Zones • Security/NAT</text>
+        <text x="510" y="476" fill="#0369a1" fontSize="11">Routing &amp; VPN • Hardware &amp; Licenses • External PAN-SA EOL</text>
+      </svg>
+    );
+  };
+
+  const renderCiscoCatalystSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.72)';
+    const borderColor = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textMuted = '#475569';
+    return (
+      <svg viewBox="0 0 980 560" className="w-full h-auto" xmlns="http://www.w3.org/2000/svg">
+        <rect width="980" height="560" rx="14" fill={bg} />
+        <text x="28" y="34" fill={textMain} fontSize="16" fontWeight="700">
+          Cisco Catalyst 9000 Series (IOS-XE 17.x) — YANG RESTCONF &amp; SSH Parser View Architecture
+        </text>
+        <text x="28" y="54" fill={textMuted} fontSize="12">
+          Read-Only Telemetry Flow: Collector Jump Host -&gt; HTTPS 443 /restconf/data (Accept: application/yang-data+json) OR SSH CLI Fallback
+        </text>
+
+        <rect x="24" y="72" width="932" height="118" rx="10" fill={laneTopBg} stroke="#c7d2fe" />
+        <text x="40" y="94" fill="#3730a3" fontSize="12" fontWeight="700">TIER 1 — COLLECTOR &amp; TRANSPORT (:443 RESTCONF / :22 SSH)</text>
+        <rect x="44" y="106" width="260" height="68" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="58" y="128" fill={textMain} fontSize="13" fontWeight="700">Offline Jump Host Collector</text>
+        <text x="58" y="146" fill={textMuted} fontSize="11">collect_catalyst_restconf.py (Stdlib)</text>
+        <text x="58" y="162" fill="#4338ca" fontSize="11">Mandatory Header: application/yang-data+json</text>
+
+        <rect x="350" y="106" width="280" height="68" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="364" y="128" fill={textMain} fontSize="13" fontWeight="700">IOS-XE RESTCONF (/restconf/data)</text>
+        <text x="364" y="146" fill={textMuted} fontSize="11">HTTPS TCP 443 • HTTP Basic Auth</text>
+        <text x="364" y="162" fill="#0369a1" fontSize="11">Privilege 15 or Custom NACM Rules</text>
+
+        <rect x="676" y="106" width="260" height="68" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="690" y="128" fill={textMain} fontSize="13" fontWeight="700">SSH CLI Fallback (TCP 22)</text>
+        <text x="690" y="146" fill={textMuted} fontSize="11">collect_catalyst_ssh.sh • terminal length 0</text>
+        <text x="690" y="162" fill="#0f766e" fontSize="11">Least-Privilege CLI Parser View</text>
+
+        <rect x="24" y="206" width="932" height="170" rx="10" fill={laneMidBg} stroke={borderColor} />
+        <text x="40" y="228" fill="#1e293b" fontSize="12" fontWeight="700">TIER 2 — CATALYST 9000 SWITCH / STACKWISE CHASSIS (IOS-XE YANG MODULES)</text>
+        <rect x="44" y="242" width="212" height="114" rx="8" fill={cardBg} stroke="#93c5fd" />
+        <text x="58" y="264" fill={textMain} fontSize="12" fontWeight="700">Hardware &amp; StackWise</text>
+        <text x="58" y="282" fill={textMuted} fontSize="11">device-hardware-oper</text>
+        <text x="58" y="298" fill={textMuted} fontSize="11">stack-mgr-oper (Switch 1..N)</text>
+        <text x="58" y="314" fill={textMuted} fontSize="11">environment-oper + memory</text>
+        <text x="58" y="332" fill="#0369a1" fontSize="11">Per-member Stack Serials</text>
+
+        <rect x="272" y="242" width="212" height="114" rx="8" fill={cardBg} stroke="#93c5fd" />
+        <text x="286" y="264" fill={textMain} fontSize="12" fontWeight="700">Interfaces, DOM &amp; PoE</text>
+        <text x="286" y="282" fill={textMuted} fontSize="11">interfaces-oper (decimal bps)</text>
+        <text x="286" y="298" fill={textMuted} fontSize="11">transceiver-oper-data (dBm)</text>
+        <text x="286" y="314" fill={textMuted} fontSize="11">poe-oper-data (802.3bt/at/af)</text>
+        <text x="286" y="332" fill="#0369a1" fontSize="11">Speed = bps / 1,000,000,000</text>
+
+        <rect x="500" y="242" width="212" height="114" rx="8" fill={cardBg} stroke="#93c5fd" />
+        <text x="514" y="264" fill={textMain} fontSize="12" fontWeight="700">L2 VLANs &amp; Discovery</text>
+        <text x="514" y="282" fill={textMuted} fontSize="11">vlan-oper:vlans (active L2)</text>
+        <text x="514" y="298" fill={textMuted} fontSize="11">Port-channel EtherChannels</text>
+        <text x="514" y="314" fill={textMuted} fontSize="11">cdp-oper + lldp-oper</text>
+        <text x="514" y="332" fill="#0369a1" fontSize="11">AP / Phone / Trunk Mapping</text>
+
+        <rect x="728" y="242" width="208" height="114" rx="8" fill={cardBg} stroke="#93c5fd" />
+        <text x="742" y="264" fill={textMain} fontSize="12" fontWeight="700">L3 VRFs &amp; Licensing</text>
+        <text x="742" y="282" fill={textMuted} fontSize="11">native:native/hostname</text>
+        <text x="742" y="298" fill={textMuted} fontSize="11">native:native/vrf Definitions</text>
+        <text x="742" y="314" fill={textMuted} fontSize="11">smart-license-oper-data</text>
+        <text x="742" y="332" fill="#0369a1" fontSize="11">DNA / Network Essentials/Adv</text>
+
+        <rect x="24" y="392" width="932" height="142" rx="10" fill={laneBotBg} stroke="#a5f3fc" />
+        <text x="40" y="414" fill="#155e75" fontSize="12" fontWeight="700">TIER 3 — OFFLINE OUTPUT ARTIFACTS &amp; 7 REPORT SHEETS</text>
+        <rect x="44" y="428" width="430" height="90" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="58" y="450" fill={textMain} fontSize="12" fontWeight="700">Encrypted / Zipped Raw Telemetry Bundle</text>
+        <text x="58" y="468" fill={textMuted} fontSize="11">14 YANG RESTCONF JSON payloads + collection_manifest.json</text>
+        <text x="58" y="484" fill={textMuted} fontSize="11">Edge case handled cleanly: error_404_restconf_disabled.json (404)</text>
+        <text x="58" y="502" fill="#0f766e" fontSize="11">Synthetic Test Target: 192.0.2.252 (RFC 5737)</text>
+
+        <rect x="496" y="428" width="440" height="90" rx="8" fill={cardBg} stroke={borderColor} />
+        <text x="510" y="450" fill={textMain} fontSize="12" fontWeight="700">7 Baseline Workbook Sheets + Lifecycle Join</text>
+        <text x="510" y="468" fill={textMuted} fontSize="11">Switch Summary • Hardware &amp; Stack • Interfaces, Errors &amp; PoE</text>
+        <text x="510" y="484" fill={textMuted} fontSize="11">VLANs &amp; L2 Topology • Neighbors (CDP/LLDP) • L3 Routing &amp; VRFs</text>
+        <text x="510" y="502" fill="#0369a1" fontSize="11">Vulnerabilities &amp; EOL (External Catalyst / IOS-XE PSIRT DB)</text>
+      </svg>
+    );
+  };
+
+  const renderCiscoNexusSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.72)';
+    const borderColor = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentAmber = '#d97706';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        preserveAspectRatio="xMidYMid meet"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="Cisco Nexus 9000 NX-OS 2D Collection Architecture Diagram"
+      >
+        <defs>
+          <marker id="nx-arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+        </defs>
+
+        <rect x="0" y="0" width="1240" height="620" rx="10" fill={bg} />
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          Cisco Nexus 9000 Series ({view.tier.shortName ?? view.tier.name}) — NX-API JSON-RPC / SSH Control Plane vs. L2/L3 &amp; vPC Data Plane
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11">
+          NX-API /ins (:443 JSON-RPC · network-operator) or SSH | json · Strict vrf all Scoping · JSON-RPC -32602 Feature Guard · RFC 5737: 192.0.2.160
+        </text>
+
+        {/* TOP LANE */}
+        <rect x="20" y="64" width="1200" height="168" rx="10" fill={laneTopBg} stroke="#c7d2fe" strokeWidth="1.2" />
+        <text x="36" y="84" fill={accentIndigo} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          TOP — OUT-OF-BAND MANAGEMENT (vrf management -&gt; mgmt0 · NX-API /ins &amp; SSH CLI)
+        </text>
+
+        <rect x="36" y="98" width="235" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.6" />
+        <text x="50" y="119" fill={accentIndigo} fontSize="10" fontWeight="700">COLLECTOR JUMP HOST</text>
+        <text x="50" y="138" fill={textMain} fontSize="12.5" fontWeight="700">Python NX-API / Bash SSH</text>
+        <text x="50" y="156" fill={textSub} fontSize="10.5">collect_nexus_nxapi.py (/ins)</text>
+        <text x="50" y="172" fill={textSub} fontSize="10">collect_nexus_ssh.sh (| json)</text>
+        <rect x="50" y="184" width="206" height="22" rx="4" fill="#eef2ff" />
+        <text x="58" y="199" fill={accentIndigo} fontSize="10" fontWeight="600">Role: network-operator (RO)</text>
+
+        <line x1="271" y1="156" x2="365" y2="156" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#nx-arrow-indigo)" />
+        <text x="318" y="140" textAnchor="middle" fill={accentIndigo} fontSize="10" fontWeight="700">HTTPS 443 / SSH 22</text>
+        <text x="318" y="173" textAnchor="middle" fill={textSub} fontSize="9.5">POST /ins / CLI</text>
+
+        <rect x="373" y="96" width="831" height="122" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.8" />
+        <text x="390" y="117" fill={accentEmerald} fontSize="10" fontWeight="700">CISCO NEXUS 9000 SWITCH (NX9K-LEAF-01 · {view.version.shortLabel} · 192.0.2.160)</text>
+        <text x="390" y="135" fill={textMain} fontSize="13" fontWeight="700">Supervisor Control Plane (Always append &quot;vrf all&quot; to IP/Route commands!)</text>
+
+        <rect x="390" y="146" width="256" height="60" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+        <text x="400" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Identity &amp; Features</text>
+        <text x="400" y="180" fill={textSub} fontSize="9.5">version.json · features.json</text>
+        <text x="400" y="194" fill={accentEmerald} fontSize="9.5" fontWeight="600">licenses.json · PSIRT EOL</text>
+
+        <rect x="658" y="146" width="260" height="60" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+        <text x="668" y="164" fill={textMain} fontSize="10.5" fontWeight="700">L3 Routing &amp; VRFs</text>
+        <text x="668" y="180" fill={textSub} fontSize="9.5">ip_interfaces.json (vrf all)</text>
+        <text x="668" y="194" fill={textSub} fontSize="9.5">vrf_list.json · Route Summary</text>
+
+        <rect x="930" y="146" width="258" height="60" rx="6" fill="#fffbeb" stroke="#fde68a" />
+        <text x="940" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Disabled Feature -32602</text>
+        <text x="940" y="180" fill={textSub} fontSize="9.5">vpc_not_configured.json</text>
+        <text x="940" y="194" fill={accentAmber} fontSize="9.5" fontWeight="600">Graceful Optional Handling</text>
+
+        {/* MIDDLE LANE */}
+        <rect x="20" y="248" width="1200" height="172" rx="10" fill={laneMidBg} stroke={borderColor} strokeWidth="1.2" />
+        <text x="36" y="268" fill={textSub} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          MIDDLE — L2 VLANs, PORT-CHANNELS, vPC PEER-LINKS &amp; LLDP / CDP TOPOLOGY
+        </text>
+
+        <rect x="36" y="284" width="380" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="50" y="305" fill={accentIndigo} fontSize="10.5" fontWeight="700">VLANs &amp; L2 TOPOLOGY (vlans.json)</text>
+        <text x="50" y="325" fill={textMain} fontSize="11.5" fontWeight="700">show vlan brief (1-4094)</text>
+        <text x="50" y="344" fill={textSub} fontSize="10">vlanshowbr-vlanid · vlanshowbr-vlanname</text>
+        <text x="50" y="362" fill={textSub} fontSize="10">Member trunk / access Ethernet &amp; Po interfaces</text>
+        <text x="50" y="380" fill={accentIndigo} fontSize="10" fontWeight="600">Feeds: VLANs &amp; L2 Topology</text>
+
+        <rect x="436" y="284" width="370" height="118" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.5" />
+        <text x="450" y="305" fill={accentEmerald} fontSize="10.5" fontWeight="700">PORT-CHANNELS &amp; vPC DOMAIN</text>
+        <text x="450" y="325" fill={textMain} fontSize="11.5" fontWeight="700">port_channels.json · vpc.json</text>
+        <text x="450" y="344" fill={textSub} fontSize="10">LACP Port-Channels (Po10) &amp; Member Ports</text>
+        <text x="450" y="362" fill={textSub} fontSize="10">vPC Peer-Link State &amp; Consistency Status</text>
+        <text x="450" y="380" fill={accentEmerald} fontSize="10" fontWeight="600">Critical Dual-Switch HA Verification</text>
+
+        <rect x="826" y="284" width="378" height="118" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="840" y="305" fill={textSub} fontSize="10.5" fontWeight="700">NEIGHBORS (LLDP &amp; CDP)</text>
+        <text x="840" y="325" fill={textMain} fontSize="11.5" fontWeight="700">lldp_neighbors.json · cdp_neighbors.json</text>
+        <text x="840" y="344" fill={textSub} fontSize="10">Spine Uplinks (100G) &amp; ESXi / Bare-Metal Hosts</text>
+        <text x="840" y="362" fill={textSub} fontSize="10">Local Port &lt;-&gt; Neighbor Port + Management IP</text>
+        <text x="840" y="380" fill={textSub} fontSize="9.5">Feeds: Neighbors (LLDP / CDP)</text>
+
+        {/* BOTTOM LANE */}
+        <rect x="20" y="436" width="1200" height="164" rx="10" fill={laneBotBg} stroke="#a5f3fc" strokeWidth="1.2" />
+        <text x="36" y="456" fill={accentCyan} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          BOTTOM — ETHERNET INTERFACES, SFP28/QSFP28 OPTICS (DOM) &amp; CHASSIS FRUs
+        </text>
+
+        <rect x="36" y="472" width="380" height="112" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.4" />
+        <text x="50" y="493" fill={accentCyan} fontSize="10.5" fontWeight="700">INTERFACES &amp; CRC COUNTERS</text>
+        <text x="50" y="514" fill={textMain} fontSize="11.5" fontWeight="700">interface_status.json · interfaces.json</text>
+        <text x="50" y="534" fill={textSub} fontSize="10">eth_bw in Kbps (÷ 10^6 = Gbps) + eth_crc</text>
+        <text x="50" y="554" fill={textSub} fontSize="10">Single ROW_interface {} normalized to []</text>
+
+        <rect x="436" y="472" width="380" height="112" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.4" />
+        <text x="450" y="493" fill={accentIndigo} fontSize="10.5" fontWeight="700">SFP28 / QSFP28 OPTICS (DOM)</text>
+        <text x="450" y="514" fill={textMain} fontSize="11.5" fontWeight="700">transceivers.json (tx_pwr / rx_pwr dBm)</text>
+        <text x="450" y="534" fill={textSub} fontSize="10">Cisco / 3rd-party optic PIDs &amp; lane DOM light</text>
+        <text x="450" y="554" fill={textSub} fontSize="10">Negative dBm values (-2.45 dBm) are healthy</text>
+
+        <rect x="836" y="472" width="368" height="112" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.4" />
+        <text x="850" y="493" fill={accentEmerald} fontSize="10.5" fontWeight="700">CHASSIS FRUs &amp; ENVIRONMENT</text>
+        <text x="850" y="514" fill={textMain} fontSize="11.5" fontWeight="700">inventory.json · modules.json · environment.json</text>
+        <text x="850" y="534" fill={textSub} fontSize="10">Supervisors, Line Cards, PSUs, Fans &amp; Temps</text>
+        <text x="850" y="554" fill={accentEmerald} fontSize="10" fontWeight="600">Feeds: Hardware &amp; FRUs</text>
+      </svg>
+    );
+  };
+
+  const renderCiscoMdsSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.72)';
+    const borderColor = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentAmber = '#d97706';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        preserveAspectRatio="xMidYMid meet"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="Cisco MDS 9000 SAN Switch 2D Collection Architecture Diagram"
+      >
+        <defs>
+          <marker id="mds-arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+        </defs>
+
+        <rect x="0" y="0" width="1240" height="620" rx="10" fill={bg} />
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          Cisco MDS 9000 Series ({view.tier.shortName ?? view.tier.name}) — NX-API JSON-RPC / SSH Control Plane vs. FC SAN Switching
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11">
+          NX-API /ins (:443 JSON-RPC · network-operator) or SSH CLI (terminal length 0 + | json) · WWPN Lowercase Colon Normalization · RFC 5737: 192.0.2.170
+        </text>
+
+        {/* TOP LANE */}
+        <rect x="20" y="64" width="1200" height="168" rx="10" fill={laneTopBg} stroke="#c7d2fe" strokeWidth="1.2" />
+        <text x="36" y="84" fill={accentIndigo} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          TOP — OUT-OF-BAND MANAGEMENT (vrf management -&gt; mgmt0 · NX-API /ins &amp; SSH CLI)
+        </text>
+
+        <rect x="36" y="98" width="235" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.6" />
+        <text x="50" y="119" fill={accentIndigo} fontSize="10" fontWeight="700">COLLECTOR JUMP HOST</text>
+        <text x="50" y="138" fill={textMain} fontSize="12.5" fontWeight="700">Python NX-API / Bash SSH</text>
+        <text x="50" y="156" fill={textSub} fontSize="10.5">collect_mds_nxapi.py (/ins)</text>
+        <text x="50" y="172" fill={textSub} fontSize="10">collect_mds_ssh.sh (| json)</text>
+        <rect x="50" y="184" width="206" height="22" rx="4" fill="#eef2ff" />
+        <text x="58" y="199" fill={accentIndigo} fontSize="10" fontWeight="600">Role: network-operator (RO)</text>
+
+        <line x1="271" y1="156" x2="365" y2="156" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#mds-arrow-indigo)" />
+        <text x="318" y="140" textAnchor="middle" fill={accentIndigo} fontSize="10" fontWeight="700">HTTPS 443 / SSH 22</text>
+        <text x="318" y="173" textAnchor="middle" fill={textSub} fontSize="9.5">Basic Auth / CLI</text>
+
+        <rect x="373" y="96" width="831" height="122" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.8" />
+        <text x="390" y="117" fill={accentEmerald} fontSize="10" fontWeight="700">CISCO MDS 9000 SAN SWITCH (MDS9148T-FAB-A · {view.version.shortLabel} · 192.0.2.170)</text>
+        <text x="390" y="135" fill={textMain} fontSize="13" fontWeight="700">Supervisor &amp; Fabric Control Plane (feature nxapi off by default -&gt; SSH Fallback)</text>
+
+        <rect x="390" y="146" width="256" height="60" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+        <text x="400" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Switch &amp; Licenses</text>
+        <text x="400" y="180" fill={textSub} fontSize="9.5">version.json · licenses.json</text>
+        <text x="400" y="194" fill={accentEmerald} fontSize="9.5" fontWeight="600">chassis_id + proc_board_id</text>
+
+        <rect x="658" y="146" width="260" height="60" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+        <text x="668" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Chassis Hardware &amp; Env</text>
+        <text x="668" y="180" fill={textSub} fontSize="9.5">inventory.json · modules.json</text>
+        <text x="668" y="194" fill={textSub} fontSize="9.5">environment.json (PSUs/Fans/C)</text>
+
+        <rect x="930" y="146" width="258" height="60" rx="6" fill="#fffbeb" stroke="#fde68a" />
+        <text x="940" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Row Array vs Object</text>
+        <text x="940" y="180" fill={textSub} fontSize="9.5">1 item = {} | 2+ items = []</text>
+        <text x="940" y="194" fill={accentAmber} fontSize="9.5" fontWeight="600">Normalize ROW_* lists!</text>
+
+        {/* MIDDLE LANE */}
+        <rect x="20" y="248" width="1200" height="172" rx="10" fill={laneMidBg} stroke={borderColor} strokeWidth="1.2" />
+        <text x="36" y="268" fill={textSub} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          MIDDLE — LOGICAL SAN FABRIC: VSANs, FCDOMAIN, FCNS &amp; ACTIVE ZONESETS
+        </text>
+
+        <rect x="36" y="284" width="380" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="50" y="305" fill={accentIndigo} fontSize="10.5" fontWeight="700">VSANs &amp; FABRIC DOMAINS</text>
+        <text x="50" y="325" fill={textMain} fontSize="11.5" fontWeight="700">vsans.json · vsan_membership.json</text>
+        <text x="50" y="344" fill={textSub} fontSize="10">fcdomain.json (Domain IDs &amp; Principal Switch WWN)</text>
+        <text x="50" y="362" fill={textSub} fontSize="10">Isolates Fabric A / Fabric B virtual SAN topologies</text>
+        <text x="50" y="380" fill={accentIndigo} fontSize="10" fontWeight="600">Feeds: VSANs &amp; Fabric Domains</text>
+
+        <rect x="436" y="284" width="370" height="118" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.5" />
+        <text x="450" y="305" fill={accentEmerald} fontSize="10.5" fontWeight="700">ACTIVE ZONESETS &amp; ALIASES</text>
+        <text x="450" y="325" fill={textMain} fontSize="11.5" fontWeight="700">zoneset_active.json · device_alias.json</text>
+        <text x="450" y="344" fill={textSub} fontSize="10">Strictly active zoneset (ignores inactive/stale sets)</text>
+        <text x="450" y="362" fill={textSub} fontSize="10">device-alias (fabric-wide) vs fcalias (VSAN-scoped)</text>
+        <text x="450" y="380" fill={accentEmerald} fontSize="10" fontWeight="600">Cross-joined to flag Stale/Dead Zones</text>
+
+        <rect x="826" y="284" width="378" height="118" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="840" y="305" fill={textSub} fontSize="10.5" fontWeight="700">FLOGI &amp; NAME SERVER (FCNS)</text>
+        <text x="840" y="325" fill={textMain} fontSize="11.5" fontWeight="700">flogi_database.json · fcns_database.json</text>
+        <text x="840" y="344" fill={textSub} fontSize="10">Logged-in Host HBA &amp; Storage Array pwwn / fcid</text>
+        <text x="840" y="362" fill={textSub} fontSize="10">fc4_type: scsi-fcp vs nvme (NVMe/FC)</text>
+        <text x="840" y="380" fill={accentAmber} fontSize="10" fontWeight="600">Normalize WWPNs to lowercase aa:bb:...</text>
+
+        {/* BOTTOM LANE */}
+        <rect x="20" y="436" width="1200" height="164" rx="10" fill={laneBotBg} stroke="#a5f3fc" strokeWidth="1.2" />
+        <text x="36" y="456" fill={accentCyan} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          BOTTOM — PHYSICAL FC PORTS (fc1/1..N), SFP DOM OPTICS, BB-CREDITS &amp; ISL PORT-CHANNELS
+        </text>
+
+        <rect x="36" y="472" width="380" height="112" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.4" />
+        <text x="50" y="493" fill={accentCyan} fontSize="10.5" fontWeight="700">FC PORTS &amp; SLOW-DRAIN COUNTERS</text>
+        <text x="50" y="514" fill={textMain} fontSize="11.5" fontWeight="700">fc_interface_brief.json · fc_interfaces.json</text>
+        <text x="50" y="534" fill={textSub} fontSize="10">16G/32G/64G F/E/TE Ports + crc_errors</text>
+        <text x="50" y="554" fill={accentAmber} fontSize="10" fontWeight="600">tx_wait (BB-Credit Zero) -&gt; Slow-Drain</text>
+
+        <rect x="436" y="472" width="380" height="112" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.4" />
+        <text x="450" y="493" fill={accentIndigo} fontSize="10.5" fontWeight="700">SFP28 / SFP56 OPTICAL HEALTH (DOM)</text>
+        <text x="450" y="514" fill={textMain} fontSize="11.5" fontWeight="700">transceivers.json (tx_pwr / rx_pwr dBm)</text>
+        <text x="450" y="534" fill={textSub} fontSize="10">Vendor PID · Serial · Temperature (C) · Wavelength</text>
+        <text x="450" y="554" fill={textSub} fontSize="10">Negative dBm values (e.g. -1.85) are normal</text>
+
+        <rect x="836" y="472" width="368" height="112" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.4" />
+        <text x="850" y="493" fill={accentEmerald} fontSize="10.5" fontWeight="700">PORT-CHANNELS &amp; ISL TRUNKS</text>
+        <text x="850" y="514" fill={textMain} fontSize="11.5" fontWeight="700">port_channels.json</text>
+        <text x="850" y="534" fill={textSub} fontSize="10">Inter-Switch Link bundles (port-channel1)</text>
+        <text x="850" y="554" fill={textSub} fontSize="10">Trunking VSANs across Fabric A / B peers</text>
+      </svg>
+    );
+  };
+
+  const renderIbmAixSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.72)';
+    const borderColor = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentAmber = '#d97706';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        preserveAspectRatio="xMidYMid meet"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="IBM AIX and PowerVM 2D Collection Architecture Diagram"
+      >
+        <defs>
+          <marker id="aix-arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+        </defs>
+
+        <rect x="0" y="0" width="1240" height="620" rx="10" fill={bg} />
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          IBM AIX &amp; PowerVM ({view.tier.shortName ?? view.tier.name}) — ODM Control Plane vs. LVM &amp; Dual VIOS / SAN MPIO
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11">
+          POSIX /usr/bin/ksh over SSH TCP 22 (Zero GNU flags!) · Dedicated Non-Root User collector_ro · RFC 5737: 192.0.2.60
+        </text>
+
+        {/* TOP LANE */}
+        <rect x="20" y="64" width="1200" height="168" rx="10" fill={laneTopBg} stroke="#c7d2fe" strokeWidth="1.2" />
+        <text x="36" y="84" fill={accentIndigo} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          TOP — SSH CONTROL PLANE (POSIX sh / ksh · ODM REGISTRY · POWERVM LPAR TELEMETRY)
+        </text>
+
+        <rect x="36" y="98" width="235" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.6" />
+        <text x="50" y="119" fill={accentIndigo} fontSize="10" fontWeight="700">COLLECTOR JUMP HOST</text>
+        <text x="50" y="138" fill={textMain} fontSize="12.5" fontWeight="700">Bash SSH Wrapper -&gt; ksh</text>
+        <text x="50" y="156" fill={textSub} fontSize="10.5">collect_aix_ssh.sh (--test)</text>
+        <text x="50" y="172" fill={textSub} fontSize="10">Pure POSIX sh/ksh on Target</text>
+        <rect x="50" y="184" width="206" height="22" rx="4" fill="#eef2ff" />
+        <text x="58" y="199" fill={accentIndigo} fontSize="10" fontWeight="600">Non-Root collector_ro (+opt sudo)</text>
+
+        <line x1="271" y1="156" x2="365" y2="156" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#aix-arrow-indigo)" />
+        <text x="318" y="140" textAnchor="middle" fill={accentIndigo} fontSize="10" fontWeight="700">SSH TCP 22</text>
+        <text x="318" y="173" textAnchor="middle" fill={textSub} fontSize="9.5">/usr/bin/ksh -c</text>
+
+        <rect x="373" y="96" width="831" height="122" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.8" />
+        <text x="390" y="117" fill={accentEmerald} fontSize="10" fontWeight="700">IBM AIX LPAR (AIX-ERP-01 · {view.version.label} · 192.0.2.60)</text>
+        <text x="390" y="135" fill={textMain} fontSize="13" fontWeight="700">Power Frame Model: IBM,9080-M9S (Deduplicate LPARs by Machine Serial Number!)</text>
+
+        <rect x="390" y="146" width="256" height="60" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+        <text x="400" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Identity &amp; PowerVM</text>
+        <text x="400" y="180" fill={textSub} fontSize="9.5">oslevel.txt · prtconf.txt · lparstat.txt</text>
+        <text x="400" y="194" fill={accentEmerald} fontSize="9.5" fontWeight="600">Entitled Cap (4.0) != SMT-8 (64)</text>
+
+        <rect x="658" y="146" width="260" height="60" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+        <text x="668" y="164" fill={textMain} fontSize="10.5" fontWeight="700">ODM &amp; Software Patches</text>
+        <text x="668" y="180" fill={textSub} fontSize="9.5">lsdev_hw.txt · lslpp_software.txt</text>
+        <text x="668" y="194" fill={textSub} fontSize="9.5">emgr -l eFixes + uptime_boot.txt</text>
+
+        <rect x="930" y="146" width="258" height="60" rx="6" fill="#fffbeb" stroke="#fde68a" />
+        <text x="940" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Services, Users &amp; EOS</text>
+        <text x="940" y="180" fill={textSub} fontSize="9.5">lssrc_services.txt · lsuser_all.txt</text>
+        <text x="940" y="194" fill={accentAmber} fontSize="9.5" fontWeight="600">7100-* AIX 7.1 EOS (Apr 2023)</text>
+
+        {/* MIDDLE LANE */}
+        <rect x="20" y="248" width="1200" height="172" rx="10" fill={laneMidBg} stroke={borderColor} strokeWidth="1.2" />
+        <text x="36" y="268" fill={textSub} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          MIDDLE — AIX LVM VOLUME GROUPS &amp; NETWORKING (NEVER DOUBLE-COUNT LVM LAYERS OR MISS HEX NETMASKS!)
+        </text>
+
+        <rect x="36" y="284" width="570" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="50" y="305" fill={accentIndigo} fontSize="10.5" fontWeight="700">LOGICAL VOLUME MANAGER (lspv -&gt; lsvg -&gt; df -k)</text>
+        <text x="50" y="325" fill={textMain} fontSize="11.5" fontWeight="700">lspv.txt · lsvg_detail.txt · df_k.txt (1024-byte blocks KiB)</text>
+        <text x="50" y="344" fill={textSub} fontSize="10">Physical Volumes (hdisk#) -&gt; Volume Groups (rootvg, datavg, PP Size) -&gt; JFS2</text>
+        <text x="50" y="362" fill={textSub} fontSize="10">AIX df lacks GNU --output/-h on older releases: strictly df -k</text>
+        <text x="50" y="380" fill={accentAmber} fontSize="10" fontWeight="600">Never sum lspv + lsvg + df -k (3 views of same storage!)</text>
+
+        <rect x="630" y="284" width="574" height="118" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="644" y="305" fill={textSub} fontSize="10.5" fontWeight="700">VIRTUAL ETHERNET / SEA NETWORKING</text>
+        <text x="644" y="325" fill={textMain} fontSize="11.5" fontWeight="700">ifconfig_net.txt · netstat_routes.txt · netstat_ports.txt</text>
+        <text x="644" y="344" fill={textSub} fontSize="10">ifconfig -a outputs Hex netmasks (0xffffff00 = /24)</text>
+        <text x="644" y="362" fill={textSub} fontSize="10">netstat -rn routing table + netstat -Aan | grep LISTEN</text>
+        <text x="644" y="380" fill={accentEmerald} fontSize="10" fontWeight="600">Feeds: Networking &amp; Ports</text>
+
+        {/* BOTTOM LANE */}
+        <rect x="20" y="436" width="1200" height="164" rx="10" fill={laneBotBg} stroke="#a5f3fc" strokeWidth="1.2" />
+        <text x="36" y="456" fill={accentCyan} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          BOTTOM — POWERVM DUAL VIOS, SAN MPIO MULTIPATHING &amp; HBA INITIATOR WWPNs
+        </text>
+
+        <rect x="36" y="472" width="570" height="112" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.4" />
+        <text x="50" y="493" fill={accentCyan} fontSize="10.5" fontWeight="700">MPIO PATH HEALTH (lspath.txt)</text>
+        <text x="50" y="514" fill={textMain} fontSize="11.5" fontWeight="700">lspath -F &quot;name:status:parent:connection&quot;</text>
+        <text x="50" y="534" fill={textSub} fontSize="10">vscsi0/vscsi1 (Virtual SCSI) &amp; fscsi0/fscsi1 (NPIV SAN Paths)</text>
+        <text x="50" y="554" fill={accentAmber} fontSize="10" fontWeight="600">Flags any non-Enabled path (Failed / Missing)</text>
+
+        <rect x="630" y="472" width="574" height="112" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.4" />
+        <text x="644" y="493" fill={accentEmerald} fontSize="10.5" fontWeight="700">NPIV / FC HBA INITIATOR WWPNs (fcstat.txt)</text>
+        <text x="644" y="514" fill={textMain} fontSize="11.5" fontWeight="700">fcstat fcs0 / fcs1 (+ optional HMC lssyscfg runbook)</text>
+        <text x="644" y="534" fill={textSub} fontSize="10">World Wide Port Name + Running Port Speed + Link Status</text>
+        <text x="644" y="554" fill={accentEmerald} fontSize="10" fontWeight="600">Joins LPAR directly to Brocade/MDS SAN fabric &amp; array</text>
+      </svg>
+    );
+  };
+
+  const renderNutanixAosSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.72)';
+    const borderColor = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentAmber = '#d97706';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        preserveAspectRatio="xMidYMid meet"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="Nutanix AOS and Prism Central 2D Collection Architecture Diagram"
+      >
+        <defs>
+          <marker id="ntx-arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+          <marker id="ntx-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentCyan} />
+          </marker>
+        </defs>
+
+        <rect x="0" y="0" width="1240" height="620" rx="10" fill={bg} />
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          Nutanix AOS &amp; Prism Central ({view.tier.shortName ?? view.tier.name}) — v4 REST API Control Plane vs. ADSF Distributed Storage Fabric
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11">
+          Prism Central v4.0 (:9440 · X-Ntnx-Api-Key · 0-Indexed OData $page=0&amp;$limit=100) · CVM SSH Fallback (ncli/acli) · RFC 5737: 192.0.2.180
+        </text>
+
+        {/* TOP LANE */}
+        <rect x="20" y="64" width="1200" height="168" rx="10" fill={laneTopBg} stroke="#c7d2fe" strokeWidth="1.2" />
+        <text x="36" y="84" fill={accentIndigo} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          TOP — MULTI-CLUSTER PRISM CENTRAL v4 REST GATEWAY (HTTPS TCP 9440)
+        </text>
+
+        <rect x="36" y="98" width="240" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.6" />
+        <text x="50" y="119" fill={accentIndigo} fontSize="10" fontWeight="700">COLLECTOR JUMP HOST</text>
+        <text x="50" y="138" fill={textMain} fontSize="12.5" fontWeight="700">Python v4 REST / Bash CVM</text>
+        <text x="50" y="156" fill={textSub} fontSize="10.5">collect_nutanix_v4_api.py</text>
+        <text x="50" y="172" fill={textSub} fontSize="10">?$page=0&amp;$limit=100 Pagination</text>
+        <rect x="50" y="184" width="212" height="22" rx="4" fill="#eef2ff" />
+        <text x="58" y="199" fill={accentIndigo} fontSize="10" fontWeight="600">Header: X-Ntnx-Api-Key (Viewer)</text>
+
+        <line x1="276" y1="156" x2="365" y2="156" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#ntx-arrow-indigo)" />
+        <text x="320" y="140" textAnchor="middle" fill={accentIndigo} fontSize="10" fontWeight="700">HTTPS TCP 9440</text>
+        <text x="320" y="173" textAnchor="middle" fill={textSub} fontSize="9.5">Stateless API Key</text>
+
+        <rect x="373" y="108" width="190" height="96" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="468" y="130" textAnchor="middle" fill={textMain} fontSize="11.5" fontWeight="700">Prism Central (:9440)</text>
+        <text x="468" y="148" textAnchor="middle" fill={textSub} fontSize="10">PC-PROD-01 (192.0.2.180)</text>
+        <text x="468" y="166" textAnchor="middle" fill={accentIndigo} fontSize="9.5">/api/*/v4.0/config/*</text>
+        <text x="468" y="184" textAnchor="middle" fill={accentAmber} fontSize="9.5" fontWeight="600">Not CVM for v4 APIs!</text>
+
+        <line x1="563" y1="156" x2="622" y2="156" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#ntx-arrow-indigo)" />
+
+        <rect x="630" y="96" width="574" height="122" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.8" />
+        <text x="646" y="117" fill={accentEmerald} fontSize="10" fontWeight="700">MANAGED NUTANIX CLUSTERS ({view.version.shortLabel})</text>
+        <text x="646" y="135" fill={textMain} fontSize="13" fontWeight="700">NTX-CLU-PROD-01 · RF2 / RF3 · VIP 192.0.2.181</text>
+
+        <rect x="646" y="146" width="176" height="60" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+        <text x="656" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Clusters &amp; Tags</text>
+        <text x="656" y="180" fill={textSub} fontSize="9.5">clusters.json · categories.json</text>
+        <text x="656" y="194" fill={accentEmerald} fontSize="9.5" fontWeight="600">buildInfo.version (EOL)</text>
+
+        <rect x="832" y="146" width="176" height="60" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+        <text x="842" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Alerts &amp; Tasks</text>
+        <text x="842" y="180" fill={textSub} fontSize="9.5">alerts.json · tasks.json</text>
+        <text x="842" y="194" fill={textSub} fontSize="9.5">recovery_points.json</text>
+
+        <rect x="1018" y="146" width="170" height="60" rx="6" fill="#fffbeb" stroke="#fde68a" />
+        <text x="1028" y="164" fill={textMain} fontSize="10.5" fontWeight="700">6.10 / 7.0 EOSL Alert</text>
+        <text x="1028" y="180" fill={textSub} fontSize="9.5">6.10 EOL Oct 2026</text>
+        <text x="1028" y="194" fill={accentAmber} fontSize="9.5" fontWeight="600">7.0 EOSL Dec 31, 2026</text>
+
+        {/* MIDDLE LANE */}
+        <rect x="20" y="248" width="1200" height="172" rx="10" fill={laneMidBg} stroke={borderColor} strokeWidth="1.2" />
+        <text x="36" y="268" fill={textSub} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          MIDDLE — HCI HOSTS (NX / OEM / NC2), CONTROLLER VMs (CVM SSH FALLBACK) &amp; AHV NETWORKING
+        </text>
+
+        <rect x="36" y="284" width="380" height="118" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.5" />
+        <text x="50" y="305" fill={accentEmerald} fontSize="10.5" fontWeight="700">HCI HOSTS / NODES (hosts.json)</text>
+        <text x="50" y="325" fill={textMain} fontSize="11.5" fontWeight="700">NX-3060-G9 · PowerFlex / DX / HX</text>
+        <text x="50" y="344" fill={textSub} fontSize="10">blockModel · blockSerial · numberOfCpuCores</text>
+        <text x="50" y="362" fill={textSub} fontSize="10">Hypervisor (AHV/ESXi) + controllerVm.ip (192.0.2.182)</text>
+        <text x="50" y="380" fill={accentEmerald} fontSize="10" fontWeight="600">SSH Fallback: ncli / acli on CVM TCP 22</text>
+
+        <rect x="436" y="284" width="370" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="450" y="305" fill={accentIndigo} fontSize="10.5" fontWeight="700">AHV VIRTUAL MACHINES (vms_ahv.json)</text>
+        <text x="450" y="325" fill={textMain} fontSize="11.5" fontWeight="700">vCPUs = numSockets * numCoresPerSocket</text>
+        <text x="450" y="344" fill={textSub} fontSize="10">memorySizeBytes · protectionType · guestTools</text>
+        <text x="450" y="362" fill={textSub} fontSize="10">Images &amp; Templates: images.json · templates.json</text>
+        <text x="450" y="380" fill={accentIndigo} fontSize="10" fontWeight="600">Joined via cluster.extId &amp; host.extId</text>
+
+        <rect x="826" y="284" width="378" height="118" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="840" y="305" fill={textSub} fontSize="10.5" fontWeight="700">VLAN SUBNETS, FLOW VPCs &amp; vSWITCHES</text>
+        <text x="840" y="325" fill={textMain} fontSize="11.5" fontWeight="700">subnets.json · vpcs.json · virtual_switches.json</text>
+        <text x="840" y="344" fill={textSub} fontSize="10">subnetType: VLAN (networkId) vs OVERLAY (VPC)</text>
+        <text x="840" y="362" fill={textSub} fontSize="10">Bridge vs0 bondMode + host uplinks</text>
+        <text x="840" y="380" fill={textSub} fontSize="9.5">empty_vpcs.json valid when Flow VPC unused</text>
+
+        {/* BOTTOM LANE */}
+        <rect x="20" y="436" width="1200" height="164" rx="10" fill={laneBotBg} stroke="#a5f3fc" strokeWidth="1.2" />
+        <text x="36" y="456" fill={accentCyan} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          BOTTOM — ACROPOLIS DISTRIBUTED STORAGE FABRIC (ADSF: NO DOUBLE-COUNTING ACROSS 3 LAYERS!)
+        </text>
+
+        <rect x="36" y="472" width="380" height="112" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.4" />
+        <text x="50" y="493" fill={accentCyan} fontSize="10.5" fontWeight="700">PHYSICAL NVMe / SSD DISKS (disks.json)</text>
+        <text x="50" y="514" fill={textMain} fontSize="11.5" fontWeight="700">SSD_PCIe (NVMe) / SSD_SATA / DAS_SATA</text>
+        <text x="50" y="534" fill={textSub} fontSize="10">Raw physical capacity before RF2 (~50%) / RF3 (~33%)</text>
+        <text x="50" y="554" fill={textSub} fontSize="10">Joined per host nodeExtId &amp; clusterExtId</text>
+
+        <rect x="436" y="472" width="380" height="112" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.4" />
+        <text x="450" y="493" fill={accentIndigo} fontSize="10.5" fontWeight="700">STORAGE CONTAINERS (storage_containers.json)</text>
+        <text x="450" y="514" fill={textMain} fontSize="11.5" fontWeight="700">RF2 / RF3 · Compression · Dedupe · Encryption</text>
+        <text x="450" y="534" fill={textSub} fontSize="10">maxCapacityBytes + storage_container_stats.json</text>
+        <text x="450" y="554" fill={accentAmber} fontSize="10" fontWeight="600">Never sum Disks + Containers + VM vDisks!</text>
+
+        <rect x="836" y="472" width="368" height="112" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.4" />
+        <text x="850" y="493" fill={accentEmerald} fontSize="10.5" fontWeight="700">VOLUME GROUPS (iSCSI SAN)</text>
+        <text x="850" y="514" fill={textMain} fontSize="11.5" fontWeight="700">volume_groups.json (iscsiTargetName)</text>
+        <text x="850" y="534" fill={textSub} fontSize="10">Shared SQL FCI / Oracle RAC iSCSI block targets</text>
+        <text x="850" y="554" fill={textSub} fontSize="10">Protected via recovery_points.json</text>
+      </svg>
+    );
+  };
+
+  const renderMicrosoftHyperVSvg = () => {
+    const bg = '#f8fafc';
+    const cardBg = '#ffffff';
+    const laneTopBg = 'rgba(238, 242, 255, 0.78)';
+    const laneMidBg = 'rgba(241, 245, 249, 0.85)';
+    const laneBotBg = 'rgba(236, 254, 255, 0.72)';
+    const borderColor = '#cbd5e1';
+    const textMain = '#0f172a';
+    const textSub = '#475569';
+    const accentIndigo = '#4f46e5';
+    const accentEmerald = '#059669';
+    const accentCyan = '#0891b2';
+    const accentAmber = '#d97706';
+
+    return (
+      <svg
+        viewBox="0 0 1240 620"
+        preserveAspectRatio="xMidYMid meet"
+        className="w-full h-auto min-w-[780px] select-none rounded-lg border border-slate-200 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/70"
+        role="img"
+        aria-label="Microsoft Hyper-V and Failover Clustering 2D Collection Architecture Diagram"
+      >
+        <defs>
+          <marker id="hv-arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentIndigo} />
+          </marker>
+          <marker id="hv-arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 8 5 L 0 9 z" fill={accentCyan} />
+          </marker>
+        </defs>
+
+        <rect x="0" y="0" width="1240" height="620" rx="10" fill={bg} />
+        <text x="28" y="30" fill={textMain} fontSize="15" fontWeight="700">
+          Microsoft Hyper-V &amp; Failover Clustering ({view.tier.shortName ?? view.tier.name}) — Root Partition Control Plane vs. CSV / VHDX Storage
+        </text>
+        <text x="28" y="48" fill={textSub} fontSize="11">
+          PowerShell Hyper-V + FailoverClusters (Local or WinRM TCP 5985/5986) · Auto WMI Fallback (root\virtualization\v2) · RFC 5737: 192.0.2.200
+        </text>
+
+        {/* TOP LANE */}
+        <rect x="20" y="64" width="1200" height="168" rx="10" fill={laneTopBg} stroke="#c7d2fe" strokeWidth="1.2" />
+        <text x="36" y="84" fill={accentIndigo} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          TOP — MANAGEMENT &amp; COLLECTION CONTROL PLANE (WINRM TCP 5985/5986 · VMMS · ROOT PARTITION)
+        </text>
+
+        <rect x="36" y="98" width="240" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.6" />
+        <text x="50" y="119" fill={accentIndigo} fontSize="10" fontWeight="700">COLLECTOR JUMP HOST / LOCAL PS</text>
+        <text x="50" y="138" fill={textMain} fontSize="12.5" fontWeight="700">PowerShell Two-File Collector</text>
+        <text x="50" y="156" fill={textSub} fontSize="10.5">collect_hyperv_ps.ps1 (-Test)</text>
+        <text x="50" y="172" fill={textSub} fontSize="10">WinRM Invoke-Command / Local</text>
+        <rect x="50" y="184" width="212" height="22" rx="4" fill="#eef2ff" />
+        <text x="58" y="199" fill={accentIndigo} fontSize="10" fontWeight="600">Hyper-V Admins + Cluster Read-Only</text>
+
+        <line x1="276" y1="156" x2="365" y2="156" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#hv-arrow-indigo)" />
+        <text x="320" y="140" textAnchor="middle" fill={accentIndigo} fontSize="10" fontWeight="700">WinRM 5985/5986</text>
+        <text x="320" y="173" textAnchor="middle" fill={textSub} fontSize="9.5">Kerberos / NTLM</text>
+
+        <rect x="373" y="114" width="180" height="84" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="463" y="136" textAnchor="middle" fill={textMain} fontSize="11.5" fontWeight="700">WSFC Failover Cluster</text>
+        <text x="463" y="154" textAnchor="middle" fill={textSub} fontSize="10">HV-CLU-PROD-01</text>
+        <text x="463" y="172" textAnchor="middle" fill={accentEmerald} fontSize="9.5" fontWeight="600">Query CSVs ONCE/Cluster!</text>
+
+        <line x1="553" y1="156" x2="612" y2="156" stroke={accentIndigo} strokeWidth="2" markerEnd="url(#hv-arrow-indigo)" />
+
+        <rect x="620" y="96" width="584" height="122" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.8" />
+        <text x="636" y="117" fill={accentEmerald} fontSize="10" fontWeight="700">HYPER-V HOST ROOT PARTITION (HV-NODE-01 · 192.0.2.200)</text>
+        <text x="636" y="135" fill={textMain} fontSize="13" fontWeight="700">{view.version.label} — vmms.exe + Hyper-V &amp; WMI root\virtualization\v2</text>
+
+        <rect x="636" y="146" width="180" height="60" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+        <text x="646" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Physical Hardware</text>
+        <text x="646" y="180" fill={textSub} fontSize="9.5">host_os_hardware.json</text>
+        <text x="646" y="194" fill={accentEmerald} fontSize="9.5" fontWeight="600">Ignore HypervisorPresent</text>
+
+        <rect x="826" y="146" width="180" height="60" rx="6" fill="#ecfdf5" stroke="#a7f3d0" />
+        <text x="836" y="164" fill={textMain} fontSize="10.5" fontWeight="700">Cluster Identity</text>
+        <text x="836" y="180" fill={textSub} fontSize="9.5">cluster_info.json</text>
+        <text x="836" y="194" fill={textSub} fontSize="9.5">cluster_nodes.json</text>
+
+        <rect x="1016" y="146" width="174" height="60" rx="6" fill="#fffbeb" stroke="#fde68a" />
+        <text x="1026" y="164" fill={textMain} fontSize="10.5" fontWeight="700">OS Licensing &amp; EOL</text>
+        <text x="1026" y="180" fill={textSub} fontSize="9.5">Standard vs Datacenter</text>
+        <text x="1026" y="194" fill={accentAmber} fontSize="9.5" fontWeight="600">2016 EOL: Jan 12, 2027</text>
+
+        {/* MIDDLE LANE */}
+        <rect x="20" y="248" width="1200" height="172" rx="10" fill={laneMidBg} stroke={borderColor} strokeWidth="1.2" />
+        <text x="36" y="268" fill={textSub} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          MIDDLE — CHILD PARTITIONS (VMs), VMBUS KVP &amp; VIRTUAL SWITCH NETWORKING
+        </text>
+
+        <rect x="36" y="284" width="380" height="118" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.5" />
+        <text x="50" y="305" fill={accentIndigo} fontSize="10.5" fontWeight="700">VIRTUAL MACHINES (KEY: VMId GUID)</text>
+        <text x="50" y="325" fill={textMain} fontSize="11.5" fontWeight="700">vms.json · vm_security.json · Gen 1 / Gen 2</text>
+        <text x="50" y="344" fill={textSub} fontSize="10">MemoryAssignedBytes vs MemoryDemandBytes</text>
+        <text x="50" y="362" fill={textSub} fontSize="10">Strict Join Key: VMId (Duplicate VMNames allowed!)</text>
+        <text x="50" y="380" fill={accentEmerald} fontSize="10" fontWeight="600">Feeds: Virtual Machines (Compute)</text>
+
+        <rect x="436" y="284" width="370" height="118" rx="8" fill={cardBg} stroke={borderColor} strokeWidth="1.4" />
+        <text x="450" y="305" fill={textSub} fontSize="10.5" fontWeight="700">VMBUS INTEGRATION SERVICES (KVP)</text>
+        <text x="450" y="325" fill={textMain} fontSize="11.5" fontWeight="700">vm_integration_services.json</text>
+        <text x="450" y="344" fill={textSub} fontSize="10">KVP Exchange pushes Guest IPs to Root</text>
+        <text x="450" y="362" fill={textSub} fontSize="10">Empty IPAddresses = VM Off / No KVP (Normal)</text>
+        <text x="450" y="380" fill={textSub} fontSize="9.5">Heartbeat · VSS Backup · Time Sync</text>
+
+        <rect x="826" y="284" width="378" height="118" rx="8" fill={cardBg} stroke={accentEmerald} strokeWidth="1.5" />
+        <text x="840" y="305" fill={accentEmerald} fontSize="10.5" fontWeight="700">VIRTUAL SWITCHES (SET / SR-IOV) &amp; vNICs</text>
+        <text x="840" y="325" fill={textMain} fontSize="11.5" fontWeight="700">vswitches.json · vm_network_adapters.json</text>
+        <text x="840" y="344" fill={textSub} fontSize="10">External SET / Internal / Private Virtual Switches</text>
+        <text x="840" y="362" fill={textSub} fontSize="10">AccessVlanId &amp; Trunk VLANs (vm_network_vlans.json)</text>
+        <text x="840" y="380" fill={accentEmerald} fontSize="10" fontWeight="600">Feeds: Virtual Networking</text>
+
+        {/* BOTTOM LANE */}
+        <rect x="20" y="436" width="1200" height="164" rx="10" fill={laneBotBg} stroke="#a5f3fc" strokeWidth="1.2" />
+        <text x="36" y="456" fill={accentCyan} fontSize="10.5" fontWeight="700" letterSpacing="0.8">
+          BOTTOM — CLUSTER SHARED VOLUMES (CSVFS), VHDX CHAINS, CHECKPOINTS (.AVHDX) &amp; PASS-THROUGH LUNs
+        </text>
+
+        <rect x="36" y="472" width="380" height="112" rx="8" fill={cardBg} stroke={accentCyan} strokeWidth="1.4" />
+        <text x="50" y="493" fill={accentCyan} fontSize="10.5" fontWeight="700">CLUSTER SHARED VOLUMES (CSVFS)</text>
+        <text x="50" y="514" fill={textMain} fontSize="11.5" fontWeight="700">cluster_csv.json (C:\ClusterStorage\Volume1)</text>
+        <text x="50" y="534" fill={textSub} fontSize="10">SizeBytes vs FreeSpaceBytes (Once/Cluster!)</text>
+        <text x="50" y="554" fill={textSub} fontSize="10">Plus local non-CSV volumes via host_volumes.json</text>
+
+        <rect x="436" y="472" width="380" height="112" rx="8" fill={cardBg} stroke={accentIndigo} strokeWidth="1.4" />
+        <text x="450" y="493" fill={accentIndigo} fontSize="10.5" fontWeight="700">VHDX DISKS &amp; DIFFERENCING CHECKPOINTS</text>
+        <text x="450" y="514" fill={textMain} fontSize="11.5" fontWeight="700">vm_vhds.json · vm_snapshots.json</text>
+        <text x="450" y="534" fill={textSub} fontSize="10">FileSizeBytes (Actual) vs SizeBytes (Max Provisioned)</text>
+        <text x="450" y="554" fill={accentAmber} fontSize="10" fontWeight="600">Orphaned .avhdx/.avhd = VhdType Differencing</text>
+
+        <rect x="836" y="472" width="368" height="112" rx="8" fill={cardBg} stroke={accentAmber} strokeWidth="1.4" />
+        <text x="850" y="493" fill={accentAmber} fontSize="10.5" fontWeight="700">PASS-THROUGH RAW SAN LUNs</text>
+        <text x="850" y="514" fill={textMain} fontSize="11.5" fontWeight="700">vm_hard_disk_drives.json (DiskNumber)</text>
+        <text x="850" y="534" fill={textSub} fontSize="10">Path is null -&gt; invisible to Get-VHD!</text>
+        <text x="850" y="554" fill={textSub} fontSize="10">Fixture: pass_through_disk.json (PHYSICALDRIVE#)</text>
+      </svg>
+    );
+  };
+
   const renderCommvaultSvg = () => {
     const bg = '#f8fafc';
     const cardBg = '#ffffff';
@@ -4359,6 +5779,42 @@ export function ArchitecturePage({
               renderDellUnityXtSvg()
             ) : view.blueprint.id === 'ibm-flashsystem' ? (
               renderIbmFlashSystemSvg()
+            ) : view.blueprint.id === 'servicenow-cmdb' ? (
+              renderServiceNowCmdbSvg()
+            ) : view.blueprint.id === 'microsoft-entra-id' ? (
+              renderMicrosoftEntraIdSvg()
+            ) : view.blueprint.id === 'aws-cloud-infrastructure' ? (
+              renderAwsCloudSvg()
+            ) : view.blueprint.id === 'microsoft-azure-cloud' ? (
+              renderAzureCloudSvg()
+            ) : view.blueprint.id === 'gcp-cloud-infrastructure' ? (
+              renderGcpCloudSvg()
+            ) : view.blueprint.id === 'fortinet-fortigate-fortios' ? (
+              renderFortinetFortiGateSvg()
+            ) : view.blueprint.id === 'f5-bigip-tmos' ? (
+              renderF5BigIpSvg()
+            ) : view.blueprint.id === 'microsoft-active-directory' ? (
+              renderActiveDirectorySvg()
+            ) : view.blueprint.id === 'palo-alto-panos' ? (
+              renderPaloAltoPanOsSvg()
+            ) : view.blueprint.id === 'hpe-aruba-cx-aoscx' ? (
+              renderHpeArubaCxSvg()
+            ) : view.blueprint.id === 'arista-7000-eos' ? (
+              renderAristaEosSvg()
+            ) : view.blueprint.id === 'microsoft-365-tenant' ? (
+              renderMicrosoft365Svg()
+            ) : view.blueprint.id === 'cisco-catalyst-9000-iosxe' ? (
+              renderCiscoCatalystSvg()
+            ) : view.blueprint.id === 'cisco-nexus-9000' ? (
+              renderCiscoNexusSvg()
+            ) : view.blueprint.id === 'cisco-mds-9000' ? (
+              renderCiscoMdsSvg()
+            ) : view.blueprint.id === 'ibm-aix-powervm' ? (
+              renderIbmAixSvg()
+            ) : view.blueprint.id === 'nutanix-aos-prism' ? (
+              renderNutanixAosSvg()
+            ) : view.blueprint.id === 'microsoft-hyperv' ? (
+              renderMicrosoftHyperVSvg()
             ) : view.blueprint.id === 'commvault-commcell' ? (
               renderCommvaultSvg()
             ) : view.blueprint.id === 'dell-ppdm' ? (

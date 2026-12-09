@@ -257,7 +257,22 @@ export function resolveBlueprintView(
     effectiveMethodId === 'onefs_rest' ||
     effectiveMethodId === 'powermax_rest' ||
     effectiveMethodId === 'ppdm_rest' ||
-    effectiveMethodId === 'commvault_rest';
+    effectiveMethodId === 'commvault_rest' ||
+    effectiveMethodId === 'hyperv_ps' ||
+    effectiveMethodId === 'nutanix_v4_rest' ||
+    effectiveMethodId === 'cisco_nxapi' ||
+    effectiveMethodId === 'cisco_restconf' ||
+    effectiveMethodId === 'ms_graph_rest' ||
+    effectiveMethodId === 'arista_eapi' ||
+    effectiveMethodId === 'aoscx_rest' ||
+    effectiveMethodId === 'panos_api' ||
+    effectiveMethodId === 'fortios_rest' ||
+    effectiveMethodId === 'f5_icontrol_rest' ||
+    effectiveMethodId === 'ad_ps' ||
+    effectiveMethodId === 'aws_boto3' ||
+    effectiveMethodId === 'azure_arg_rest' ||
+    effectiveMethodId === 'gcp_asset_rest' ||
+    effectiveMethodId === 'servicenow_rest';
 
   const methodSupport = version.methodSupport[effectiveMethodId] ?? {
     status: 'supported',
@@ -265,6 +280,18 @@ export function resolveBlueprintView(
   };
 
   const isBaselineMode = selection.reportMode === 'baseline';
+
+  const cmdByFile = new Map<string, string>();
+  for (const cmd of blueprint.commands) {
+    if (cmd.method !== effectiveMethodId || cmd.kind !== 'data') continue;
+    const override = version.endpointOverrides?.[cmd.id];
+    if (override?.status === 'unavailable') continue;
+    const effPath = override?.pathOverride ?? cmd.commandOrPath;
+    const formatted = cmd.httpMethod ? `${cmd.httpMethod} ${effPath}` : effPath;
+    if (!cmdByFile.has(cmd.targetFileName)) {
+      cmdByFile.set(cmd.targetFileName, formatted);
+    }
+  }
 
   const resolveHeaderRow = (
     row: DeviceBlueprint['reportHeaders'][number],
@@ -296,6 +323,10 @@ export function resolveBlueprintView(
         effectiveRawFieldPath: row.rawFieldPath,
         effectiveFileName: row.fileName,
         effectiveClickable,
+        effectiveCommandOrEndpoint:
+          isBaselineMode && row.baselineCommandOrEndpoint !== undefined
+            ? row.baselineCommandOrEndpoint
+            : '',
         isUnmapped: false,
         isExternalDb: true,
       };
@@ -312,6 +343,13 @@ export function resolveBlueprintView(
       effectiveMethodId === 'uemcli' ||
       effectiveMethodId === 'veeam_ps' ||
       effectiveMethodId === 'vcenter_rest' ||
+      effectiveMethodId === 'hyperv_wmi' ||
+      effectiveMethodId === 'exo_ps' ||
+      effectiveMethodId === 'ad_ldap' ||
+      effectiveMethodId === 'aws_cli' ||
+      effectiveMethodId === 'azure_cli' ||
+      effectiveMethodId === 'gcp_cli' ||
+      effectiveMethodId === 'mg_graph_ps' ||
       effectiveMethodId === 'sos_bundle'
     ) {
       methodPath = row.cliFieldPath ?? null;
@@ -338,6 +376,7 @@ export function resolveBlueprintView(
         effectiveRawFieldPath: `UNMAPPED (${methodMeta.shortLabel} unavailable on ${version.shortLabel})`,
         effectiveFileName: methodFile,
         effectiveClickable,
+        effectiveCommandOrEndpoint: '',
         isUnmapped: true,
         isExternalDb: false,
         unmappedReason:
@@ -355,6 +394,7 @@ export function resolveBlueprintView(
         effectiveRawFieldPath: `UNMAPPED (Unavailable in ${version.shortLabel})`,
         effectiveFileName: headerOverride.fileNameOverride ?? methodFile,
         effectiveClickable,
+        effectiveCommandOrEndpoint: '',
         isUnmapped: true,
         isExternalDb: false,
         unmappedReason: headerOverride.note,
@@ -373,6 +413,7 @@ export function resolveBlueprintView(
           : `UNMAPPED (Not exposed via ${methodMeta.shortLabel})`,
         effectiveFileName: methodFile,
         effectiveClickable,
+        effectiveCommandOrEndpoint: '',
         isUnmapped: true,
         isExternalDb: false,
         unmappedReason: requiresCli
@@ -381,14 +422,21 @@ export function resolveBlueprintView(
       };
     }
 
+    const resolvedFileName = headerOverride?.fileNameOverride ?? methodFile;
+    const effectiveCommandOrEndpoint =
+      isBaselineMode && row.baselineCommandOrEndpoint !== undefined
+        ? row.baselineCommandOrEndpoint
+        : (cmdByFile.get(resolvedFileName) ?? '');
+
     return {
       ...row,
       effectiveMainColumnName,
       effectiveColumnName,
       effectiveLogicsIfAny,
       effectiveRawFieldPath: headerOverride?.rawFieldPathOverride ?? methodPath,
-      effectiveFileName: headerOverride?.fileNameOverride ?? methodFile,
+      effectiveFileName: resolvedFileName,
       effectiveClickable,
+      effectiveCommandOrEndpoint,
       isUnmapped: false,
       isExternalDb: false,
     };
@@ -417,26 +465,26 @@ export function resolveBlueprintView(
 
   // Determine which sheets are active for the current reportMode & unified scopeState
   const activeTabSpecs = isBaselineMode
-    ? getBaselineTabs(blueprint)
+    ? getBaselineTabs(blueprint, effectiveMethodId)
     : blueprint.reportTabs.filter((tab) => {
-        if (scopeState) {
-          if (selection.reportMode === 'custom') {
-            return scopeState.selectedSheetNames.has(tab.reportName);
-          }
-          if (!scopeState.selectedSheetNames.has(tab.reportName)) {
-            return false;
-          }
-          if (selection.reportMode === 'detailed') return true;
-          return tab.isGeneralSheet && (selection.useCase !== 'infra' || isUseCaseIncluded(tab.minUseCase, 'infra'));
-        }
-
-        if (selection.reportMode === 'detailed') return true;
+      if (scopeState) {
         if (selection.reportMode === 'custom') {
-          return customConfig ? customConfig.enabledSheets.has(tab.reportName) : true;
+          return scopeState.selectedSheetNames.has(tab.reportName);
         }
-        // General mode respects useCase scope while keeping only core general sheets
+        if (!scopeState.selectedSheetNames.has(tab.reportName)) {
+          return false;
+        }
+        if (selection.reportMode === 'detailed') return true;
         return tab.isGeneralSheet && (selection.useCase !== 'infra' || isUseCaseIncluded(tab.minUseCase, 'infra'));
-      });
+      }
+
+      if (selection.reportMode === 'detailed') return true;
+      if (selection.reportMode === 'custom') {
+        return customConfig ? customConfig.enabledSheets.has(tab.reportName) : true;
+      }
+      // General mode respects useCase scope while keeping only core general sheets
+      return tab.isGeneralSheet && (selection.useCase !== 'infra' || isUseCaseIncluded(tab.minUseCase, 'infra'));
+    });
 
   const activeTabNames = new Set(activeTabSpecs.map((t) => t.reportName));
 
@@ -494,6 +542,13 @@ export function resolveBlueprintView(
       effectiveMethodId === 'uemcli' ||
       effectiveMethodId === 'veeam_ps' ||
       effectiveMethodId === 'vcenter_rest' ||
+      effectiveMethodId === 'hyperv_wmi' ||
+      effectiveMethodId === 'exo_ps' ||
+      effectiveMethodId === 'ad_ldap' ||
+      effectiveMethodId === 'aws_cli' ||
+      effectiveMethodId === 'azure_cli' ||
+      effectiveMethodId === 'gcp_cli' ||
+      effectiveMethodId === 'mg_graph_ps' ||
       effectiveMethodId === 'sos_bundle'
     ) {
       neededTargetFiles.add(row.cliFileName ?? row.fileName.replace(/\.json$/, '.csv'));
@@ -506,21 +561,21 @@ export function resolveBlueprintView(
   const dataCommands = scopeState
     ? allMethodDataCommands.filter((c) => scopeState.selectedEndpointIds.has(c.id))
     : allMethodDataCommands.filter((c) => {
-        const meta = normalizeCommandScopeMeta(c, baselineRole);
-        if (meta.isExtended) return false;
-        return (
-          neededTargetFiles.has(c.targetFileName) ||
-          ((effectiveMethodId === 'web_ui' ||
-            effectiveMethodId === 'rvtools' ||
-            effectiveMethodId === 'bmc_cli' ||
-            effectiveMethodId === 'pstcli' ||
-            effectiveMethodId === 'uemcli' ||
-            effectiveMethodId === 'veeam_rest' ||
-            effectiveMethodId === 'veeam_ps' ||
-            effectiveMethodId === 'sos_bundle') &&
-            c.feedsTabs.some((t) => activeTabNames.has(t)))
-        );
-      });
+      const meta = normalizeCommandScopeMeta(c, baselineRole);
+      if (meta.isExtended) return false;
+      return (
+        neededTargetFiles.has(c.targetFileName) ||
+        ((effectiveMethodId === 'web_ui' ||
+          effectiveMethodId === 'rvtools' ||
+          effectiveMethodId === 'bmc_cli' ||
+          effectiveMethodId === 'pstcli' ||
+          effectiveMethodId === 'uemcli' ||
+          effectiveMethodId === 'veeam_rest' ||
+          effectiveMethodId === 'veeam_ps' ||
+          effectiveMethodId === 'sos_bundle') &&
+          c.feedsTabs.some((t) => activeTabNames.has(t)))
+      );
+    });
 
   const selectedEndpointIds = scopeState
     ? scopeState.selectedEndpointIds
@@ -556,6 +611,61 @@ export function resolveBlueprintView(
     if (effectiveMethodId === 'commvault_rest') {
       activeCommandTargets.add('error_401_xml_default.json');
     }
+    if (effectiveMethodId === 'hyperv_ps') {
+      activeCommandTargets.add('pass_through_disk.json');
+      activeCommandTargets.add('empty_cluster_standalone.json');
+    }
+    if (effectiveMethodId === 'nutanix_v4_rest') {
+      activeCommandTargets.add('empty_vpcs.json');
+      activeCommandTargets.add('error_403_iam.json');
+    }
+    if (blueprint.id === 'cisco-mds-9000' && effectiveMethodId === 'cisco_nxapi') {
+      activeCommandTargets.add('empty_device_alias.json');
+    }
+    if (blueprint.id === 'cisco-nexus-9000' && effectiveMethodId === 'cisco_nxapi') {
+      activeCommandTargets.add('vpc_not_configured.json');
+    }
+    if (blueprint.id === 'cisco-catalyst-9000-iosxe' && effectiveMethodId === 'cisco_restconf') {
+      activeCommandTargets.add('error_404_restconf_disabled.json');
+    }
+    if (effectiveMethodId === 'ms_graph_rest') {
+      activeCommandTargets.add('empty_items_normal.json');
+      activeCommandTargets.add('error_403_nonpremium.json');
+    }
+    if (effectiveMethodId === 'arista_eapi') {
+      activeCommandTargets.add('mlag_disabled.json');
+    }
+    if (effectiveMethodId === 'aoscx_rest') {
+      activeCommandTargets.add('empty_vsx.json');
+    }
+    if (effectiveMethodId === 'panos_api') {
+      activeCommandTargets.add('error_403_api_key.xml');
+    }
+    if (effectiveMethodId === 'fortios_rest') {
+      activeCommandTargets.add('error_401_trusted_host.json');
+    }
+    if (effectiveMethodId === 'f5_icontrol_rest') {
+      activeCommandTargets.add('error_401_token_expired.json');
+    }
+    if (effectiveMethodId === 'ad_ps') {
+      activeCommandTargets.add('empty_trusts.json');
+    }
+    if (effectiveMethodId === 'aws_boto3') {
+      activeCommandTargets.add('error_access_denied_ce.json');
+    }
+    if (effectiveMethodId === 'azure_arg_rest') {
+      activeCommandTargets.add('error_429_arg_quota.json');
+    }
+    if (effectiveMethodId === 'gcp_asset_rest') {
+      activeCommandTargets.add('error_403_api_disabled.json');
+    }
+    if (effectiveMethodId === 'servicenow_rest') {
+      activeCommandTargets.add('error_403_acl.json');
+    }
+    if (effectiveMethodId === 'ms_graph_rest' && blueprint.id === 'microsoft-entra-id') {
+      activeCommandTargets.add('error_429_throttled.json');
+      activeCommandTargets.add('error_403_missing_consent.json');
+    }
     if (
       neededTargetFiles.has('collection-date.json') ||
       effectiveMethodId === 'fos_rest' ||
@@ -578,7 +688,22 @@ export function resolveBlueprintView(
       effectiveMethodId === 'onefs_rest' ||
       effectiveMethodId === 'powermax_rest' ||
       effectiveMethodId === 'ppdm_rest' ||
-      effectiveMethodId === 'commvault_rest'
+      effectiveMethodId === 'commvault_rest' ||
+      effectiveMethodId === 'hyperv_ps' ||
+      effectiveMethodId === 'nutanix_v4_rest' ||
+      effectiveMethodId === 'cisco_nxapi' ||
+      effectiveMethodId === 'cisco_restconf' ||
+      effectiveMethodId === 'ms_graph_rest' ||
+      effectiveMethodId === 'arista_eapi' ||
+      effectiveMethodId === 'aoscx_rest' ||
+      effectiveMethodId === 'panos_api' ||
+      effectiveMethodId === 'fortios_rest' ||
+      effectiveMethodId === 'f5_icontrol_rest' ||
+      effectiveMethodId === 'ad_ps' ||
+      effectiveMethodId === 'aws_boto3' ||
+      effectiveMethodId === 'azure_arg_rest' ||
+      effectiveMethodId === 'gcp_asset_rest' ||
+      effectiveMethodId === 'servicenow_rest'
     ) {
       activeCommandTargets.add('collection-date.json');
     }
@@ -586,12 +711,38 @@ export function resolveBlueprintView(
 
   const retain403Sample = activePermissions.highestTier !== 'least_readonly';
 
-  const syntheticFiles = blueprint.syntheticFiles.filter(
-    (f) =>
-      f.method === effectiveMethodId &&
-      (activeCommandTargets.has(f.fileName) ||
-        (retain403Sample && /403/i.test(f.fileName))),
-  );
+  const syntheticFiles = [
+    ...blueprint.syntheticFiles.filter(
+      (f) =>
+        f.method === effectiveMethodId &&
+        (activeCommandTargets.has(f.fileName) ||
+          (retain403Sample && /403/i.test(f.fileName))),
+    ),
+  ];
+  const existingSyntheticNames = new Set(syntheticFiles.map((f) => f.fileName));
+  for (const cmd of dataCommands) {
+    if (cmd.schemaStatus === 'endpoint_verified' && !existingSyntheticNames.has(cmd.targetFileName)) {
+      existingSyntheticNames.add(cmd.targetFileName);
+      syntheticFiles.push({
+        id: `placeholder-${cmd.id}`,
+        fileName: cmd.targetFileName,
+        method: effectiveMethodId,
+        minUseCase: cmd.minUseCase,
+        format: isRestMethod ? 'json' : 'txt',
+        sourceCommandOrPath: cmd.httpMethod
+          ? `${cmd.httpMethod} ${cmd.effectiveCommandOrPath}`
+          : cmd.effectiveCommandOrPath,
+        description: cmd.description,
+        schemaHighlights: [
+          'URI Verified • Schema Pending',
+          'No fabricated payload — awaiting verified live capture',
+        ],
+        content: '',
+        isPlaceholder: true,
+        schemaStatus: 'endpoint_verified',
+      });
+    }
+  }
 
   const objectModelNodes = blueprint.objectModelNodes.filter((n) =>
     selection.reportMode === 'detailed'

@@ -41,6 +41,7 @@ interface DeviceCatalogPageProps {
 }
 
 type StatusSegment = 'all' | 'available' | 'missing';
+type WorkFilterMode = 'all' | 'work';
 
 interface RequestDraft {
   id?: string;
@@ -241,6 +242,7 @@ export function DeviceCatalogPage({
   const [selectedDomain, setSelectedDomain] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusSegment, setStatusSegment] = useState<StatusSegment>('all');
+  const [workFilter, setWorkFilter] = useState<WorkFilterMode>('all');
 
   const [selectedDevice, setSelectedDevice] = useState<ResolvedCatalogDevice | null>(null);
   const [draft, setDraft] = useState<RequestDraft | null>(null);
@@ -291,6 +293,7 @@ export function DeviceCatalogPage({
       if (selectedDomain !== 'all' && device.domain !== selectedDomain) return false;
       if (statusSegment === 'available' && !device.isAvailable) return false;
       if (statusSegment === 'missing' && device.isAvailable) return false;
+      if (workFilter === 'work' && !device.workSupported) return false;
 
       if (q.length > 0) {
         const haystack = [
@@ -310,7 +313,7 @@ export function DeviceCatalogPage({
 
       return true;
     });
-  }, [catalogDevices, selectedDomain, statusSegment, searchQuery]);
+  }, [catalogDevices, selectedDomain, statusSegment, workFilter, searchQuery]);
 
   const groupedDomains = useMemo(() => {
     const map = new Map<string, ResolvedCatalogDevice[]>();
@@ -590,6 +593,22 @@ export function DeviceCatalogPage({
             <span className="truncate text-xs text-slate-500 dark:text-slate-400">
               {device.brand}
             </span>
+            {device.workSupported && (
+              <span
+                title={
+                  device.workSupported === 'synthetic'
+                    ? 'Work-supported device (Legacy / Synthetic baseline)'
+                    : 'Work-supported enterprise platform'
+                }
+                className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                  device.workSupported === 'synthetic'
+                    ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-800/60'
+                    : 'bg-sky-50 text-sky-700 ring-1 ring-sky-200/80 dark:bg-sky-950/50 dark:text-sky-300 dark:ring-sky-800/60'
+                }`}
+              >
+                {device.workSupported === 'synthetic' ? 'Work · Synthetic' : 'Work'}
+              </span>
+            )}
           </div>
           {/* Mobile-only subtle track subtitle */}
           <div className="mt-0.5 truncate text-[11px] text-slate-400 dark:text-slate-500 md:hidden">
@@ -826,6 +845,19 @@ export function DeviceCatalogPage({
                 </button>
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => setWorkFilter((prev) => (prev === 'work' ? 'all' : 'work'))}
+              title="Filter to devices synced from our work-supported enterprise matrix"
+              className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                workFilter === 'work'
+                  ? 'border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-700 dark:bg-sky-950/60 dark:text-sky-300'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
+              }`}
+            >
+              Work Supported
+            </button>
 
             <div
               role="group"

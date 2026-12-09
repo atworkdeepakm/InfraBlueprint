@@ -29,3 +29,16 @@ pnpm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local vendor reference PDFs / ZIPs / workbooks (never push copyrighted docs)
+public/docs/**
+!public/docs/.gitkeep
+!public/docs/**/.gitkeep
+
+# OpenAPI extractor cache & scratch outputs
+.cache/
+extracted_openapi/
+docs/extracted/
+
+# Local job header reference Excel workbooks (keep out of public GitHub)
+docs/specs/references-excel/

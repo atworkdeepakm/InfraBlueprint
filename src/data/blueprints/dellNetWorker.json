@@ -11,6 +11,55 @@
     "Wait-state/legacy NetWorker 9.2 and 18.x lack full REST API v3 endpoints — switch to Linux/NVE Native CLI (mminfo -xc, + nsradmin).",
     "NetWorker EOS dates and Dell DSA CVE advisories CANNOT be pulled from the appliance — join externally from an External Master Lifecycle DB on NetWorker Version + OS Platform."
   ],
+  "purposeInsights": [
+    {
+      "purpose": "health_sla",
+      "headline": "Backup Job Failures & RPO SLA Audit",
+      "clientOutcomes": [
+        "Failed/incomplete workflow jobs, client RPO gaps & active alerts",
+        "Device/mount availability & storage node status without admin privileges"
+      ]
+    },
+    {
+      "purpose": "security_audit",
+      "headline": "AUTHC Audit Trail & Lockbox Review",
+      "clientOutcomes": [
+        "Tier 2 (Auditors) unlocks auditlog & securityconfig visibility",
+        "Tier 3 (Application Administrators) flags lockboxes — review least-privilege trade-off"
+      ]
+    },
+    {
+      "purpose": "capacity_finops",
+      "headline": "Dedupe Storage Pools & Client Footprint",
+      "clientOutcomes": [
+        "Protected front-end saveset sizing vs Data Domain Boost devices",
+        "Expired/orphaned client savesets & license capacity utilization"
+      ]
+    },
+    {
+      "purpose": "migration_sizing",
+      "headline": "Policy, Client & Storage Node Cutover",
+      "clientOutcomes": [
+        "Active protection groups, schedules, retention policies & client OS inventory",
+        "DD Boost device & dedicated Storage Node topology for backup modernization"
+      ]
+    },
+    {
+      "purpose": "infra_inventory",
+      "headline": "NetWorker Control Plane Baseline",
+      "clientOutcomes": [
+        "Server version, AUTHC configuration, storage nodes & configured devices",
+        "Read-only Monitors group inventory with zero backup/recovery rights"
+      ]
+    }
+  ],
+  "companionMethodHints": [
+    {
+      "whenPurposes": ["migration_sizing", "capacity_finops"],
+      "message": "For multi-month historical saveset rollups or legacy NetWorker 9.2/18.x servers without Tomcat REST v3, use SSH CLI (mminfo -xc, + nsradmin).",
+      "targetMethodId": "ssh_cli"
+    }
+  ],
   "clientChecklistHeader": "Dell NetWorker — Read-Only Collection Prerequisites",
   "clientSetupStepsMarkdown": "Dell NetWorker — Client Read-Only Onboarding Guide\n==================================================\n\nTarget Endpoint: NetWorker Server FQDN / IP (nsrserverhost)\nRequired Port:   HTTPS TCP 9090 (REST API v3 & NWUI) or SSH TCP 22 (Linux/NVE CLI)\nRequired Group:  Monitors (NSR usergroup — never Application Administrators or Security Administrators)\n\nOption 1: NWUI / NMC Web GUI (~2 mins)\n  1. Open https://<NW_SERVER>:9090/nwui (or NMC :9000) as Administrator.\n  2. Navigate to Authentication Server -> Local Users -> Create user collector_ro.\n  3. Open Server -> User Groups -> Monitors and add user=collector_ro,host=* to Users.\n  4. Share only Server FQDN, Port 9090 reachability confirmation, and collector_ro credentials.\n\nOption 2: NetWorker Server CLI (~1 min)\n  1. Create local AUTHC user via authc_mgmt.\n  2. Add user=collector_ro,host=* to NSR usergroup Monitors via nsradmin.",
   "prerequisiteSummary": {

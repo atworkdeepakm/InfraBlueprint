@@ -49,6 +49,28 @@ export type CollectionMethodId =
   | 'powermax_rest'
   | 'ppdm_rest'
   | 'commvault_rest'
+  | 'hyperv_ps'
+  | 'hyperv_wmi'
+  | 'nutanix_v4_rest'
+  | 'cisco_nxapi'
+  | 'cisco_restconf'
+  | 'ms_graph_rest'
+  | 'exo_ps'
+  | 'arista_eapi'
+  | 'aoscx_rest'
+  | 'panos_api'
+  | 'fortios_rest'
+  | 'f5_icontrol_rest'
+  | 'ad_ps'
+  | 'ad_ldap'
+  | 'aws_boto3'
+  | 'aws_cli'
+  | 'azure_arg_rest'
+  | 'azure_cli'
+  | 'gcp_asset_rest'
+  | 'gcp_cli'
+  | 'servicenow_rest'
+  | 'mg_graph_ps'
   | 'linux_cli'
   | 'ssh_cli'
   | 'win_cli'
@@ -64,6 +86,15 @@ export type ReportMode = 'baseline' | 'general' | 'detailed' | 'custom';
 export type HeaderDepth = 'general' | 'full';
 
 export type ScriptLanguage = 'python' | 'bash' | 'powershell';
+
+export type SchemaStatus = 'verified_payload' | 'endpoint_verified' | 'illustrative';
+
+export interface BlueprintReferenceFile {
+  title: string;
+  type: 'pdf' | 'xlsx' | 'openapi' | 'zip';
+  localPath: string;
+  note?: string;
+}
 
 export type PermissionTier =
   | 'least_readonly'
@@ -116,8 +147,23 @@ export interface ActivePermissionSummary {
   totalCount: number;
 }
 
+export interface PurposeInsightMeta {
+  purpose: CollectionPurpose;
+  headline: string;
+  clientOutcomes: string[];
+}
+
+export interface CompanionMethodHint {
+  whenPurposes?: CollectionPurpose[];
+  whenCategories?: ApiCategory[];
+  message: string;
+  targetMethodId: CollectionMethodId;
+}
+
 export interface ScopeSelectionState {
   activePurpose: CollectionPurpose | 'custom';
+  activeGoals?: CollectionPurpose[];
+  strictLeastPrivilege?: boolean;
   selectedEndpointIds: Set<string>;
   selectedSheetNames: Set<string>;
   selectedHeaderIds: Set<string>;
@@ -163,7 +209,41 @@ export type ScriptPresetId =
   | 'powermax_symcli'
   | 'ppdm_rest_py'
   | 'commvault_rest_py'
-  | 'commvault_qcli';
+  | 'commvault_qcli'
+  | 'hyperv_ps'
+  | 'hyperv_wmi_ps'
+  | 'nutanix_v4_rest_py'
+  | 'nutanix_cvm_ssh'
+  | 'ibm_aix_ssh'
+  | 'cisco_mds_nxapi_py'
+  | 'cisco_mds_ssh'
+  | 'cisco_nexus_nxapi_py'
+  | 'cisco_nexus_ssh'
+  | 'cisco_iosxe_restconf_py'
+  | 'cisco_iosxe_ssh'
+  | 'm365_graph_py'
+  | 'm365_exo_ps'
+  | 'arista_eapi_py'
+  | 'arista_ssh_sh'
+  | 'aoscx_rest_py'
+  | 'aoscx_ssh_sh'
+  | 'panos_api_py'
+  | 'panos_ssh_sh'
+  | 'fortigate_api_py'
+  | 'fortigate_ssh_sh'
+  | 'f5_api_py'
+  | 'f5_tmsh_sh'
+  | 'ad_ps_runner'
+  | 'ad_ldap_runner'
+  | 'aws_boto3_py'
+  | 'aws_cli_sh'
+  | 'azure_arg_py'
+  | 'azure_cli_sh'
+  | 'gcp_api_py'
+  | 'gcp_cli_sh'
+  | 'servicenow_api_py'
+  | 'entra_graph_py'
+  | 'entra_mggraph_ps';
 
 export interface MethodScriptConfig {
   mode: 'two-file-script' | 'manual-runbook';
@@ -287,16 +367,20 @@ export type MetricUnitType =
   | 'KB'
   | 'KiB'
   | 'MiB'
+  | 'MB'
+  | 'GiB'
   | 'GB'
   | 'MHz'
   | 'Watts'
   | 'Volts'
+  | 'Kbps'
   | 'Mbps'
   | 'Gbps'
   | 'Minutes'
   | 'Days'
   | 'Epoch s'
-  | '512B Blocks';
+  | '512B Blocks'
+  | 'dBm';
 
 export interface HardwareTier {
   id: string;
@@ -419,6 +503,7 @@ export interface CollectionCommand {
   permissionNote?: string;
   isExtended?: boolean;
   unlocksSheets?: string[];
+  schemaStatus?: SchemaStatus;
 }
 
 export interface SyntheticFile {
@@ -426,11 +511,13 @@ export interface SyntheticFile {
   fileName: string;
   method: CollectionMethodId;
   minUseCase: UseCaseId;
-  format: 'json' | 'csv' | 'txt';
+  format: 'json' | 'csv' | 'txt' | 'xml';
   sourceCommandOrPath: string;
   description: string;
   schemaHighlights: string[];
   content: string;
+  isPlaceholder?: boolean;
+  schemaStatus?: SchemaStatus;
 }
 
 export interface ReportHeaderRow {
@@ -458,6 +545,7 @@ export interface ReportHeaderRow {
   baselineColumnName?: string;
   baselineLogic?: string;
   baselineClickable?: string;
+  baselineCommandOrEndpoint?: string;
 }
 
 export interface ReportTabSpec {
@@ -469,6 +557,7 @@ export interface ReportTabSpec {
   previewRows: Record<string, string | number | boolean | null>[];
   inBaseline?: boolean;
   baselineOrder?: number;
+  baselineMethods?: CollectionMethodId[];
 }
 
 export interface CollectionTrap {
@@ -527,6 +616,9 @@ export interface DeviceBlueprint {
   versions: VersionProfile[];
   collectionMethods: CollectionMethodMeta[];
   officialGuides: OfficialGuide[];
+  referenceFiles?: BlueprintReferenceFile[];
+  purposeInsights?: PurposeInsightMeta[];
+  companionMethodHints?: CompanionMethodHint[];
   networkRequirements: NetworkRequirement[];
   authMethods: AuthMethodDetail[];
   commands: CollectionCommand[];
@@ -570,6 +662,7 @@ export interface ResolvedHeaderRow extends ReportHeaderRow {
   effectiveRawFieldPath: string;
   effectiveFileName: string;
   effectiveClickable: string;
+  effectiveCommandOrEndpoint: string;
   isUnmapped: boolean;
   isExternalDb: boolean;
   unmappedReason?: string;
