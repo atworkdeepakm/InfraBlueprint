@@ -94,6 +94,14 @@ A ready-to-use GitHub Actions workflow is included at `.github/workflows/deploy-
 
 Your site will work cleanly at `https://<username>.github.io/<repo-name>/` with zero extra `base` edits.
 
+> **Step 3 is a one-time, repo-admin action and cannot be done from the workflow.** The
+> `enablement` input of `actions/configure-pages` requires a PAT that is *not* `GITHUB_TOKEN`,
+> so the workflow cannot self-enable Pages. Until step 3 is done, the workflow fails at the
+> **Setup Pages** step with:
+> `Get Pages site failed. Please verify that the repository has Pages enabled and configured to build using GitHub Actions.`
+> Every other step (install, validate, typecheck, build) succeeds before that point, so a red
+> workflow with a green *Typecheck & build static bundle* step means Pages is simply not enabled yet.
+
 ### Vercel / Netlify / Cloudflare Pages
 
 Connect the GitHub repository and use these settings:
@@ -114,5 +122,6 @@ Device blueprints are modular `.ts` or `.json` files loaded by `src/data/registr
 1. Add a new blueprint file in `src/data/blueprints/<deviceName>.ts` (or `.json`).
 2. Import and append it to `BLUEPRINTS` in `src/data/registry.ts` (and ensure its domain has `active: true` in `DOMAINS`). Registering the blueprint also automatically flips its status to `Available` in the **Device Catalog & Request** directory (`src/data/deviceCatalogDirectory.ts`).
 3. If using a new method script preset, add its generator in `src/utils/scriptGenerators.ts` and register the preset ID in `src/types/blueprint.ts`.
+4. If the device was previously listed in `ROADMAP_DEVICES` (the wizard's locked "Upcoming Brands / Series" chips), **remove that stub** in the same change. `npm run validate-blueprints` fails the build if a roadmap stub still points at a blueprint that is already registered, because a stale stub makes the wizard advertise a shipped device as locked/upcoming.
 
 Vite automatically splits each `.ts` and `.json` file in `src/data/blueprints/` into its own cacheable bundle chunk during `npm run build`.

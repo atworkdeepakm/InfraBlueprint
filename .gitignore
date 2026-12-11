@@ -42,3 +42,6 @@ docs/extracted/
 
 # Local job header reference Excel workbooks (keep out of public GitHub)
 docs/specs/references-excel/
+
+# Generated verification artifacts (.xlsx / .zip samples produced by the tool)
+artifacts/

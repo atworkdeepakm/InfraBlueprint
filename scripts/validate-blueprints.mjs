@@ -13,7 +13,7 @@ try {
   await esbuild.build({
     stdin: {
       contents: `
-        export { BLUEPRINTS, DOMAINS } from './src/data/registry.ts';
+        export { BLUEPRINTS, DOMAINS, ROADMAP_DEVICES } from './src/data/registry.ts';
         export { resolveBlueprintView } from './src/utils/blueprintResolver.ts';
       `,
       resolveDir: process.cwd(),
@@ -25,8 +25,41 @@ try {
     outfile: tmpOut,
   });
 
-  const { BLUEPRINTS, DOMAINS, resolveBlueprintView } = require(tmpOut);
+  const { BLUEPRINTS, DOMAINS, ROADMAP_DEVICES, resolveBlueprintView } = require(tmpOut);
   assert.ok(BLUEPRINTS.length >= 40, `Expected >= 40 registered blueprints, found ${BLUEPRINTS.length}`);
+
+  // Roadmap stub guard: a "coming soon" stub must never point at a blueprint
+  // that is already registered and live. A stale stub makes the wizard
+  // advertise a shipped device as locked/upcoming.
+  const registrySource = fs.readFileSync(
+    path.join(process.cwd(), 'src/data/registry.ts'),
+    'utf8',
+  );
+  const registeredBlueprintFiles = new Set(
+    [...registrySource.matchAll(/from '\.\/blueprints\/([^']+)'/g)].map((m) =>
+      m[1].endsWith('.json') ? m[1] : `${m[1]}.ts`,
+    ),
+  );
+  const registeredBlueprintIds = new Set(BLUEPRINTS.map((bp) => bp.id));
+  const seenStubFiles = new Set();
+  for (const stub of ROADMAP_DEVICES) {
+    const base = path.basename(stub.expectedBlueprintFile);
+    assert.ok(
+      !registeredBlueprintFiles.has(base),
+      `ROADMAP_DEVICES: stub "${stub.id}" points at ${stub.expectedBlueprintFile}, which is already registered — remove the stale stub (that platform is already live)`,
+    );
+    assert.ok(
+      !seenStubFiles.has(base),
+      `ROADMAP_DEVICES: duplicate stub target ${stub.expectedBlueprintFile} ("${stub.id}")`,
+    );
+    seenStubFiles.add(base);
+    if (stub.blueprintId) {
+      assert.ok(
+        !registeredBlueprintIds.has(stub.blueprintId),
+        `ROADMAP_DEVICES: stub "${stub.id}" references blueprintId "${stub.blueprintId}", which is already registered — remove the stale stub`,
+      );
+    }
+  }
 
   const activeDomainIds = DOMAINS.filter((d) => d.active).map((d) => d.id);
   for (const expectedDomain of ['storage_san', 'backup', 'network_san', 'compute_os', 'virtualization', 'cloud_identity']) {

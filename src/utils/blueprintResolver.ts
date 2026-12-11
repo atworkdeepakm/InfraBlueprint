@@ -1,4 +1,4 @@
-import { isUseCaseIncluded } from '../data/registry';
+import { getBrandDisplayName, isUseCaseIncluded } from '../data/registry';
 import {
   calculateActivePermissions,
   getBaselineMethodRole,
@@ -16,6 +16,7 @@ import type {
   ResolvedHeaderRow,
   ResolvedMethodRequirements,
   ResolvedReportTab,
+  RoadmapDeviceStub,
   ScopeSelectionState,
   SelectionState,
 } from '../types/blueprint';
@@ -809,4 +810,62 @@ export function resolveBlueprintView(
     traps: blueprint.traps,
     clientChecklistMarkdown: checklistLines.join('\n'),
   };
+}
+
+/** Lowercase and strip punctuation so brand labels compare tolerantly. */
+export function normalizeBrandLabel(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+/**
+ * First meaningful token of a device family, ignoring generic words and any
+ * parenthetical suffix. "7000 Series (EOS)" -> "7000", "8000 Series" -> "8000".
+ */
+export function firstFamilyToken(value: string): string {
+  const cleaned = value
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[^A-Za-z0-9]+/g, ' ')
+    .trim();
+  const tokens = cleaned.split(/\s+/).filter(Boolean);
+  const generic = new Set(['series', 'platform', 'family']);
+  const picked = tokens.find((t) => !generic.has(t.toLowerCase())) ?? tokens[0] ?? '';
+  return picked.toLowerCase();
+}
+
+/**
+ * True when two brand labels refer to the same vendor (case/spacing/suffix
+ * tolerant), e.g. "Arista" and "Arista Networks".
+ */
+export function brandLabelsMatch(a: string, b: string): boolean {
+  const na = normalizeBrandLabel(a);
+  const nb = normalizeBrandLabel(b);
+  if (!na || !nb) return false;
+  return na === nb || na.startsWith(nb) || nb.startsWith(na);
+}
+
+/**
+ * True when a roadmap "coming soon" stub is already shipped as a live
+ * blueprint in the same domain. Prevents the wizard from advertising a
+ * delivered platform as locked/upcoming (regression guard for Arista EOS,
+ * which shipped while its roadmap stub was still registered).
+ */
+export function isRoadmapStubShipped(
+  stub: RoadmapDeviceStub,
+  blueprints: DeviceBlueprint[],
+): boolean {
+  const candidates = blueprints.filter((bp) => bp.domainId === stub.domainId);
+  if (candidates.length === 0) return false;
+
+  if (stub.blueprintId && candidates.some((bp) => bp.id === stub.blueprintId)) {
+    return true;
+  }
+
+  const stubToken = firstFamilyToken(stub.deviceFamily);
+  return candidates.some((bp) => {
+    const bpBrand = getBrandDisplayName(bp) || bp.brand;
+    if (!brandLabelsMatch(stub.brand, bpBrand)) return false;
+    if (!stubToken) return true;
+    const bpToken = firstFamilyToken(bp.deviceFamily);
+    return !bpToken || bpToken === stubToken;
+  });
 }

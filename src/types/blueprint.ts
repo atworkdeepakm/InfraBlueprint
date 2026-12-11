@@ -637,6 +637,12 @@ export interface RoadmapDeviceStub {
   deviceFamily: string;
   status: 'coming_soon';
   expectedBlueprintFile: string;
+  /**
+   * Blueprint id that ships this stub. Set it when the platform already has a
+   * live blueprint so the wizard can suppress the duplicate "upcoming" chip
+   * instead of listing an already-delivered device as locked.
+   */
+  blueprintId?: string;
 }
 
 export interface SelectionState {

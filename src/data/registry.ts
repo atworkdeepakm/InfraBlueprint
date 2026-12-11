@@ -210,14 +210,6 @@ export const ROADMAP_DEVICES: RoadmapDeviceStub[] = [
     expectedBlueprintFile: 'src/data/blueprints/ciscoUcs.ts',
   },
   {
-    id: 'arista-eos',
-    domainId: 'network_san',
-    brand: 'Arista',
-    deviceFamily: '7000 Series (EOS)',
-    status: 'coming_soon',
-    expectedBlueprintFile: 'src/data/blueprints/aristaEos.ts',
-  },
-  {
     id: 'cohesity-dp',
     domainId: 'backup',
     brand: 'Cohesity',

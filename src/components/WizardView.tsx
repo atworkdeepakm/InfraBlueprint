@@ -22,6 +22,7 @@ import {
   getDeviceModelDisplay,
 } from '../data/registry';
 import { METHOD_INFO } from '../utils/methodMeta';
+import { brandLabelsMatch, isRoadmapStubShipped } from '../utils/blueprintResolver';
 import type {
   CollectionMethodId,
   DeviceBlueprint,
@@ -171,6 +172,11 @@ export function WizardView({
   const domainStubs = ROADMAP_DEVICES.filter(
     (d) => d.domainId === selection.domainId,
   );
+  // Drop stubs whose platform already ships as a live blueprint, so a delivered
+  // device is never advertised as locked/upcoming.
+  const upcomingStubs = domainStubs.filter(
+    (stub) => !isRoadmapStubShipped(stub, domainBlueprints),
+  );
 
   // Step 2: Unique Brands in selected Device Type (preserving registry order)
   const activeBrands: { brandName: string; blueprints: DeviceBlueprint[] }[] = [];
@@ -186,16 +192,19 @@ export function WizardView({
     }
   }
 
-  const upcomingBrandStubs = domainStubs.filter(
-    (stub) => !brandIndex.has(stub.brand),
+  const upcomingBrandStubs = upcomingStubs.filter(
+    (stub) =>
+      !Array.from(brandIndex.keys()).some((brand) =>
+        brandLabelsMatch(stub.brand, brand),
+      ),
   );
 
   const selectedBrandName = getBrandDisplayName(blueprint);
   const brandBlueprints = domainBlueprints.filter(
     (b) => getBrandDisplayName(b) === selectedBrandName,
   );
-  const brandModelStubs = domainStubs.filter(
-    (stub) => stub.brand === selectedBrandName,
+  const brandModelStubs = upcomingStubs.filter(
+    (stub) => brandLabelsMatch(stub.brand, selectedBrandName),
   );
 
   const stepSubLabels = [
