@@ -44,10 +44,12 @@ _None pending — `Pure Storage FlashArray` (`src/data/blueprints/pureFlashArray
 
 - [x] **#4 — Microsoft 365 Tenant (Graph + Exchange Online PS + Admin Center)** (`microsoft-365-tenant`)
   - **Domain:** Identity & SaaS
-  - **Source Spec(s):** `microsoft_365_full_catalog_blueprint_v2_0.md` *(primary v2)*
-  - **Target File:** `src/data/blueprints/microsoft365Tenant.ts`
+  - **Source Spec(s):** `microsoft_365_full_catalog_blueprint_v2_0.md` *(primary v2)* + official Microsoft Graph v1.0 OpenAPI specs (22 workloads)
+  - **Target File:** `src/data/blueprints/microsoft365Tenant.ts` (generated modules under `src/data/blueprints/m365/generated/`)
   - **Catalog Match:** `cat-microsoft-365` (`Microsoft 365 & Intune` -> Available; `cat-microsoft-entra-id` kept separate as Planned)
-  - **Status:** Done | Endpoints: 24 Graph GET (+1 OAuth2) + 8 EXO PS (+1 CBA) + 1 Web UI | Sheets: 8 | Purpose Advisor + Manifest v1.0.0: PASS
+  - **Status:** Done (expanded 2026-12-12) | Endpoints: 395 Graph GET (377 collection-level + 17 runtime parent-join + 1 cleanly skipped) + 8 EXO PS (+1 CBA) + 1 Web UI | Sub-service sections: 13 | Sheets: 14 | Purpose Advisor + Manifest v1.0.0: PASS
+  - **Tooling:** `tools/extract_m365_openapi.py` (OpenAPI -> catalog) -> `tools/generate_m365_blueprint.mjs` (catalog -> blueprint) -> `tools/verify_m365_collector.mjs` + `tools/verify_m365_collector_mock.py` (collector regression against a local mock Microsoft Graph, 39 checks)
+  - **Note:** Intune MDM, Defender XDR and Purview are now sub-service sections *inside* this blueprint, not separate catalog entries.
 
 ---
 

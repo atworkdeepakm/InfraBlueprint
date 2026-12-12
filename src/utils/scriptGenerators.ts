@@ -551,7 +551,7 @@ function buildCommandsFileContent(
 
   const formatDesc = isM365
     ? effectiveMethod === 'ms_graph_rest'
-      ? 'output_filename|graph_uri|allow_empty_bool'
+      ? 'output_filename|graph_uri|allow_empty_bool|parent_file:key_field (optional)'
       : 'output_filename|exo_powershell_cmdlet'
     : isCiscoCatalyst
     ? effectiveMethod === 'cisco_restconf'
@@ -5687,7 +5687,8 @@ Microsoft 365 Tenant (Entra ID, Licensing/FinOps, Exchange, SharePoint, OneDrive
 Read-Only Microsoft Graph REST API Collector (HTTPS TCP 443, OAuth2 Client Credentials).
 Zero external dependencies (Python 3 stdlib only).
 Features: OAuth2 token acquisition & auto-refresh, @odata.nextLink pagination, HTTP 429 Retry-After backoff,
-CSV usage report passthrough, atomic .tmp writes, --test pre-assessment, collection_manifest.json (v1.0.0) + errors.log in .zip.
+CSV usage report passthrough, parent-collection join for per-object GETs, atomic .tmp writes, --test pre-assessment,
+collection_manifest.json (v1.0.0) + errors.log in .zip.
 """
 import argparse
 import datetime
@@ -5744,6 +5745,74 @@ def atomic_write(out_dir: str, fname: str, raw_bytes: bytes) -> int:
     os.replace(tmp_path, final_path)
     return len(raw_bytes)
 
+def extract_placeholders(uri: str):
+    """Return the {placeholder} names contained in a Graph URI."""
+    names = []
+    buf = None
+    for ch in uri:
+        if ch == "{":
+            buf = ""
+        elif ch == "}" and buf is not None:
+            names.append(buf)
+            buf = None
+        elif buf is not None:
+            buf += ch
+    return names
+
+
+# Date parameters the collector resolves from the collection date, so usage reports
+# never ship with a frozen date that silently returns stale data.
+RUNTIME_PARAMS = {
+    "today": lambda now: now.strftime("%Y-%m-%d"),
+    "yesterday": lambda now: (now - datetime.timedelta(days=1)).strftime("%Y-%m-%d"),
+    "monthstart": lambda now: now.strftime("%Y-%m-01"),
+    "runstartdatetime": lambda now: (now - datetime.timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    "runenddatetime": lambda now: now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+}
+
+
+def resolve_runtime_params(uri: str, now: datetime.datetime):
+    """Replace collector runtime date placeholders with values derived from the collection date."""
+    for name in extract_placeholders(uri):
+        resolver = RUNTIME_PARAMS.get(name.lower())
+        if resolver:
+            uri = uri.replace("{" + name + "}", resolver(now))
+    return uri
+
+
+def load_parent_keys(out_dir: str, parent_spec: str):
+    """Resolve the join keys for a per-object Graph GET from an already collected parent file.
+
+    parent_spec uses the format "parent_file.json:key_field". The parent collection file is
+    read from the collection output directory and its value array is scanned for key_field.
+    Returns (keys, key_field, error_message).
+    """
+    parent_file, _, key_field = parent_spec.partition(":")
+    if not parent_file or not key_field:
+        return [], key_field, "malformed parent spec " + parent_spec + " (expected parent_file.json:key_field)"
+    parent_path = os.path.join(out_dir, parent_file)
+    if not os.path.exists(parent_path):
+        return [], key_field, "parent file " + parent_file + " was not collected"
+    try:
+        with open(parent_path, "r", encoding="utf-8") as pf:
+            payload = json.load(pf)
+    except Exception as exc:
+        return [], key_field, "parent file " + parent_file + " could not be parsed (" + type(exc).__name__ + ")"
+    items = payload.get("value") if isinstance(payload, dict) else payload
+    if not isinstance(items, list):
+        items = [payload] if isinstance(payload, dict) else []
+    keys = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        value = item.get(key_field)
+        if value is None or value == "":
+            continue
+        keys.append(str(value))
+    if not keys:
+        return [], key_field, "parent file " + parent_file + " has no joinable " + key_field + " values"
+    return keys, key_field, ""
+
 
 def main():
     ap = argparse.ArgumentParser(description="Microsoft 365 Read-Only Graph Collector (:443 OAuth2)")
@@ -5773,6 +5842,8 @@ def main():
     error_lines = []
     records = []
 
+    run_now = datetime.datetime.now(datetime.timezone.utc)
+
     with open(args.endpoints, "r", encoding="utf-8") as fh:
         for raw_line in fh:
             line = raw_line.strip()
@@ -5781,38 +5852,100 @@ def main():
             parts = line.split("|")
             fname, uri = parts[0], parts[1]
             allow_empty = len(parts) > 2 and parts[2].lower() == "true"
+            parent_spec = parts[3].strip() if len(parts) > 3 else ""
 
             if time.time() - token_ts > 3000:
                 token = acquire_token(login_base, graph_base, args.tenant_id, args.client_id, secret)
                 token_ts = time.time()
 
             headers = {"Authorization": f"Bearer {token}"}
-            next_url = f"{graph_base}{uri}"
+
+            uri = resolve_runtime_params(uri, run_now)
+            placeholders = extract_placeholders(uri)
+            join_mode = False
+            targets = [uri]
+            if placeholders:
+                if not parent_spec:
+                    msg = f"Skipped {fname}: unresolved placeholder in {uri} and no parent join specified"
+                    error_lines.append(msg)
+                    records.append({"id": fname, "outputFile": fname, "endpointOrCommand": f"GET {uri}", "category": "graph", "permissionTier": "multi_readonly", "status": "skipped", "httpStatusOrExitCode": 0, "bytes": 0, "error": msg})
+                    continue
+                join_mode = True
+                parent_keys, key_field, join_error = load_parent_keys(out_dir, parent_spec)
+                if not parent_keys:
+                    msg = f"Skipped {fname}: {join_error}"
+                    error_lines.append(msg)
+                    records.append({"id": fname, "outputFile": fname, "endpointOrCommand": f"GET {uri}", "category": "graph", "permissionTier": "multi_readonly", "status": "skipped", "httpStatusOrExitCode": 0, "bytes": 0, "error": msg})
+                    continue
+                placeholder = placeholders[0]
+                targets = []
+                for key in parent_keys:
+                    targets.append(uri.replace("{" + placeholder + "}", urllib.parse.quote(key, safe="")))
+
             try:
                 if fname.endswith(".csv"):
-                    status, _, body_bytes = fetch_with_retry(next_url, headers)
+                    status = 200
+                    body_bytes = b""
+                    for target in targets:
+                        status, _, chunk = fetch_with_retry(graph_base + target, headers)
+                        body_bytes += chunk
                     written = atomic_write(out_dir, fname, body_bytes)
                     records.append({"id": fname, "outputFile": fname, "endpointOrCommand": f"GET {uri}", "category": "reports", "permissionTier": "least_readonly", "status": "ok" if written > 0 else "empty_ok", "httpStatusOrExitCode": status, "bytes": written})
                 else:
                     combined = None
                     all_values = []
+                    joined_objects = []
+                    failures = []
                     status = 200
-                    while next_url:
-                        status, _, body_bytes = fetch_with_retry(next_url, headers)
-                        page = json.loads(body_bytes.decode("utf-8", errors="replace"))
-                        if isinstance(page, dict) and isinstance(page.get("value"), list):
-                            all_values.extend(page["value"])
-                            next_url = page.get("@odata.nextLink")
-                            combined = page
-                        else:
-                            combined = page
-                            next_url = None
-                    if combined is not None and isinstance(combined.get("value"), list):
+                    for target in targets:
+                        next_url = graph_base + target
+                        while next_url:
+                            try:
+                                status, _, body_bytes = fetch_with_retry(next_url, headers)
+                                page = json.loads(body_bytes.decode("utf-8", errors="replace"))
+                            except urllib.error.HTTPError as exc:
+                                failures.append((target, exc.code, f"HTTP {exc.code} on {target}"))
+                                break
+                            except Exception as exc:
+                                failures.append((target, 0, f"Request error on {target}: {type(exc).__name__}"))
+                                break
+                            if join_mode:
+                                if isinstance(page, dict) and isinstance(page.get("value"), list):
+                                    joined_objects.extend(page["value"])
+                                elif isinstance(page, list):
+                                    joined_objects.extend(page)
+                                else:
+                                    joined_objects.append(page)
+                                combined = {"value": joined_objects}
+                                next_url = page.get("@odata.nextLink") if isinstance(page, dict) else None
+                            elif isinstance(page, dict) and isinstance(page.get("value"), list):
+                                all_values.extend(page["value"])
+                                next_url = page.get("@odata.nextLink")
+                                combined = page
+                            else:
+                                combined = page
+                                next_url = None
+                    if join_mode:
+                        combined = {"value": joined_objects}
+                    elif combined is not None and isinstance(combined.get("value"), list):
                         combined["value"] = all_values
                         combined.pop("@odata.nextLink", None)
+                    if combined is None and failures:
+                        failed_target, code, msg = failures[0]
+                        error_lines.append(msg)
+                        st = "access_denied" if code in (401, 403) else ("unsupported" if code in (404, 405) else "error")
+                        records.append({"id": fname, "outputFile": fname, "endpointOrCommand": f"GET {uri}", "category": "graph", "permissionTier": "multi_readonly", "status": st, "httpStatusOrExitCode": code, "bytes": 0, "error": msg})
+                        continue
+                    for failure in failures:
+                        error_lines.append(failure[2])
                     written = atomic_write(out_dir, fname, json.dumps(combined, indent=2).encode("utf-8"))
                     is_empty = isinstance(combined, dict) and isinstance(combined.get("value"), list) and len(combined["value"]) == 0
-                    records.append({"id": fname, "outputFile": fname, "endpointOrCommand": f"GET {uri}", "category": "graph", "permissionTier": "least_readonly", "status": "empty_ok" if is_empty else "ok", "httpStatusOrExitCode": status, "bytes": written, "allowEmpty": allow_empty})
+                    record = {"id": fname, "outputFile": fname, "endpointOrCommand": f"GET {uri}", "category": "graph", "permissionTier": "least_readonly", "status": "empty_ok" if is_empty else "ok", "httpStatusOrExitCode": status, "bytes": written, "allowEmpty": allow_empty}
+                    if join_mode:
+                        record["joinTargets"] = len(targets)
+                    if failures:
+                        record["partialErrors"] = len(failures)
+                    records.append(record)
             except urllib.error.HTTPError as exc:
                 msg = f"HTTP {exc.code} on {uri}"
                 error_lines.append(msg)
@@ -5845,7 +5978,7 @@ def main():
             "accessDenied": sum(1 for r in records if r["status"] == "access_denied"),
             "unsupported": sum(1 for r in records if r["status"] == "unsupported"),
             "error": sum(1 for r in records if r["status"] == "error"),
-            "skipped": 0,
+            "skipped": sum(1 for r in records if r["status"] == "skipped"),
         },
         "files": records,
         "errorLogFile": "errors.log",
@@ -9598,6 +9731,18 @@ export function generateScriptPair(
       effectiveMethod === 'ms_graph_rest'
         ? `3. Full collection (add --cloud gcchigh for US Gov): \`python3 ${file2.fileName} --tenant-id contoso-lab.onmicrosoft.com --client-id <APP_ID> --endpoints ${file1.fileName}\``
         : `3. Full EXO collection: \`pwsh -File .\\${file2.fileName} -AppId <APP_ID> -CertificateThumbprint <THUMB> -Organization contoso-lab.onmicrosoft.com -CommandsFile ${file1.fileName}\``,
+      '',
+      '## Endpoint Manifest Format',
+      '- One line per target: output_filename | graph_uri | allow_empty_bool | parent_file:key_field',
+      '- The optional 4th field joins a per-object GET to a parent collection file: the collector reads the key values out of the parent file and issues one GET per key.',
+      '- Date parameters are placeholders the collector fills from the collection date: {today}, {yesterday}, {monthStart}, {runStartDateTime} (run date minus 30 days), {runEndDateTime} (run date).',
+      '- A target whose placeholder cannot be resolved is written to errors.log and recorded with status "skipped" in collection_manifest.json, so it never fails the run.',
+      '- Targets ending in .csv are Graph usage reports and are stored verbatim as text/csv.',
+      '',
+      '## Guardrails',
+      '- Read-only only: every scope in this bundle is a *.Read.* application permission. No *.ReadWrite.* scope is requested anywhere.',
+      '- Per-object GETs need their parent collection collected in the same run, so keep the parent output files together with the endpoint manifest.',
+      '- Tenant licensing still gates some responses: Entra ID P1/P2 endpoints return HTTP 403 on non-premium tenants and are logged as access_denied.',
       '',
     ].join('\n')
     : isVeeam
