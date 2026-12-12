@@ -256,24 +256,6 @@ const M365_WEBUI_COMMANDS: CollectionCommand[] = [
 // RFC 5737 Synthetic Payloads (Matched to docs/extracted/core-m365/synthetic_samples/)
 // ============================================================================
 const M365_EXO_SYNTHETIC_FILES: SyntheticFile[] = [
-  {
-id: 'm365-sf-spo-settings',
-    fileName: 'admin_sharepoint_settings.json',
-    method: 'ms_graph_rest',
-    minUseCase: 'infra',
-    format: 'json',
-    sourceCommandOrPath: 'GET /v1.0/admin/sharepoint/settings',
-    description: 'SharePoint tenant sharing and legacy authentication settings.',
-    schemaHighlights: ['isLegacyAuthProtocolsEnabled', 'isResharingByExternalUsersEnabled', 'isLoopEnabled'],
-    content: json({
-      id: 'sharepointSettings',
-      isLegacyAuthProtocolsEnabled: false,
-      isResharingByExternalUsersEnabled: false,
-      isLoopEnabled: true,
-      deletedUserPersonalSiteRetentionPeriodInDays: 30,
-    }),
-  },
-
   // ── Edge Cases, Trap Demo & UTC Timestamp for Graph REST ──────────────────
   {
     id: 'm365-sf-empty',
@@ -545,15 +527,15 @@ export const microsoft365TenantBlueprint: DeviceBlueprint = {
   wizardBrandLabel: 'Microsoft',
   deviceFamily: 'Microsoft 365 Tenant (Entra ID, Licensing, Exchange, SharePoint, Teams, Intune, Defender, Purview)',
   architectureSummary:
-    'Full-catalog read-only Microsoft 365 SaaS telemetry (Commercial or US Gov GCC/GCC High) driven by 395 verified Microsoft Graph v1.0 GET endpoints extracted directly from the official Graph OpenAPI specs, organised into 13 sub-service sections (Tenant & Connections, Subscriptions & Licensing, Users & Roles, Groups & Apps, Governance/Policies/PIM, Audit & Sign-in Activity, Exchange & Mailboxes, SharePoint & OneDrive, Teams & Collaboration, Intune Endpoints, Defender & Identity Protection, Compliance & Data Governance, Service Health) plus Exchange Online PowerShell v3.11.1+ App-Only CBA for Shared Mailbox ACLs, Forwarding, Transport Rules, DKIM and Connectors.',
+    'Full-catalog read-only Microsoft 365 SaaS telemetry (Commercial or US Gov GCC/GCC High) driven by 651 verified Microsoft Graph v1.0 GET endpoints extracted directly from all 39 official Graph OpenAPI workload specs, organised into 13 sub-service sections (Tenant & Connections, Subscriptions & Licensing, Users & Roles, Groups & Apps, Governance/Policies/PIM, Audit & Sign-in Activity, Exchange & Mailboxes, SharePoint & OneDrive, Teams & Collaboration, Intune Endpoints, Defender & Identity Protection, Compliance & Data Governance, Service Health) plus Exchange Online PowerShell v3.11.1+ App-Only CBA for Shared Mailbox ACLs, Forwarding, Transport Rules, DKIM and Connectors.',
   lastVerifiedDate: '2026-12-12',
-  verificationBadge: 'Microsoft Graph v1.0 OpenAPI Verified (395 GET endpoints, 13 sub-service sections, 14 report tabs)',
+  verificationBadge: 'Microsoft Graph v1.0 OpenAPI Verified (651 GET endpoints, 13 sub-service sections, 14 report tabs, 3,105 header rows)',
   honestLimitations: [
     'Microsoft Graph REST API cannot read Shared Mailbox FullAccess/SendAs ACLs, ForwardingSmtpAddress, Inbox/Transport Rules, DKIM Signing Config, or SMTP Connectors — use Method #2 (Exchange Online PowerShell v3) to collect them.',
     'M365 /reports/* CSV APIs return anonymized 32-char UPN hashes if displayConcealedNames is enabled in M365 Admin Center -> Org Settings -> Reports.',
     'signInActivity, Conditional Access, and PIM Assignment/Eligibility Schedules require Entra ID P1/P2 licensing (Business Basic/Free tenants return HTTP 403 NonPremiumTenant).',
     'Service Health, Intune, Defender XDR and Purview endpoints are tagged endpoint_verified: the URI, permission tier and least-privilege scope come from the official OpenAPI specs, but the response payload has not been captured against a live tenant.',
-    'Of the 395 Graph GETs, 377 are collection-level, 17 are per-object GETs that need a parent id and are collected by joining the parent collection file at runtime, and 1 (getPrinterArchivedPrintJobs) is skipped at run time with status "skipped" because Graph exposes no listable printer-id collection to join.',
+    'Of the 651 Graph GETs, 628 are collection-level, 22 are per-object GETs that need a parent id and are collected by joining the parent collection file at runtime, and 1 (getPrinterArchivedPrintJobs) is skipped at run time with status "skipped" because Graph exposes no listable printer-id collection to join.',
     'Microsoft Graph usage-report CSVs (/reports/*) return a column set that varies with tenant settings; the sampled column list is the documented common shape, not a tenant-specific guarantee.',
     'Usage-report date parameters are resolved by the collector from the collection date ({yesterday} for single-day reports, a trailing 30-day window for archived print-job reports), so no report ships with a frozen date that would silently return stale data.',
   ],
@@ -567,7 +549,7 @@ export const microsoft365TenantBlueprint: DeviceBlueprint = {
     targetLabel: 'Cloud Authority',
     targetValue: 'https://graph.microsoft.com/v1.0',
     targetSub: 'Swap to graph.microsoft.us & login.microsoftonline.us for GCC High / DoD.',
-    roleValue: 'Tier 1 Read-Only Graph Application Scopes (16 baseline endpoints of a 395-endpoint catalog)',
+    roleValue: 'Tier 1 Read-Only Graph Application Scopes (10 baseline endpoints of a 651-endpoint catalog)',
     neverRolesLabel: 'Never *.ReadWrite.All or Global Admin',
     roleSub: 'Core Baseline stays strictly Tier 1; Intune, Defender, Purview, PIM, Conditional Access, Audit and SharePoint unlock modularly per sub-service.',
     portSummaryByMethod: {

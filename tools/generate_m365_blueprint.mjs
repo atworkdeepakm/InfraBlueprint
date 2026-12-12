@@ -118,10 +118,38 @@ function routeSheet(p) {
   if (/^\/teams/.test(l)) return 'Teams & Collaboration';
   if (/^\/devicemanagement/.test(l)) return 'Intune Endpoints';
   if (/^\/deviceappmanagement/.test(l)) return 'Intune Endpoints';
+  if (/^\/security\/(datasecurityandgovernance|labels|subjectrightsrequests|collaboration)/.test(l)) return 'Compliance & Data Governance';
   if (/^\/security/.test(l)) return 'Defender & Identity Protection';
   if (/^\/identityprotection/.test(l)) return 'Defender & Identity Protection';
   if (/^\/compliance/.test(l)) return 'Compliance & Data Governance';
   if (/^\/admin\/serviceannouncement/.test(l)) return 'Service Health & Communications';
+  if (/^\/identity\/(apiconnectors|crosstenantaccess|providers|externalidp)/.test(l)) return 'Governance, Policies & PIM';
+  if (/^\/planner/.test(l)) return 'Teams & Collaboration';
+  if (/^\/bookingbusinesses/.test(l)) return 'Teams & Collaboration';
+  if (/^\/chats/.test(l)) return 'Teams & Collaboration';
+  if (/^\/drive/.test(l) || /^\/shares/.test(l)) return 'SharePoint & OneDrive';
+  if (/^\/print/.test(l)) return 'Service Health & Communications';
+  if (/^\/people/.test(l)) return 'Users & Roles';
+  if (/^\/schemaextensions/.test(l)) return 'Governance, Policies & PIM';
+  if (/^\/changelog/.test(l)) return 'Service Health & Communications';
+  if (/^\/calendar/.test(l) || /^\/notes/.test(l)) return 'Exchange & Mailboxes';
+  if (/^\/identitygovernance/.test(l) || /^\/identity\/governance/.test(l)) return 'Governance, Policies & PIM';
+  if (/^\/identity\/(identityproviders|providers|authenticationeventlisteners|authenticationeventsflows|b2xuserflows|customauthenticationextensions|userflowattributes|riskprevention|verifiedid)/.test(l)) return 'Users & Roles';
+  if (/^\/rolemangement\/entitlementmanagement/.test(l)) return 'Governance, Policies & PIM';
+  if (/^\/rolemangement/.test(l)) return 'Users & Roles';
+  if (/^\/directory\/(administrativeunits|attributesets|customsecurityattributedefinitions|roletemplates|tenantgovernance)/.test(l)) return 'Governance, Policies & PIM';
+  if (/^\/directory\/(federationconfigurations|onpremisesynchronization|publickeyinfrastructure|recovery)/.test(l)) return 'Users & Roles';
+  if (/^\/solutions\/virtualevents/.test(l)) return 'Teams & Collaboration';
+  if (/^\/solutions\/booking/.test(l)) return 'Teams & Collaboration';
+  if (/^\/solutions\/backuprestore/.test(l)) return 'Service Health & Communications';
+  if (/^\/admin\/configurationmanagement/.test(l)) return 'Service Health & Communications';
+  if (/^\/teamwork/.test(l)) return 'Teams & Collaboration';
+  if (/^\/invitations/.test(l)) return 'Users & Roles';
+  if (/^\/informationprotection/.test(l)) return 'Defender & Identity Protection';
+  if (/^\/search/.test(l)) return 'SharePoint & OneDrive';
+  if (/^\/privacy/.test(l)) return 'Compliance & Data Governance';
+  if (/^\/external\//.test(l)) return 'Defender & Identity Protection';
+  if (/^\/subscriptions/.test(l)) return 'Subscriptions & Licensing';
   return 'Tenant & Connections';
 }
 
@@ -149,6 +177,7 @@ const STATIC_PARAMS = {
   contentFormats: 'text/plain',
   category: 'device',
   uniqueName: 'contoso-lab',
+  role: 'admin',
 };
 
 // param -> [parent collection path, join key field]
@@ -176,6 +205,9 @@ const ID_PARENT = {
   'mobileapp-id': ['deviceAppManagement/mobileApps', 'id'],
   'manageddevice-id': ['deviceManagement/managedDevices', 'id'],
   'organization-id': ['organization', 'id'],
+  objectId: ['users', 'id'],
+  tenantId: ['organization', 'id'],
+  accessPackageId: ['identityGovernance/entitlementManagement/accessPackages', 'id'],
 };
 
 // Endpoint-scoped parent joins. Needed when a parameter name maps to a different parent
@@ -478,17 +510,27 @@ function main() {
     let parentFile = '';
     let joinKey = '';
     const scopedParent = ENDPOINT_PARENT[endpointPath];
-    const resolvedPath = endpointPath.replace(/\{([^}]+)\}/g, (_x, name) => {
+    // An endpoint is only joinable when exactly one of its placeholders is an entity key.
+    // Endpoints that need two different keys cannot be expressed by a single parent join,
+    // so they stay unresolved and are skipped cleanly at run time.
+    const joinCandidates = [];
+    for (const name of placeholders) {
       if (scopedParent && scopedParent.param.toLowerCase() === name.toLowerCase()) {
         const pf = collectionFile.get('/' + scopedParent.parent.toLowerCase());
-        if (pf) { parentFile = pf; joinKey = scopedParent.key; return '{' + name + '}'; }
+        if (pf) joinCandidates.push({ name, file: pf, key: scopedParent.key });
+        continue;
       }
       const key = Object.keys(ID_PARENT).find((k) => k.toLowerCase() === name.toLowerCase());
-      if (key) {
-        const coll = ID_PARENT[key][0];
-        const field = ID_PARENT[key][1];
-        const pf = collectionFile.get('/' + coll.toLowerCase());
-        if (pf) { parentFile = pf; joinKey = field; return '{' + name + '}'; }
+      if (!key) continue;
+      const pf = collectionFile.get('/' + ID_PARENT[key][0].toLowerCase());
+      if (pf) joinCandidates.push({ name, file: pf, key: ID_PARENT[key][1] });
+    }
+    const join = joinCandidates.length === 1 ? joinCandidates[0] : null;
+    const resolvedPath = endpointPath.replace(/\{([^}]+)\}/g, (_x, name) => {
+      if (join && join.name.toLowerCase() === name.toLowerCase()) {
+        parentFile = join.file;
+        joinKey = join.key;
+        return '{' + name + '}';
       }
       const stat = STATIC_PARAMS[name];
       if (stat !== undefined) return stat;
@@ -510,12 +552,24 @@ function main() {
           : (/Yes/.test(r['Pageable (@odata.nextLink)'] || '') ? 'Follow @odata.nextLink until exhausted (Graph caps pages at 100-999 items).' : 'Single-page response.');
 
     const endpointFields = fieldsByEndpoint.get(endpointPath) || fieldsByFile.get(r['Output File']) || [];
+    // Usage reports return text/csv and carry no JSON schema, so their field list is the CSV
+    // column header row. Those columns become the report header rows for the sheet.
+    const csvCols = isCsv ? csvColumnsFor(endpointPath) : [];
+    const headerFields = isCsv
+      ? csvCols.map((c) => ({
+          path: c,
+          desc: 'Column "' + c + '" of the Microsoft Graph usage report CSV.',
+          type: /date|time/i.test(c) ? 'string' : /count|units|quota|number|file count/i.test(c) ? 'integer' : 'string',
+          format: /date|time/i.test(c) ? 'date-time' : '',
+          unit: /byte/i.test(c) ? 'byte' : '',
+        }))
+      : endpointFields;
     let content;
     let format;
     let schemaHighlights;
     if (isCsv) {
       format = 'csv';
-      const cols = csvColumnsFor(endpointPath);
+      const cols = csvCols;
       schemaHighlights = cols.slice(0, 6);
       const row = cols.map((c) => {
         if (/date/i.test(c)) return '2026-12-08';
@@ -597,7 +651,7 @@ function main() {
 
     const picked = [];
     const seenPath = new Set();
-    for (const f of endpointFields) {
+    for (const f of headerFields) {
       if (seenPath.has(f.path)) continue;
       seenPath.add(f.path);
       picked.push(f);

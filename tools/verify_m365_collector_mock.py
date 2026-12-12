@@ -51,6 +51,29 @@ def build_specs():
 SPECS = build_specs()
 REQUESTS = []
 
+# Runtime date placeholders the collector fills from the collection date.
+RUNTIME_PLACEHOLDERS = {"today", "yesterday", "monthstart", "runstartdatetime", "runenddatetime"}
+_PLACEHOLDER = re.compile(r"\{([^}]+)\}")
+
+
+def spec_lines():
+    with open(SPEC, encoding="utf-8") as fh:
+        return [l.strip() for l in fh if l.strip() and not l.strip().startswith("#")]
+
+
+def expected_skipped():
+    """Endpoints the collector cannot resolve: a placeholder that is neither a runtime date
+    parameter nor backed by a parent collection join."""
+    count = 0
+    for line in spec_lines():
+        parts = line.split("|")
+        uri = parts[1]
+        has_parent = len(parts) > 3 and bool(parts[3].strip())
+        names = [n for n in _PLACEHOLDER.findall(uri) if n.lower() not in RUNTIME_PLACEHOLDERS]
+        if names and not has_parent:
+            count += 1
+    return count
+
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
@@ -156,7 +179,9 @@ def main():
     records = {r["id"]: r for r in manifest["files"]}
     totals = manifest["totals"]
 
-    check("manifest lists 395 endpoints", len(manifest["files"]) == 395, str(len(manifest["files"])))
+    expected_total = len(spec_lines())
+    check("manifest lists every endpoint", len(manifest["files"]) == expected_total,
+          "%s vs %s" % (len(manifest["files"]), expected_total))
     check("manifest schemaVersion 1.0.0", manifest.get("schemaVersion") == "1.0.0")
 
     # --- parent-collection join ---
@@ -230,11 +255,13 @@ def main():
 
     # --- manifest totals ---
     skipped_ids = sorted(r["id"] for r in manifest["files"] if r["status"] == "skipped")
-    check("only the unjoinable endpoint is skipped", skipped_ids == [printer], str(skipped_ids))
-    check("skipped total counted", totals.get("skipped") == 1, json.dumps(totals))
+    expect_skipped = expected_skipped()
+    check("only the unjoinable endpoints are skipped", len(skipped_ids) == expect_skipped,
+          "%s vs %s" % (len(skipped_ids), expect_skipped))
+    check("skipped total counted", totals.get("skipped") == expect_skipped, json.dumps(totals))
     check("no unexpected errors", totals.get("error", 0) == 0, json.dumps(totals))
     check("ok + empty_ok accounts for the rest",
-          totals.get("ok", 0) + totals.get("emptyOk", 0) == 394, json.dumps(totals))
+          totals.get("ok", 0) + totals.get("emptyOk", 0) == expected_total - expect_skipped, json.dumps(totals))
 
     # --- errors.log and zip ---
     check("errors.log written", os.path.exists(os.path.join(raw, "errors.log")))

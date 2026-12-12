@@ -43,7 +43,7 @@ It covers **pre-parsing collection planning & local evidence validation** — ze
 | **Virtualization** | Proxmox Server Solutions Proxmox VE (`Enterprise Cluster`, `Ceph HCI`, `Single Node`) | PVE `9.0 / 9.1`, `8.2–8.4 LTS`, `8.0–8.1`, `7.4 (EOL)` | PVE REST API (`HTTPS 8006` + `PVEAPIToken` Python), `pvesh --output-format json` SSH CLI (Bash), PVE Web UI (Runbook) | `src/data/blueprints/proxmoxVe.ts` |
 | **Virtualization** | Microsoft Hyper-V & Failover Clustering | Windows Server `2025`, `2022`, `2019` | PowerShell (`Get-VM`, `Get-VMHost`, `Get-Cluster*`), Hyper-V Manager UI (Runbook) | `src/data/blueprints/microsoftHyperV.ts` |
 | **Hyperconverged / Virtualization** | Nutanix AOS & Prism Central (`v4 API`) | AOS `6.10 / 7.0`, `6.5 LTS` | Prism Central / Prism Element REST API, `ncli` / `acli` CLI, Prism UI (Runbook) | `src/data/blueprints/nutanixAos.ts` |
-| **Cloud, Identity & SaaS** | Microsoft 365 (`Full Tenant — 395 Graph GETs across 13 sub-services: Entra, Licensing, Exchange, SPO/OneDrive, Teams, Intune, Defender, Purview`) | Graph `v1.0` (OpenAPI-verified) · EXO `3.11.1+` | Microsoft Graph REST API (Python), Exchange Online PowerShell v3 (`Exchange.ManageAsApp` PS), Admin Center UI (Runbook) | `src/data/blueprints/microsoft365Tenant.ts` |
+| **Cloud, Identity & SaaS** | Microsoft 365 (`Full Tenant — 651 Graph GETs across 13 sub-services: Entra, Licensing, Exchange, SPO/OneDrive, Teams, Intune, Defender, Purview`) | Graph `v1.0` (OpenAPI-verified) · EXO `3.11.1+` | Microsoft Graph REST API (Python), Exchange Online PowerShell v3 (`Exchange.ManageAsApp` PS), Admin Center UI (Runbook) | `src/data/blueprints/microsoft365Tenant.ts` |
 | **Cloud, Identity & SaaS** | Microsoft Entra ID Standalone (`Graph API v1.0 & SDK`) | Graph `v1.0 / beta`, US Gov GCC High | Microsoft Graph REST API (Python), `Microsoft.Graph` PowerShell SDK, Entra Portal UI (Runbook) | `src/data/blueprints/microsoftEntraId.ts` |
 | **Cloud, Identity & SaaS** | Microsoft Active Directory Domain Services (`AD DS`) | Windows Server `2025–2016` DFL/FFL | ActiveDirectory PowerShell (`Get-AD*`, `repadmin`, `dcdiag`), ADUC / Sites & Services UI (Runbook) | `src/data/blueprints/activeDirectory.ts` |
 | **Cloud, Identity & SaaS** | ServiceNow CMDB (`Table REST API & CSDM`) | Australia / Zurich, Yokohama / Xanadu | Table REST API (`/api/now/table/*` Python `GET`), List View Export UI (Runbook) | `src/data/blueprints/serviceNowCmdb.ts` |
@@ -119,11 +119,12 @@ Run `npm run build` and upload the contents of `dist/` to any web root or subdir
 
 The Microsoft 365 tenant blueprint is generated from the official Microsoft Graph v1.0 OpenAPI
 specifications rather than hand-written, so every URI, field path and least-privilege scope stays
-grounded in vendor specs.
+grounded in vendor specs. All 39 workload specs are parsed with no path-prefix filter, which is
+the complete public Graph v1.0 GET surface.
 
 ```bash
-# 1. Extract the verified GET endpoint catalog from the Graph OpenAPI specs
-python tools/extract_m365_openapi.py --profile custom --workloads <workloads> --prefixes <prefixes> \
+# 1. Extract the verified GET endpoint catalog from every Graph v1.0 workload spec
+python tools/extract_m365_openapi.py --profile custom --workloads <all 39 workloads> \
   --out-dir docs/extracted/m365-full --cache-dir .cache/openapi_extractor
 
 # 2. Regenerate the blueprint modules from the extracted catalog
@@ -132,11 +133,14 @@ node tools/generate_m365_blueprint.mjs
 # 3. Regression-test the generated collector against a local mock Microsoft Graph
 node tools/verify_m365_collector.mjs
 python tools/verify_m365_collector_mock.py
+
+# 4. Build and validate the M365 evidence artifacts
+node tools/build_m365_artifacts.mjs
 ```
 
-The generator writes `src/data/blueprints/m365/generated/` (395 commands, 395 synthetic files,
-1,471 report headers, 13 report tabs). The hand-written Exchange Online PowerShell commands,
-web-UI command, 13 EXO synthetic files and 9 EXO report headers stay in
+The generator writes `src/data/blueprints/m365/generated/` (651 commands, 651 synthetic files,
+3,105 report headers, 13 report tabs). The hand-written Exchange Online PowerShell commands,
+web-UI command, 15 EXO synthetic files and 9 EXO report headers stay in
 `src/data/blueprints/microsoft365Tenant.ts`.
 
 **Collector endpoint manifest format** (`m365_graph_endpoints.txt`):
