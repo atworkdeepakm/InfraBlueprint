@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   Download,
@@ -19,6 +19,7 @@ interface RawOutputPageProps {
   selection: SelectionState;
   activeScopeLabel?: string;
   initialFileName?: string | null;
+  initialHighlightTerm?: string | null;
   onConsumeInitialFile?: () => void;
 }
 
@@ -52,28 +53,94 @@ function renderJsonValue(val: string) {
   return <span className="text-slate-700 dark:text-slate-300">{val}</span>;
 }
 
-function SyntaxViewer({ file }: { file: SyntheticFile }) {
+function escapeRegExpRaw(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function findMatchingLineIndex(
+  lines: string[],
+  format: SyntheticFile['format'],
+  term: string | null,
+): number {
+  if (!term || !term.trim()) return -1;
+  const clean = term.trim();
+  // Normalize leaf key if a full dot-path was passed
+  const leaf = clean.includes('.') || clean.includes('[]')
+    ? clean.replace(/\[\]/g, '').split('.').filter(Boolean).pop() ?? clean
+    : clean;
+
+  if (format === 'json') {
+    const keyRegex = new RegExp(`^\\s*"${escapeRegExpRaw(leaf)}"\\s*:`, 'i');
+    const exactIdx = lines.findIndex((l) => keyRegex.test(l));
+    if (exactIdx !== -1) return exactIdx;
+  }
+
+  const lowerClean = clean.toLowerCase();
+  const lowerLeaf = leaf.toLowerCase();
+  const directIdx = lines.findIndex((l) => l.toLowerCase().includes(lowerClean));
+  if (directIdx !== -1) return directIdx;
+  if (lowerLeaf !== lowerClean) {
+    return lines.findIndex((l) => l.toLowerCase().includes(lowerLeaf));
+  }
+  return -1;
+}
+
+function SyntaxViewer({
+  file,
+  highlightTerm,
+  flashActive,
+}: {
+  file: SyntheticFile;
+  highlightTerm?: string | null;
+  flashActive?: boolean;
+}) {
   const lines = useMemo(() => file.content.split('\n'), [file.content]);
+  const matchedLineIdx = useMemo(
+    () => findMatchingLineIndex(lines, file.format, highlightTerm ?? null),
+    [lines, file.format, highlightTerm],
+  );
+  const matchedRowRef = useRef<HTMLTableRowElement | null>(null);
+
+  useEffect(() => {
+    if (matchedLineIdx < 0) return;
+    const frame = window.requestAnimationFrame(() => {
+      matchedRowRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [matchedLineIdx, file.fileName, highlightTerm]);
 
   return (
     <table className="w-full border-collapse font-mono text-xs leading-relaxed">
       <tbody>
-        {lines.map((line, idx) => (
-          <tr key={idx} className="hover:bg-slate-200/40 dark:hover:bg-slate-800/40">
-            <td className="w-11 select-none border-r border-slate-200 px-2.5 py-0.5 text-right text-[10px] text-slate-400 dark:border-slate-800 dark:text-slate-600">
-              {idx + 1}
-            </td>
-            <td className="whitespace-pre px-3.5 py-0.5">
-              {file.format === 'json' ? (
-                renderJsonLine(line)
-              ) : file.format === 'csv' && idx === 0 ? (
-                <span className="font-bold text-indigo-600 dark:text-indigo-400">{line}</span>
-              ) : (
-                <span className="text-slate-800 dark:text-slate-200">{line}</span>
-              )}
-            </td>
-          </tr>
-        ))}
+        {lines.map((line, idx) => {
+          const isMatch = idx === matchedLineIdx;
+          return (
+            <tr
+              key={idx}
+              ref={isMatch ? matchedRowRef : undefined}
+              className={`transition-colors duration-300 ${
+                isMatch && flashActive
+                  ? 'bg-amber-200/85 ring-1 ring-inset ring-amber-400 dark:bg-amber-500/30 dark:ring-amber-400/80'
+                  : isMatch
+                    ? 'bg-amber-50/90 dark:bg-amber-950/40'
+                    : 'hover:bg-slate-200/40 dark:hover:bg-slate-800/40'
+              }`}
+            >
+              <td className="w-11 select-none border-r border-slate-200 px-2.5 py-0.5 text-right text-[10px] text-slate-400 dark:border-slate-800 dark:text-slate-600">
+                {idx + 1}
+              </td>
+              <td className="whitespace-pre px-3.5 py-0.5">
+                {file.format === 'json' ? (
+                  renderJsonLine(line)
+                ) : file.format === 'csv' && idx === 0 ? (
+                  <span className="font-bold text-indigo-600 dark:text-indigo-400">{line}</span>
+                ) : (
+                  <span className="text-slate-800 dark:text-slate-200">{line}</span>
+                )}
+              </td>
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   );
@@ -88,6 +155,7 @@ export function RawOutputPage({
   selection,
   activeScopeLabel,
   initialFileName,
+  initialHighlightTerm,
   onConsumeInitialFile,
 }: RawOutputPageProps) {
   const manifestFile = useMemo(
@@ -109,15 +177,31 @@ export function RawOutputPage({
     return allFiles[0] ? getFileKey(allFiles[0]) : '';
   });
   const [zipBusy, setZipBusy] = useState(false);
+  const [activeHighlightTerm, setActiveHighlightTerm] = useState<string | null>(
+    () => initialHighlightTerm ?? null,
+  );
+  const [highlightFlash, setHighlightFlash] = useState<boolean>(
+    () => Boolean(initialHighlightTerm),
+  );
 
   useEffect(() => {
     if (!initialFileName) return;
+    setFileSearch('');
     const found = allFiles.find((f) => f.fileName === initialFileName);
     if (found) {
       setActiveFileId(getFileKey(found));
     }
+    if (initialHighlightTerm) {
+      setActiveHighlightTerm(initialHighlightTerm);
+      setHighlightFlash(true);
+      const timer = window.setTimeout(() => setHighlightFlash(false), 2200);
+      onConsumeInitialFile?.();
+      return () => window.clearTimeout(timer);
+    }
+    setActiveHighlightTerm(null);
+    setHighlightFlash(false);
     onConsumeInitialFile?.();
-  }, [initialFileName, allFiles, onConsumeInitialFile]);
+  }, [initialFileName, initialHighlightTerm, allFiles, onConsumeInitialFile]);
 
   const filteredFiles = useMemo(() => {
     const q = fileSearch.trim().toLowerCase();
@@ -258,6 +342,11 @@ export function RawOutputPage({
                     <span className="rounded bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
                       {activeFile.sourceCommandOrPath}
                     </span>
+                    {activeHighlightTerm && (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-900 ring-1 ring-amber-300/80 dark:bg-amber-950/70 dark:text-amber-200 dark:ring-amber-700/70">
+                        Matched: &ldquo;{activeHighlightTerm}&rdquo;
+                      </span>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2">
@@ -329,7 +418,11 @@ export function RawOutputPage({
                     </div>
                   </div>
                 ) : (
-                  <SyntaxViewer file={activeFile} />
+                  <SyntaxViewer
+                    file={activeFile}
+                    highlightTerm={activeHighlightTerm}
+                    flashActive={highlightFlash}
+                  />
                 )}
               </div>
             </>

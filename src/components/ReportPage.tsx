@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -33,6 +33,8 @@ interface ReportPageProps {
   customEnabledSheets: Set<string>;
   customSelectedHeaderIds: Set<string>;
   includeExtendedFields?: boolean;
+  highlightHeaderId?: string | null;
+  onConsumeHighlightHeader?: () => void;
   onSelectSheet: (sheetName: string) => void;
   onChangeReportMode: (mode: ReportMode) => void;
   onToggleCustomSheet: (sheetName: string) => void;
@@ -61,6 +63,8 @@ export function ReportPage({
   customEnabledSheets,
   customSelectedHeaderIds,
   includeExtendedFields = false,
+  highlightHeaderId,
+  onConsumeHighlightHeader,
   onSelectSheet,
   onChangeReportMode,
   onToggleCustomSheet,
@@ -79,6 +83,25 @@ export function ReportPage({
   const [trapsDrawerOpen, setTrapsDrawerOpen] = useState(false);
   const [drillHighlight, setDrillHighlight] = useState<DrillHighlight | null>(null);
   const [baselineSyncedToast, setBaselineSyncedToast] = useState(false);
+  const [flashedHeaderId, setFlashedHeaderId] = useState<string | null>(null);
+  const specRowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
+
+  useEffect(() => {
+    if (!highlightHeaderId) return;
+    setViewMode('spec');
+    setSearchQuery('');
+    setFlashedHeaderId(highlightHeaderId);
+    const frame = window.requestAnimationFrame(() => {
+      const el = specRowRefs.current.get(highlightHeaderId);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    const timer = window.setTimeout(() => setFlashedHeaderId(null), 2200);
+    onConsumeHighlightHeader?.();
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [highlightHeaderId, onConsumeHighlightHeader]);
 
   const isBaselineMode = selection.reportMode === 'baseline';
   const isRestMethod = METHOD_INFO[selection.method].isRestEndpoint;
@@ -812,16 +835,23 @@ export function ReportPage({
                               ? 'bg-blue-500'
                               : 'bg-teal-500';
 
+                        const isFlashed = flashedHeaderId === row.id;
                         return (
                           <tr
                             key={row.id}
-                            className={
-                              row.isUnmapped
-                                ? 'bg-red-50/90 text-red-950 dark:bg-red-950/40 dark:text-red-100'
-                                : !checked
-                                  ? 'opacity-45 hover:opacity-80'
-                                  : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'
-                            }
+                            ref={(el) => {
+                              if (el) specRowRefs.current.set(row.id, el);
+                              else specRowRefs.current.delete(row.id);
+                            }}
+                            className={`transition-colors duration-300 ${
+                              isFlashed
+                                ? 'bg-amber-100/90 ring-2 ring-inset ring-amber-400 dark:bg-amber-500/25 dark:ring-amber-400/70'
+                                : row.isUnmapped
+                                  ? 'bg-red-50/90 text-red-950 dark:bg-red-950/40 dark:text-red-100'
+                                  : !checked
+                                    ? 'opacity-45 hover:opacity-80'
+                                    : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/40'
+                            }`}
                           >
                             <td
                               className={`sticky left-0 z-10 border-r border-slate-200/90 px-2.5 py-2 text-slate-600 whitespace-nowrap dark:border-slate-800 dark:text-slate-300 ${row.isUnmapped

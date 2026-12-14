@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Archive,
@@ -23,6 +23,11 @@ import { PermissionStatusBar } from './PermissionStatusBar';
 interface RequirementsPageProps {
   view: ResolvedBlueprintView;
   selection: SelectionState;
+  highlightTarget?: {
+    section: 'prereqs' | 'roles' | 'setup' | 'traps';
+    term?: string;
+  } | null;
+  onConsumeHighlight?: () => void;
   onSwitchMethod: (method: CollectionMethodId) => void;
   onRemoveEndpoint?: (endpointId: string) => void;
   onResetToLeastPrivilege?: () => void;
@@ -30,6 +35,8 @@ interface RequirementsPageProps {
 
 export function RequirementsPage({
   view,
+  highlightTarget,
+  onConsumeHighlight,
   onSwitchMethod,
   onRemoveEndpoint = () => {},
   onResetToLeastPrivilege = () => {},
@@ -39,6 +46,34 @@ export function RequirementsPage({
   const [activeTab, setActiveTab] = useState<string>(
     () => req.setupOptions[0]?.id ?? 'verify',
   );
+  const [flashedSection, setFlashedSection] = useState<
+    'prereqs' | 'roles' | 'setup' | 'traps' | null
+  >(null);
+  const [flashedTerm, setFlashedTerm] = useState<string | null>(null);
+  const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
+
+  useEffect(() => {
+    if (!highlightTarget) return;
+    setFlashedSection(highlightTarget.section);
+    setFlashedTerm(highlightTarget.term ?? null);
+    const frame = window.requestAnimationFrame(() => {
+      const targetEl =
+        sectionRefs.current[highlightTarget.section] ??
+        sectionRefs.current.prereqs;
+      if (targetEl) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+    const timer = window.setTimeout(() => {
+      setFlashedSection(null);
+      setFlashedTerm(null);
+    }, 2400);
+    onConsumeHighlight?.();
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [highlightTarget, onConsumeHighlight]);
 
   useEffect(() => {
     setActiveTab(req.setupOptions[0]?.id ?? 'verify');
@@ -131,8 +166,16 @@ export function RequirementsPage({
 
       {/* Strictly Method-Scoped 4-Column Prerequisites Strip */}
       <section
+        ref={(el) => {
+          sectionRefs.current.prereqs = el;
+        }}
+        data-req-section="prereqs"
         aria-label="Prerequisites Summary Strip"
-        className="wb-card rounded-xl border border-slate-200/90 dark:border-slate-800/90"
+        className={`wb-card rounded-xl border transition-all duration-300 ${
+          flashedSection === 'prereqs'
+            ? 'border-amber-400 ring-2 ring-amber-400/80 dark:border-amber-400'
+            : 'border-slate-200/90 dark:border-slate-800/90'
+        }`}
       >
         <div className="grid grid-cols-1 divide-y divide-slate-200/80 sm:grid-cols-2 lg:grid-cols-4 sm:divide-y-0 lg:divide-x dark:divide-slate-800/80">
           <div className="px-4 py-3.5">
@@ -261,8 +304,16 @@ export function RequirementsPage({
       {/* Dynamic Additional Role Setup Callout (when Tier 2 or Tier 3 roles are active) */}
       {elevatedRoles.length > 0 && (
         <section
+          ref={(el) => {
+            sectionRefs.current.roles = el;
+          }}
+          data-req-section="roles"
           aria-label="Additional Role Setup for Active Scope"
-          className="rounded-xl border border-sky-200/90 bg-sky-50/45 p-4 dark:border-sky-900/60 dark:bg-sky-950/20 space-y-3"
+          className={`rounded-xl border p-4 space-y-3 transition-all duration-300 ${
+            flashedSection === 'roles'
+              ? 'border-amber-400 bg-amber-50/60 ring-2 ring-amber-400/80 dark:border-amber-400 dark:bg-amber-950/30'
+              : 'border-sky-200/90 bg-sky-50/45 dark:border-sky-900/60 dark:bg-sky-950/20'
+          }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -335,7 +386,17 @@ export function RequirementsPage({
       )}
 
       {/* Strictly Method-Scoped Setup Guide & 1-Minute Verification Test */}
-      <section className="wb-card rounded-xl border border-slate-200/90 dark:border-slate-800/90 overflow-hidden">
+      <section
+        ref={(el) => {
+          sectionRefs.current.setup = el;
+        }}
+        data-req-section="setup"
+        className={`wb-card rounded-xl border overflow-hidden transition-all duration-300 ${
+          flashedSection === 'setup'
+            ? 'border-amber-400 ring-2 ring-amber-400/80 dark:border-amber-400'
+            : 'border-slate-200/90 dark:border-slate-800/90'
+        }`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 px-4 py-3 dark:border-slate-800/80">
           <div>
             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
@@ -467,6 +528,65 @@ export function RequirementsPage({
           )}
         </div>
       </section>
+
+      {/* Known Collection Traps & Caveats (deep-linkable from Global Search) */}
+      {blueprint.traps.length > 0 && (
+        <section
+          ref={(el) => {
+            sectionRefs.current.traps = el;
+          }}
+          data-req-section="traps"
+          aria-label="Known Collection Traps & Warnings"
+          className={`wb-card rounded-xl border p-4 space-y-2.5 transition-all duration-300 ${
+            flashedSection === 'traps'
+              ? 'border-amber-400 ring-2 ring-amber-400/80 dark:border-amber-400'
+              : 'border-slate-200/90 dark:border-slate-800/90'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+              <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
+              <span>Known Collection Traps ({blueprint.traps.length})</span>
+            </h3>
+          </div>
+          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+            {blueprint.traps.map((trap) => {
+              const isMatchedTrap =
+                flashedSection === 'traps' &&
+                flashedTerm &&
+                trap.title.toLowerCase().includes(flashedTerm.toLowerCase());
+              return (
+                <div
+                  key={trap.id}
+                  className={`rounded-lg border px-3 py-2 text-xs transition-colors duration-300 ${
+                    isMatchedTrap
+                      ? 'border-amber-400 bg-amber-100/80 ring-1 ring-amber-400 dark:border-amber-400 dark:bg-amber-500/20'
+                      : 'border-slate-200/80 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900/50'
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
+                    <span
+                      className={`rounded px-1.5 py-0.2 font-mono text-[9px] uppercase ${
+                        trap.severity === 'critical'
+                          ? 'bg-red-100 text-red-800 dark:bg-red-950/70 dark:text-red-300'
+                          : trap.severity === 'warning'
+                            ? 'bg-amber-100 text-amber-900 dark:bg-amber-950/70 dark:text-amber-300'
+                            : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                      }`}
+                    >
+                      {trap.severity}
+                    </span>
+                    <span className="truncate">{trap.title}</span>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-snug text-slate-600 dark:text-slate-400">
+                    {trap.detail}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Compact 1-Row Official Documentation Link Strip */}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-200/80 pt-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">

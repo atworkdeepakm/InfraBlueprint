@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -55,7 +55,8 @@ import { ArchitecturePage } from './components/ArchitecturePage';
 import { ScriptsPage } from './components/ScriptsPage';
 import { ValidatePage } from './components/ValidatePage';
 import { DeviceCatalogPage } from './components/DeviceCatalogPage';
-import { QuickDevicePalette } from './components/QuickDevicePalette';
+import { GlobalSearchModal } from './components/GlobalSearchModal';
+import type { GlobalSearchItem } from './utils/globalSearchIndex';
 import type { IngestedBundle } from './utils/validation/bundleIngestor';
 import {
   getValidationTabBadge,
@@ -153,6 +154,15 @@ export function App() {
   );
   const [activeReportSheet, setActiveReportSheet] = useState<string>('Systeminfo');
   const [deepLinkRawFileName, setDeepLinkRawFileName] = useState<string | null>(null);
+  const [deepLinkRawHighlight, setDeepLinkRawHighlight] = useState<string | null>(null);
+  const [deepLinkCommandId, setDeepLinkCommandId] = useState<string | null>(null);
+  const [deepLinkHeaderId, setDeepLinkHeaderId] = useState<string | null>(null);
+  const [deepLinkRequirement, setDeepLinkRequirement] = useState<{
+    section: 'prereqs' | 'roles' | 'setup' | 'traps';
+    term?: string;
+  } | null>(null);
+  const [catalogSearchQuery, setCatalogSearchQuery] = useState<string | null>(null);
+  const pendingDeepLinkRef = useRef<GlobalSearchItem | null>(null);
   const [validationBundle, setValidationBundle] = useState<IngestedBundle | null>(null);
   const [validationReconcileMode, setValidationReconcileMode] = useState<
     'active_scope' | 'full_catalog'
@@ -170,14 +180,69 @@ export function App() {
 
   // Reset unified scope cleanly whenever Device, Version Track, or Collection Method changes
   useEffect(() => {
-    const nextScope = buildInitialScopeState(
+    let nextScope = buildInitialScopeState(
       blueprint,
       selection.versionId,
       selection.method,
     );
+    const pending = pendingDeepLinkRef.current;
+    if (pending && pending.deviceId === blueprint.id) {
+      pendingDeepLinkRef.current = null;
+      if (
+        pending.category === 'api' ||
+        pending.category === 'json' ||
+        pending.category === 'header'
+      ) {
+        nextScope = setIncludeExtendedFieldsInScope(
+          nextScope,
+          blueprint,
+          true,
+        );
+        const idsToEnable: string[] = [];
+        if (pending.target.commandId) {
+          idsToEnable.push(pending.target.commandId);
+        }
+        if (pending.target.fileName) {
+          const matchingCmds = getMethodDataCommands(blueprint, selection.method).filter(
+            (c) => c.targetFileName === pending.target.fileName,
+          );
+          for (const mc of matchingCmds) idsToEnable.push(mc.id);
+        }
+        if (idsToEnable.length > 0) {
+          nextScope = setEndpointsInScope(
+            nextScope,
+            blueprint,
+            selection.versionId,
+            selection.method,
+            idsToEnable,
+            true,
+          );
+        }
+        if (pending.target.sheetName && !nextScope.selectedSheetNames.has(pending.target.sheetName)) {
+          nextScope = toggleSheetInScope(
+            nextScope,
+            blueprint,
+            selection.versionId,
+            selection.method,
+            pending.target.sheetName,
+            true,
+          );
+        }
+      }
+      setScopeState(nextScope);
+      setActiveReportSheet(
+        pending.target.sheetName ?? blueprint.reportTabs[0]?.reportName ?? '',
+      );
+      return;
+    }
+
     setScopeState(nextScope);
     setActiveReportSheet(blueprint.reportTabs[0]?.reportName ?? '');
     setDeepLinkRawFileName(null);
+    setDeepLinkRawHighlight(null);
+    setDeepLinkCommandId(null);
+    setDeepLinkHeaderId(null);
+    setDeepLinkRequirement(null);
   }, [blueprint, selection.versionId, selection.method]);
 
   const view = useMemo(
@@ -525,7 +590,156 @@ export function App() {
       handleSetEndpoints([backing.id], true);
     }
     setDeepLinkRawFileName(fileName);
+    setDeepLinkRawHighlight(null);
     navigateToPage('raw');
+  };
+
+  const handleSelectGlobalSearchResult = (item: GlobalSearchItem) => {
+    setPaletteOpen(false);
+
+    // Catalog-only device (no blueprint yet) -> open Device Catalog filtered to it
+    if (item.category === 'device' && !item.isBlueprintAvailable) {
+      setCatalogSearchQuery(item.target.catalogQuery ?? item.deviceName);
+      if (stage !== 'catalog') {
+        setPrevStage(stage);
+        setStage('catalog');
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
+    const targetBp = getBlueprintById(item.deviceId);
+    const sameDevice = targetBp.id === blueprint.id;
+
+    // Pick target method (prefer hit's methodId if valid on target blueprint)
+    const validTargetMethod =
+      item.methodId &&
+      targetBp.collectionMethods.some((m) => m.id === item.methodId)
+        ? item.methodId
+        : sameDevice
+          ? selection.method
+          : targetBp.collectionMethods[0]?.id ?? selection.method;
+
+    const targetTierId = sameDevice
+      ? selection.tierId
+      : (targetBp.hardwareTiers.find((t) => t.id === 'fa-x' || t.id === 'ps-gen2-t')?.id ??
+        targetBp.hardwareTiers[0].id);
+
+    const targetVersionId = sameDevice
+      ? selection.versionId
+      : (targetBp.versions.find(
+          (v) => v.methodSupport[validTargetMethod]?.status !== 'unsupported',
+        )?.id ?? targetBp.versions[0].id);
+
+    const needsContextSwitch =
+      !sameDevice ||
+      validTargetMethod !== selection.method ||
+      targetVersionId !== selection.versionId;
+
+    // Auto-switch to Detailed mode on api/json/header deep-link jumps so hidden rows/files always render
+    const needsDetailedMode =
+      item.category === 'api' ||
+      item.category === 'json' ||
+      item.category === 'header';
+
+    const nextReportMode: ReportMode = needsDetailedMode
+      ? 'detailed'
+      : sameDevice
+        ? selection.reportMode
+        : 'detailed';
+
+    // Set transient highlight targets for the destination page
+    setDeepLinkCommandId(item.category === 'api' ? (item.target.commandId ?? null) : null);
+    setDeepLinkRawFileName(item.category === 'json' ? (item.target.fileName ?? null) : null);
+    setDeepLinkRawHighlight(
+      item.category === 'json'
+        ? (item.target.leafKey ?? item.target.textLine ?? null)
+        : null,
+    );
+    setDeepLinkHeaderId(item.category === 'header' ? (item.target.headerId ?? null) : null);
+    setDeepLinkRequirement(
+      item.category === 'requirement'
+        ? {
+            section: item.target.requirementSection ?? 'prereqs',
+            term: item.target.requirementTerm,
+          }
+        : null,
+    );
+
+    if (needsContextSwitch) {
+      pendingDeepLinkRef.current = item;
+      setSelection({
+        domainId: targetBp.domainId,
+        useCase: selection.useCase,
+        deviceId: targetBp.id,
+        tierId: targetTierId,
+        versionId: targetVersionId,
+        method: validTargetMethod,
+        reportMode: nextReportMode,
+      });
+    } else {
+      if (needsDetailedMode && selection.reportMode !== 'detailed') {
+        setSelection((prev) => ({ ...prev, reportMode: 'detailed' }));
+      }
+      if (needsDetailedMode) {
+        setScopeState((prev) => {
+          let updated = setIncludeExtendedFieldsInScope(
+            prev,
+            targetBp,
+            true,
+          );
+          const idsToEnable: string[] = [];
+          if (item.target.commandId) idsToEnable.push(item.target.commandId);
+          if (item.target.fileName) {
+            for (const mc of getMethodDataCommands(targetBp, validTargetMethod)) {
+              if (mc.targetFileName === item.target.fileName) idsToEnable.push(mc.id);
+            }
+          }
+          if (idsToEnable.length > 0) {
+            updated = setEndpointsInScope(
+              updated,
+              targetBp,
+              targetVersionId,
+              validTargetMethod,
+              idsToEnable,
+              true,
+            );
+          }
+          if (item.target.sheetName && !updated.selectedSheetNames.has(item.target.sheetName)) {
+            updated = toggleSheetInScope(
+              updated,
+              targetBp,
+              targetVersionId,
+              validTargetMethod,
+              item.target.sheetName,
+              true,
+            );
+          }
+          return updated;
+        });
+      }
+      if (item.target.sheetName) {
+        setActiveReportSheet(item.target.sheetName);
+      }
+    }
+
+    const destinationPage: PageId =
+      item.category === 'api'
+        ? 'commands'
+        : item.category === 'json'
+          ? 'raw'
+          : item.category === 'header'
+            ? 'report'
+            : item.category === 'requirement'
+              ? 'requirements'
+              : 'requirements';
+
+    setWizardCompletedOnce(true);
+    setStage('blueprint');
+    setActivePage(destinationPage);
+    if (destinationPage === 'requirements' || item.category === 'device') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   const activeScopeLabel = useMemo(() => {
@@ -682,13 +896,13 @@ export function App() {
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              aria-label={`Search ${BLUEPRINTS.length} devices (Ctrl+K)`}
-              title={`Quick Device Switcher — Search ${BLUEPRINTS.length} live blueprints (Ctrl+K / ⌘K)`}
+              aria-label="Search APIs, JSON, headers, traps, and devices (Ctrl+K)"
+              title="Global Scoped Search — APIs, JSON keys, headers, traps & devices (Ctrl+K / ⌘K)"
               className="group inline-flex items-center gap-2 rounded-lg border border-slate-200/90 bg-slate-50/90 px-2.5 py-1.5 text-xs text-slate-500 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] transition-all hover:border-indigo-300 hover:bg-white hover:text-slate-800 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-400 dark:shadow-none dark:hover:border-indigo-700/80 dark:hover:bg-slate-900 dark:hover:text-slate-200 cursor-pointer"
             >
               <Search className="h-3.5 w-3.5 text-slate-400 group-hover:text-indigo-500 dark:group-hover:text-indigo-400 transition-colors" />
               <span className="hidden sm:inline font-medium">
-                Search {BLUEPRINTS.length} devices...
+                Search APIs, JSON, headers...
               </span>
               <kbd className="wb-kbd border border-slate-200/90 bg-white font-mono text-slate-500 group-hover:border-indigo-200 group-hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-800/90 dark:text-slate-400 dark:group-hover:border-indigo-800 dark:group-hover:text-indigo-300">
                 ⌘K
@@ -801,6 +1015,8 @@ export function App() {
           blueprints={BLUEPRINTS}
           backLabel={prevStage === 'blueprint' ? 'Back to Blueprint' : 'Back to Wizard'}
           requests={deviceRequests}
+          initialSearchQuery={catalogSearchQuery}
+          onConsumeInitialSearch={() => setCatalogSearchQuery(null)}
           onBack={handleBackFromCatalog}
           onOpenBlueprint={handleOpenBlueprintFromCatalog}
           onUpsertRequest={handleUpsertDeviceRequest}
@@ -847,6 +1063,8 @@ export function App() {
             <RequirementsPage
               view={view}
               selection={selection}
+              highlightTarget={deepLinkRequirement}
+              onConsumeHighlight={() => setDeepLinkRequirement(null)}
               onSwitchMethod={(method) => handleSelectionChange({ method })}
               onRemoveEndpoint={handleToggleEndpoint}
               onResetToLeastPrivilege={handleResetToLeastPrivilege}
@@ -861,6 +1079,8 @@ export function App() {
               customEnabledSheets={scopeState.selectedSheetNames}
               customSelectedHeaderIds={scopeState.selectedHeaderIds}
               includeExtendedFields={scopeState.includeExtendedFields}
+              highlightHeaderId={deepLinkHeaderId}
+              onConsumeHighlightHeader={() => setDeepLinkHeaderId(null)}
               onSelectSheet={setActiveReportSheet}
               onChangeReportMode={handleChangeReportMode}
               onToggleCustomSheet={handleToggleCustomSheet}
@@ -879,6 +1099,8 @@ export function App() {
             <CommandsPage
               view={view}
               selection={selection}
+              highlightCommandId={deepLinkCommandId}
+              onConsumeHighlight={() => setDeepLinkCommandId(null)}
               onSwitchMethod={(method) => handleSelectionChange({ method })}
               onToggleEndpoint={handleToggleEndpoint}
               onConfigureScope={() => navigateToPage('scope')}
@@ -891,7 +1113,11 @@ export function App() {
               selection={selection}
               activeScopeLabel={activeScopeLabel}
               initialFileName={deepLinkRawFileName}
-              onConsumeInitialFile={() => setDeepLinkRawFileName(null)}
+              initialHighlightTerm={deepLinkRawHighlight}
+              onConsumeInitialFile={() => {
+                setDeepLinkRawFileName(null);
+                setDeepLinkRawHighlight(null);
+              }}
             />
           )}
 
@@ -957,14 +1183,14 @@ export function App() {
         </main>
       )}
 
-      {/* Global Ctrl+K / Cmd+K Quick Device Switcher Modal */}
-      <QuickDevicePalette
+      {/* Global Ctrl+K / Cmd+K Scoped Search Modal */}
+      <GlobalSearchModal
         open={paletteOpen}
         blueprints={BLUEPRINTS}
         activeDeviceId={stage === 'blueprint' ? blueprint.id : undefined}
+        activeDeviceName={stage === 'blueprint' ? `${brandLabel} ${blueprint.deviceFamily}` : undefined}
         onClose={() => setPaletteOpen(false)}
-        onSelectBlueprint={handleOpenBlueprintFromCatalog}
-        onOpenCatalog={handleOpenCatalog}
+        onSelectResult={handleSelectGlobalSearchResult}
       />
     </div>
   );

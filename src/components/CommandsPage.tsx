@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRight, Check, Copy, KeyRound, Search } from 'lucide-react';
 import type {
   CollectionMethodId,
@@ -16,6 +16,8 @@ import {
 interface CommandsPageProps {
   view: ResolvedBlueprintView;
   selection: SelectionState;
+  highlightCommandId?: string | null;
+  onConsumeHighlight?: () => void;
   onSwitchMethod: (method: CollectionMethodId) => void;
   onToggleEndpoint?: (endpointId: string) => void;
   onConfigureScope?: () => void;
@@ -59,14 +61,34 @@ function IconCopyButton({ text }: { text: string }) {
 export function CommandsPage({
   view,
   selection,
+  highlightCommandId,
+  onConsumeHighlight,
   onSwitchMethod,
   onToggleEndpoint,
   onConfigureScope,
 }: CommandsPageProps) {
   const [query, setQuery] = useState('');
+  const [flashedId, setFlashedId] = useState<string | null>(null);
+  const rowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
   const methodInfo = METHOD_INFO[selection.method];
   const isRest = methodInfo.isRestEndpoint;
   const baselineRole = getBaselineMethodRole(view.blueprint, view.methodMeta.id);
+
+  useEffect(() => {
+    if (!highlightCommandId) return;
+    setQuery('');
+    setFlashedId(highlightCommandId);
+    const frame = window.requestAnimationFrame(() => {
+      const el = rowRefs.current.get(highlightCommandId);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    const timer = window.setTimeout(() => setFlashedId(null), 2200);
+    onConsumeHighlight?.();
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
+  }, [highlightCommandId, onConsumeHighlight]);
 
   const filteredAllCommands = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -236,15 +258,22 @@ export function CommandsPage({
                 const copyValue = cmd.httpMethod
                   ? `${cmd.httpMethod} ${cmd.effectiveCommandOrPath}`
                   : cmd.effectiveCommandOrPath;
+                const isFlashed = flashedId === cmd.id;
                 return (
                   <tr
                     key={cmd.id}
-                    className={`group ${
-                      unavailable
-                        ? 'bg-red-50/70 dark:bg-red-950/30'
-                        : isSelected
-                          ? 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
-                          : 'bg-slate-50/40 opacity-60 hover:opacity-90 dark:bg-slate-950/30'
+                    ref={(el) => {
+                      if (el) rowRefs.current.set(cmd.id, el);
+                      else rowRefs.current.delete(cmd.id);
+                    }}
+                    className={`group transition-colors duration-300 ${
+                      isFlashed
+                        ? 'bg-amber-100/90 ring-2 ring-inset ring-amber-400 dark:bg-amber-500/25 dark:ring-amber-400/70'
+                        : unavailable
+                          ? 'bg-red-50/70 dark:bg-red-950/30'
+                          : isSelected
+                            ? 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
+                            : 'bg-slate-50/40 opacity-60 hover:opacity-90 dark:bg-slate-950/30'
                     }`}
                   >
                     <td className="px-3 py-2.5 align-top text-center">

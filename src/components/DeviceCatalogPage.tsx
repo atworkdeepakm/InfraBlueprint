@@ -43,6 +43,8 @@ interface DeviceCatalogPageProps {
   blueprints: DeviceBlueprint[];
   backLabel: string;
   requests: DeviceRequestItem[];
+  initialSearchQuery?: string | null;
+  onConsumeInitialSearch?: () => void;
   onBack: () => void;
   onOpenBlueprint: (blueprintId: string) => void;
   onUpsertRequest: (item: DeviceRequestItem) => void;
@@ -254,6 +256,8 @@ export function DeviceCatalogPage({
   blueprints,
   backLabel,
   requests,
+  initialSearchQuery,
+  onConsumeInitialSearch,
   onBack,
   onOpenBlueprint,
   onUpsertRequest,
@@ -263,7 +267,14 @@ export function DeviceCatalogPage({
   const catalogDevices = useMemo(() => resolveCatalogDirectory(blueprints), [blueprints]);
 
   const [selectedDomain, setSelectedDomain] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => initialSearchQuery ?? '');
+
+  useEffect(() => {
+    if (!initialSearchQuery) return;
+    setSelectedDomain('all');
+    setSearchQuery(initialSearchQuery);
+    onConsumeInitialSearch?.();
+  }, [initialSearchQuery, onConsumeInitialSearch]);
   const [statusSegment, setStatusSegment] = useState<StatusSegment>('all');
   const [workFilter, setWorkFilter] = useState<WorkFilterMode>('all');
 
