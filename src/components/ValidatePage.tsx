@@ -41,6 +41,9 @@ import {
   type DiscrepancyCategory,
   type ParsedReportWorkbook,
 } from '../utils/validation/reportDiffEngine';
+import { LocalValidateWorkbench } from './LocalValidateWorkbench';
+import type { LocalRawFile } from '../utils/validation/preflightChecker';
+import type { HeaderLintResult } from '../utils/validation/headerLinter';
 
 interface ValidatePageProps {
   view: ResolvedBlueprintView;
@@ -51,6 +54,12 @@ interface ValidatePageProps {
   onSetBundle: (bundle: IngestedBundle | null) => void;
   onChangeReconcileMode: (mode: 'active_scope' | 'full_catalog') => void;
   onViewRequirements: () => void;
+  localFiles?: LocalRawFile[];
+  onSetLocalFiles?: (files: LocalRawFile[]) => void;
+  localLintResult?: HeaderLintResult | null;
+  onSetLocalLintResult?: (result: HeaderLintResult | null) => void;
+  localLintWbBuffer?: { name: string; buffer: ArrayBuffer } | null;
+  onSetLocalLintWbBuffer?: (wb: { name: string; buffer: ArrayBuffer } | null) => void;
 }
 
 type ValidateSubMode = 'capture_health' | 'local_mirror' | 'report_diff';
@@ -124,7 +133,20 @@ export function ValidatePage({
   onSetBundle,
   onChangeReconcileMode,
   onViewRequirements,
+  localFiles,
+  onSetLocalFiles,
+  localLintResult,
+  onSetLocalLintResult,
+  localLintWbBuffer,
+  onSetLocalLintWbBuffer,
 }: ValidatePageProps) {
+  const [workbenchMode, setWorkbenchMode] = useState<'local' | 'blueprint'>('local');
+  const [fallbackLocalFiles, setFallbackLocalFiles] = useState<LocalRawFile[]>([]);
+  const [fallbackLintResult, setFallbackLintResult] = useState<HeaderLintResult | null>(null);
+  const [fallbackLintWbBuffer, setFallbackLintWbBuffer] = useState<{
+    name: string;
+    buffer: ArrayBuffer;
+  } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const reportFileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -345,6 +367,47 @@ export function ValidatePage({
 
   return (
     <div className="space-y-4">
+      {/* Mode Switcher: Universal Local Workbench vs Blueprint Contract Mode */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex items-center rounded-xl border border-slate-200/90 bg-slate-100/80 p-1 text-xs dark:border-slate-800 dark:bg-slate-900">
+          <button
+            type="button"
+            onClick={() => setWorkbenchMode('local')}
+            className={`rounded-lg px-3 py-1.5 font-semibold transition-colors cursor-pointer ${
+              workbenchMode === 'local'
+                ? 'bg-white text-indigo-700 shadow-xs dark:bg-[#111827] dark:text-indigo-300'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+            }`}
+          >
+            Local Workbench (Preflight · Mirror · .xlsx Linter)
+          </button>
+          <button
+            type="button"
+            onClick={() => setWorkbenchMode('blueprint')}
+            className={`rounded-lg px-3 py-1.5 font-semibold transition-colors cursor-pointer ${
+              workbenchMode === 'blueprint'
+                ? 'bg-white text-indigo-700 shadow-xs dark:bg-[#111827] dark:text-indigo-300'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+            }`}
+          >
+            Blueprint Contract Mode ({view.blueprint.brand})
+          </button>
+        </div>
+      </div>
+
+      {workbenchMode === 'local' ? (
+        <LocalValidateWorkbench
+          files={localFiles ?? fallbackLocalFiles}
+          onSetFiles={onSetLocalFiles ?? setFallbackLocalFiles}
+          lintResult={localLintResult !== undefined ? localLintResult : fallbackLintResult}
+          onSetLintResult={onSetLocalLintResult ?? setFallbackLintResult}
+          lintWorkbookBuffer={
+            localLintWbBuffer !== undefined ? localLintWbBuffer : fallbackLintWbBuffer
+          }
+          onSetLintWorkbookBuffer={onSetLocalLintWbBuffer ?? setFallbackLintWbBuffer}
+        />
+      ) : (
+        <>
       {/* 1. Slim Privacy & Context Banner */}
       <div className="wb-card flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 px-4 py-3 dark:border-slate-800/90">
         <div className="min-w-0 space-y-1">
@@ -1299,6 +1362,8 @@ export function ValidatePage({
               )}
             </div>
           )}
+        </>
+      )}
         </>
       )}
     </div>

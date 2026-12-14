@@ -7,6 +7,7 @@ import {
   LayoutGrid,
   Moon,
   Search,
+  ShieldCheck,
   SlidersHorizontal,
   Sun,
 } from 'lucide-react';
@@ -54,6 +55,9 @@ import { RawOutputPage } from './components/RawOutputPage';
 import { ArchitecturePage } from './components/ArchitecturePage';
 import { ScriptsPage } from './components/ScriptsPage';
 import { ValidatePage } from './components/ValidatePage';
+import { LocalValidateWorkbench } from './components/LocalValidateWorkbench';
+import type { LocalRawFile } from './utils/validation/preflightChecker';
+import type { HeaderLintResult } from './utils/validation/headerLinter';
 import { DeviceCatalogPage } from './components/DeviceCatalogPage';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
 import type { GlobalSearchItem } from './utils/globalSearchIndex';
@@ -109,7 +113,7 @@ export function App() {
     initialBlueprint.hardwareTiers.find((t) => t.id === 'fa-x')?.id ??
     initialBlueprint.hardwareTiers[0].id;
 
-  const [stage, setStage] = useState<'wizard' | 'blueprint' | 'catalog'>('wizard');
+  const [stage, setStage] = useState<'wizard' | 'blueprint' | 'catalog' | 'validate'>('wizard');
   const [prevStage, setPrevStage] = useState<'wizard' | 'blueprint'>('wizard');
   const [wizardStep, setWizardStep] = useState<number>(1);
   const [wizardCompletedOnce, setWizardCompletedOnce] = useState<boolean>(false);
@@ -167,6 +171,13 @@ export function App() {
   const [validationReconcileMode, setValidationReconcileMode] = useState<
     'active_scope' | 'full_catalog'
   >('active_scope');
+  // 100% transient in-RAM local Validate workbench state (NEVER persisted to localStorage)
+  const [localValidateFiles, setLocalValidateFiles] = useState<LocalRawFile[]>([]);
+  const [localLintResult, setLocalLintResult] = useState<HeaderLintResult | null>(null);
+  const [localLintWbBuffer, setLocalLintWbBuffer] = useState<{
+    name: string;
+    buffer: ArrayBuffer;
+  } | null>(null);
 
   const blueprint = useMemo(
     () => getBlueprintById(selection.deviceId),
@@ -345,6 +356,19 @@ export function App() {
   };
 
   const handleBackFromCatalog = () => {
+    setStage(prevStage);
+    scrollTop();
+  };
+
+  const handleOpenValidateWorkbench = () => {
+    if (stage === 'wizard' || stage === 'blueprint') {
+      setPrevStage(stage);
+    }
+    setStage('validate');
+    scrollTop();
+  };
+
+  const handleBackFromValidateWorkbench = () => {
     setStage(prevStage);
     scrollTop();
   };
@@ -600,10 +624,10 @@ export function App() {
     // Catalog-only device (no blueprint yet) -> open Device Catalog filtered to it
     if (item.category === 'device' && !item.isBlueprintAvailable) {
       setCatalogSearchQuery(item.target.catalogQuery ?? item.deviceName);
-      if (stage !== 'catalog') {
+      if (stage === 'wizard' || stage === 'blueprint') {
         setPrevStage(stage);
-        setStage('catalog');
       }
+      setStage('catalog');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
@@ -909,6 +933,25 @@ export function App() {
               </kbd>
             </button>
 
+            <button
+              type="button"
+              onClick={handleOpenValidateWorkbench}
+              title="100% Local Validate Workbench — Capture Preflight, Local Mirror & Header .xlsx Linter (Zero Uploads)"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold shadow-[0_1px_1px_rgba(15,23,42,0.03)] transition-colors cursor-pointer ${
+                stage === 'validate'
+                  ? 'border-emerald-400 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200'
+                  : 'border-slate-200/90 bg-white text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/60 hover:text-emerald-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/50 dark:hover:text-emerald-300'
+              }`}
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Validate</span>
+              {localValidateFiles.length > 0 && (
+                <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-emerald-600 px-1.5 py-0.2 text-[10px] font-bold tabular-nums text-white">
+                  {localValidateFiles.length}
+                </span>
+              )}
+            </button>
+
             {stage !== 'catalog' && (
               <button
                 type="button"
@@ -1009,8 +1052,21 @@ export function App() {
         )}
       </header>
 
-      {/* Stage 1: Guided 5-Step Wizard OR Stage 2: Blueprint Page OR Stage 3: Device Catalog */}
-      {stage === 'catalog' ? (
+      {/* Stage 1: Guided 5-Step Wizard OR Stage 2: Blueprint Page OR Stage 3: Device Catalog OR Stage 4: Local Validate Workbench */}
+      {stage === 'validate' ? (
+        <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
+          <LocalValidateWorkbench
+            files={localValidateFiles}
+            onSetFiles={setLocalValidateFiles}
+            lintResult={localLintResult}
+            onSetLintResult={setLocalLintResult}
+            lintWorkbookBuffer={localLintWbBuffer}
+            onSetLintWorkbookBuffer={setLocalLintWbBuffer}
+            backLabel={prevStage === 'blueprint' ? 'Back to Blueprint' : 'Back to Wizard'}
+            onBack={handleBackFromValidateWorkbench}
+          />
+        </main>
+      ) : stage === 'catalog' ? (
         <DeviceCatalogPage
           blueprints={BLUEPRINTS}
           backLabel={prevStage === 'blueprint' ? 'Back to Blueprint' : 'Back to Wizard'}
@@ -1147,6 +1203,12 @@ export function App() {
               onSetBundle={setValidationBundle}
               onChangeReconcileMode={setValidationReconcileMode}
               onViewRequirements={() => navigateToPage('requirements')}
+              localFiles={localValidateFiles}
+              onSetLocalFiles={setLocalValidateFiles}
+              localLintResult={localLintResult}
+              onSetLocalLintResult={setLocalLintResult}
+              localLintWbBuffer={localLintWbBuffer}
+              onSetLocalLintWbBuffer={setLocalLintWbBuffer}
             />
           )}
 
