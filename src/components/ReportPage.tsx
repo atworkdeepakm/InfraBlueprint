@@ -256,7 +256,7 @@ export function ReportPage({
       />
 
       {/* Single Clean 1-Row Action Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <div className="wb-card flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-slate-200/90 px-3.5 py-2.5 dark:border-slate-800/90">
         {/* Left: Baseline | General | Detailed | Custom */}
         <div
           className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800"
@@ -402,7 +402,7 @@ export function ReportPage({
       </div>
 
       {/* Compact Single-Row Scrollable Sheet Strip */}
-      <div className="flex items-center gap-1 overflow-x-auto border-b border-slate-200 pb-1 dark:border-slate-800">
+      <div className="wb-no-scrollbar flex items-center gap-1 overflow-x-auto border-b border-slate-200/80 pb-1 dark:border-slate-800/80">
         {view.reportTabs.map((tab) => {
           const isCurrent = activeTab?.spec.reportName === tab.spec.reportName;
           return (
@@ -455,7 +455,7 @@ export function ReportPage({
       <div className="flex flex-col lg:flex-row gap-4 items-start min-w-0">
         {selection.reportMode === 'custom' && (
           <aside
-            className={`shrink-0 rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden transition-all ${sidebarOpen ? 'w-full lg:w-[240px]' : 'w-full lg:w-11'
+            className={`wb-card shrink-0 rounded-xl border border-slate-200/90 dark:border-slate-800/90 overflow-hidden transition-all ${sidebarOpen ? 'w-full lg:w-[244px]' : 'w-full lg:w-11'
               }`}
             aria-label="Custom Sheet and Column Picker"
           >
@@ -593,7 +593,7 @@ export function ReportPage({
         )}
 
         {/* Main Table Workspace */}
-        <div className="min-w-0 flex-1 w-full rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900 overflow-hidden">
+        <div className="wb-card min-w-0 flex-1 w-full rounded-xl border border-slate-200/90 dark:border-slate-800/90 overflow-hidden">
           {activeTab ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-2.5 dark:border-slate-800">
@@ -671,20 +671,20 @@ export function ReportPage({
               </div>
 
               {viewMode === 'preview' ? (
-                <div className="w-full overflow-x-auto">
+                <div className="w-full max-h-[68vh] overflow-auto">
                   {orderedPreviewCols.length === 0 ? (
                     <div className="p-8 text-center text-xs text-slate-500">
                       No columns selected for this sheet.
                     </div>
                   ) : (
                     <table className="w-full border-collapse text-left text-xs">
-                      <thead className="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 dark:bg-slate-800/80 dark:text-slate-400">
+                      <thead className="sticky top-0 z-20 bg-slate-50/95 backdrop-blur-xs text-[11px] uppercase tracking-wider text-slate-500 shadow-[inset_0_-1px_0_rgba(226,232,240,0.9)] dark:bg-[#0d1424]/95 dark:text-slate-400 dark:shadow-[inset_0_-1px_0_rgba(30,41,59,0.9)]">
                         <tr>
                           {orderedPreviewCols.map((col, idx) => (
                             <th
                               key={col.id}
                               className={`px-3.5 py-2.5 whitespace-nowrap ${idx === 0
-                                ? 'sticky left-0 z-20 border-r border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800'
+                                ? 'sticky left-0 z-30 border-r border-slate-200/90 bg-slate-50 dark:border-slate-800 dark:bg-[#0d1424]'
                                 : ''
                                 }`}
                             >
@@ -718,9 +718,9 @@ export function ReportPage({
 
                                 const stickyClasses =
                                   colIdx === 0
-                                    ? `sticky left-0 z-10 border-r border-slate-200 font-semibold dark:border-slate-800 ${highlighted
+                                    ? `sticky left-0 z-10 border-r border-slate-200/90 font-semibold dark:border-slate-800 ${highlighted
                                       ? 'bg-sky-50 dark:bg-sky-950'
-                                      : 'bg-white dark:bg-slate-900'
+                                      : 'bg-white dark:bg-[#111827]'
                                     }`
                                     : '';
 
@@ -764,11 +764,11 @@ export function ReportPage({
                   )}
                 </div>
               ) : (
-                <div className="w-full overflow-x-auto">
+                <div className="w-full max-h-[68vh] overflow-auto">
                   <table className="w-full border-collapse text-left text-[11px]">
-                    <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 dark:bg-slate-800/80 dark:text-slate-400">
+                    <thead className="sticky top-0 z-20 bg-slate-50/95 backdrop-blur-xs text-[10px] uppercase tracking-wider text-slate-500 shadow-[inset_0_-1px_0_rgba(226,232,240,0.9)] dark:bg-[#0d1424]/95 dark:text-slate-400 dark:shadow-[inset_0_-1px_0_rgba(30,41,59,0.9)]">
                       <tr>
-                        <th className="sticky left-0 z-20 border-r border-slate-200 bg-slate-50 px-2.5 py-2 whitespace-nowrap dark:border-slate-700 dark:bg-slate-800">
+                        <th className="sticky left-0 z-30 border-r border-slate-200/90 bg-slate-50 px-2.5 py-2.5 whitespace-nowrap dark:border-slate-800 dark:bg-[#0d1424]">
                           {isBaselineMode ? 'Main Column Name' : 'Section'}
                         </th>
                         <th className="px-2.5 py-2 whitespace-nowrap">Column Name</th>
@@ -824,9 +824,9 @@ export function ReportPage({
                             }
                           >
                             <td
-                              className={`sticky left-0 z-10 border-r border-slate-200 px-2.5 py-2 text-slate-600 whitespace-nowrap dark:border-slate-800 dark:text-slate-300 ${row.isUnmapped
+                              className={`sticky left-0 z-10 border-r border-slate-200/90 px-2.5 py-2 text-slate-600 whitespace-nowrap dark:border-slate-800 dark:text-slate-300 ${row.isUnmapped
                                 ? 'bg-red-50 dark:bg-red-950'
-                                : 'bg-white dark:bg-slate-900'
+                                : 'bg-white dark:bg-[#111827]'
                                 }`}
                             >
                               <div className="flex items-center gap-1.5">
@@ -951,7 +951,7 @@ export function ReportPage({
           aria-label={`${view.traps.length} Verified ${view.blueprint.brand} Mapping Traps`}
         >
           <div
-            className="flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"
+            className="wb-elevated flex h-full w-full max-w-md flex-col border-l border-slate-200/90 bg-white dark:border-slate-800 dark:bg-[#0f1624]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5 dark:border-slate-800">

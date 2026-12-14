@@ -115,7 +115,7 @@ const AZURE_REPORT_HEADERS: ReportHeaderRow[] = [
 
 export const azureCloudBlueprint: DeviceBlueprint = {
   id: 'microsoft-azure-cloud',
-  domainId: 'cloud_identity',
+  domainId: 'public_cloud',
   brand: 'Microsoft',
   wizardBrandLabel: 'Microsoft Azure',
   deviceFamily: 'Microsoft Azure (Resource Graph & ARM REST API)',

@@ -326,7 +326,7 @@ export function ApiScopePage({
 
       {/* Row 1 — 2-Way Scope Advisor Bar */}
       <div
-        className="rounded-xl border border-slate-200/80 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 space-y-2.5"
+        className="wb-card rounded-xl border border-slate-200/90 px-4 py-3.5 dark:border-slate-800/90 space-y-2.5"
         data-section="scope-advisor"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -506,7 +506,7 @@ export function ApiScopePage({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search GET endpoints, commands, raw files, fields, sheets, or permissions..."
-              className="w-full rounded-lg border border-slate-200 bg-slate-50/80 py-1.5 pl-8 pr-7 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-950/70 dark:text-slate-100"
+              className="w-full rounded-lg border border-slate-200/90 bg-slate-50/80 py-1.5 pl-8 pr-7 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700/80 dark:bg-[#0b101c] dark:text-slate-100"
             />
             {searchQuery && (
               <button
@@ -615,10 +615,10 @@ export function ApiScopePage({
             return (
               <section
                 key={category}
-                className="overflow-hidden rounded-xl border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900"
+                className="wb-card overflow-hidden rounded-xl border border-slate-200/90 dark:border-slate-800/90"
               >
                 {/* Category Header with Tri-State Checkbox */}
-                <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-4 py-2.5 dark:border-slate-800/80 dark:bg-slate-950/40">
+                <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/80 px-4 py-2.5 dark:border-slate-800/80 dark:bg-[#0c111d]/80">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <button
                       type="button"
@@ -683,8 +683,8 @@ export function ApiScopePage({
                           key={cmd.id}
                           className={`transition-colors ${
                             isChecked
-                              ? 'bg-white dark:bg-slate-900'
-                              : 'bg-slate-50/40 opacity-75 dark:bg-slate-950/30'
+                              ? 'bg-white dark:bg-[#111827]'
+                              : 'bg-slate-50/40 opacity-75 dark:bg-[#0c111d]/40'
                           }`}
                         >
                           {/* Compact 1-Line Row */}
@@ -790,7 +790,7 @@ export function ApiScopePage({
 
                           {/* Expandable Inline Detail Panel */}
                           {isExpanded && (
-                            <div className="border-t border-slate-100 bg-slate-50/70 px-11 py-3 text-xs space-y-2.5 dark:border-slate-800/80 dark:bg-slate-950/50">
+                            <div className="border-t border-slate-100 bg-slate-50/80 px-11 py-3 text-xs space-y-2.5 dark:border-slate-800/80 dark:bg-[#0b101c]/90">
                               <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div className="space-y-1">
                                   <div className="flex flex-wrap items-center gap-1.5">

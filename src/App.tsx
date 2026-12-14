@@ -1,5 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, Database, LayoutGrid, Moon, Sun } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronRight,
+  Database,
+  LayoutGrid,
+  Moon,
+  Search,
+  SlidersHorizontal,
+  Sun,
+} from 'lucide-react';
 import {
   BLUEPRINTS,
   DOMAINS,
@@ -45,6 +55,7 @@ import { ArchitecturePage } from './components/ArchitecturePage';
 import { ScriptsPage } from './components/ScriptsPage';
 import { ValidatePage } from './components/ValidatePage';
 import { DeviceCatalogPage } from './components/DeviceCatalogPage';
+import { QuickDevicePalette } from './components/QuickDevicePalette';
 import type { IngestedBundle } from './utils/validation/bundleIngestor';
 import {
   getValidationTabBadge,
@@ -102,9 +113,22 @@ export function App() {
   const [wizardStep, setWizardStep] = useState<number>(1);
   const [wizardCompletedOnce, setWizardCompletedOnce] = useState<boolean>(false);
   const [activePage, setActivePage] = useState<PageId>('requirements');
+  const [paletteOpen, setPaletteOpen] = useState<boolean>(false);
   const [deviceRequests, setDeviceRequests] = useState<DeviceRequestItem[]>(() =>
     readDeviceRequests(),
   );
+
+  // Global Ctrl+K / Cmd+K Quick Device Switcher shortcut
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     writeDeviceRequests(deviceRequests);
@@ -550,50 +574,63 @@ export function App() {
   const scriptsBadgeLabel = isManualRunbook ? 'Manual' : '2 Files';
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      {/* Minimal 2-Row Shopping-Style Sticky Top Bar */}
-      <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-950/95">
-        {/* Row 1 — Minimal Utility Bar (52px) */}
+    <div className="min-h-screen bg-[#f8fafc] text-slate-900 dark:bg-[#090d16] dark:text-slate-100">
+      {/* Precision Workbench 2-Row Sticky Glass Header */}
+      <header className="wb-header sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80">
+        {/* Row 1 — Utility Bar (54px) */}
         <div
-          className={`mx-auto flex h-[52px] max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 ${
-            stage === 'blueprint' ? 'border-b border-slate-100 dark:border-slate-800/80' : ''
+          className={`mx-auto flex h-[54px] max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 ${
+            stage === 'blueprint' ? 'border-b border-slate-200/60 dark:border-slate-800/70' : ''
           }`}
         >
-          {/* Left: Clean Logo & Title (clicks back to Wizard Step 1) */}
-          <button
-            type="button"
-            onClick={() => {
-              if (stage !== 'wizard') {
-                setWizardStep(1);
-                setStage('wizard');
-              }
-            }}
-            className={`flex items-center gap-2.5 shrink-0 text-left ${
-              stage !== 'wizard' ? 'cursor-pointer hover:opacity-85 transition-opacity' : ''
-            }`}
-            title={stage !== 'wizard' ? 'Back to Blueprint Wizard' : undefined}
-          >
-            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs">
-              <Database className="h-3.5 w-3.5" />
-            </div>
-            <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              InfraBlueprint
-            </h1>
-          </button>
+          {/* Left: Refined Brand Emblem + Live Catalog Count Pill */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                if (stage !== 'wizard') {
+                  setWizardStep(1);
+                  setStage('wizard');
+                }
+              }}
+              className={`group flex items-center gap-2.5 text-left ${
+                stage !== 'wizard' ? 'cursor-pointer' : ''
+              }`}
+              title={stage !== 'wizard' ? 'Back to Blueprint Wizard' : undefined}
+            >
+              <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-xs ring-1 ring-inset ring-white/20 transition-transform group-hover:scale-[1.03]">
+                <Database className="h-3.5 w-3.5" />
+              </div>
+              <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-50">
+                InfraBlueprint
+              </span>
+            </button>
 
-          {/* Center: Single Clickable 5-Part Selection Path Pill + Change Button */}
+            <button
+              type="button"
+              onClick={handleOpenCatalog}
+              title="View live blueprints in Device Catalog"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/80 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-emerald-700 transition-colors hover:bg-emerald-100/80 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-950 cursor-pointer"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              <span>{BLUEPRINTS.length} Live</span>
+            </button>
+          </div>
+
+          {/* Center: Interactive 5-Step Breadcrumb Path Pill */}
           {stage === 'blueprint' && (
-            <div className="hidden md:flex items-center gap-2 min-w-0">
+            <div className="hidden lg:flex items-center gap-1.5 min-w-0">
               <div
                 aria-label="Active Blueprint Path"
-                className="flex items-center gap-1.5 truncate rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1 text-xs font-medium text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                className="flex items-center gap-1 truncate rounded-full border border-slate-200/90 bg-slate-100/70 px-3 py-1 text-xs font-medium text-slate-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.6)] dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-300 dark:shadow-none"
               >
                 {pathSegments.map((seg, idx) => (
-                  <span key={seg.step} className="inline-flex items-center gap-1.5 min-w-0">
+                  <span key={seg.step} className="inline-flex items-center gap-1 min-w-0">
                     {idx > 0 && (
-                      <span className="text-slate-400 dark:text-slate-600" aria-hidden="true">
-                        •
-                      </span>
+                      <ChevronRight
+                        className="h-3 w-3 shrink-0 text-slate-400/80 dark:text-slate-600"
+                        aria-hidden="true"
+                      />
                     )}
                     <button
                       type="button"
@@ -602,7 +639,9 @@ export function App() {
                         setStage('wizard');
                       }}
                       title={`Jump to Step ${seg.step}: ${seg.label}`}
-                      className="truncate hover:text-indigo-600 dark:hover:text-indigo-400 cursor-pointer transition-colors"
+                      className={`truncate rounded px-1 py-0.5 transition-colors hover:bg-white hover:text-indigo-600 dark:hover:bg-slate-800 dark:hover:text-indigo-300 cursor-pointer ${
+                        idx === 2 ? 'font-semibold text-slate-900 dark:text-slate-100' : ''
+                      }`}
                     >
                       {seg.label}
                     </button>
@@ -615,14 +654,16 @@ export function App() {
                   setWizardStep(1);
                   setStage('wizard');
                 }}
-                className="shrink-0 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                title="Change device, OS version, or collection method in Wizard"
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200/90 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 shadow-[0_1px_1px_rgba(15,23,42,0.03)] transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:bg-slate-800 cursor-pointer"
               >
-                Change
+                <SlidersHorizontal className="h-3 w-3 text-slate-400" />
+                <span>Configure</span>
               </button>
             </div>
           )}
 
-          {/* Right: Device Catalog / Back Button + Clean Light/Dark Icon Button */}
+          {/* Right: Ctrl+K Quick Device Switcher + Device Catalog + Theme Toggle */}
           <div className="flex items-center gap-2 shrink-0">
             {stage === 'blueprint' && (
               <button
@@ -631,32 +672,52 @@ export function App() {
                   setWizardStep(1);
                   setStage('wizard');
                 }}
-                className="md:hidden rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+                className="lg:hidden inline-flex items-center gap-1 rounded-lg border border-slate-200/90 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
               >
-                Change
+                <SlidersHorizontal className="h-3.5 w-3.5 text-slate-400" />
+                <span>Change</span>
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              aria-label={`Search ${BLUEPRINTS.length} devices (Ctrl+K)`}
+              title={`Quick Device Switcher — Search ${BLUEPRINTS.length} live blueprints (Ctrl+K / ⌘K)`}
+              className="group inline-flex items-center gap-2 rounded-lg border border-slate-200/90 bg-slate-50/90 px-2.5 py-1.5 text-xs text-slate-500 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] transition-all hover:border-indigo-300 hover:bg-white hover:text-slate-800 dark:border-slate-800 dark:bg-slate-900/90 dark:text-slate-400 dark:shadow-none dark:hover:border-indigo-700/80 dark:hover:bg-slate-900 dark:hover:text-slate-200 cursor-pointer"
+            >
+              <Search className="h-3.5 w-3.5 text-slate-400 group-hover:text-indigo-500 dark:group-hover:text-indigo-400 transition-colors" />
+              <span className="hidden sm:inline font-medium">
+                Search {BLUEPRINTS.length} devices...
+              </span>
+              <kbd className="wb-kbd border border-slate-200/90 bg-white font-mono text-slate-500 group-hover:border-indigo-200 group-hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-800/90 dark:text-slate-400 dark:group-hover:border-indigo-800 dark:group-hover:text-indigo-300">
+                ⌘K
+              </kbd>
+            </button>
+
             {stage !== 'catalog' && (
               <button
                 type="button"
                 onClick={handleOpenCatalog}
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/70 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-300 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/90 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] transition-colors hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-300 cursor-pointer"
               >
                 <LayoutGrid className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
-                <span>Device Catalog</span>
+                <span className="hidden sm:inline">Device Catalog</span>
+                <span className="sm:hidden">Catalog</span>
                 {deviceRequests.length > 0 && (
-                  <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-indigo-600 px-1.5 py-0.2 text-[10px] font-bold text-white">
+                  <span className="inline-flex min-w-[18px] items-center justify-center rounded-full bg-indigo-600 px-1.5 py-0.2 text-[10px] font-bold tabular-nums text-white">
                     {deviceRequests.length}
                   </span>
                 )}
               </button>
             )}
+
             <button
               type="button"
               onClick={() => setDarkMode((d) => !d)}
               aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
               title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200/90 bg-white text-slate-600 shadow-[0_1px_1px_rgba(15,23,42,0.03)] transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-700 dark:hover:bg-slate-800 cursor-pointer"
             >
               {darkMode ? (
                 <Sun className="h-4 w-4 text-amber-400" />
@@ -667,11 +728,11 @@ export function App() {
           </div>
         </div>
 
-        {/* Row 2 — Shopping-Style Page Navigation Bar (44px) */}
+        {/* Row 2 — Precision 8-Tab Navigation Strip (44px) */}
         {stage === 'blueprint' && (
           <nav
             aria-label="Blueprint Page Navigation"
-            className="mx-auto flex h-[44px] max-w-[1440px] items-stretch gap-1 overflow-x-auto px-4 sm:px-6"
+            className="wb-no-scrollbar mx-auto flex h-[44px] max-w-[1440px] items-stretch gap-1 overflow-x-auto px-4 sm:px-6"
           >
             {PAGES.map((page) => {
               const isActive = activePage === page.id;
@@ -692,33 +753,41 @@ export function App() {
               const badgeToneClass =
                 page.id === 'validate' && validationBadge
                   ? validationBadge.tone === 'emerald'
-                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                    ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-950/70 dark:text-emerald-300 dark:ring-emerald-800/60'
                     : validationBadge.tone === 'amber'
-                      ? 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
-                      : 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
+                      ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200/80 dark:bg-amber-950/70 dark:text-amber-300 dark:ring-amber-800/60'
+                      : 'bg-rose-50 text-rose-700 ring-1 ring-rose-200/80 dark:bg-rose-950/70 dark:text-rose-300 dark:ring-rose-800/60'
                   : isActive
-                    ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
-                    : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400';
+                    ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/80 dark:bg-indigo-950/80 dark:text-indigo-300 dark:ring-indigo-800/70'
+                    : 'bg-slate-100/90 text-slate-500 dark:bg-slate-800/80 dark:text-slate-400';
 
               return (
                 <button
                   key={page.id}
                   type="button"
                   onClick={() => navigateToPage(page.id)}
-                  className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 text-xs font-semibold transition-colors cursor-pointer ${
+                  className={`relative inline-flex shrink-0 items-center gap-1.5 px-3 text-xs font-semibold transition-colors cursor-pointer ${
                     isActive
-                      ? 'border-indigo-600 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400'
-                      : 'border-transparent text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:text-slate-400 dark:hover:border-slate-700 dark:hover:text-slate-200'
+                      ? 'text-indigo-600 dark:text-indigo-400'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                   }`}
                 >
                   <span>{getPageLabel(page)}</span>
                   {badge && (
                     <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-mono ${badgeToneClass}`}
+                      className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums leading-none ${badgeToneClass}`}
                     >
                       {badge}
                     </span>
                   )}
+                  <span
+                    aria-hidden="true"
+                    className={`pointer-events-none absolute right-2 bottom-0 left-2 h-[2px] rounded-t-full transition-all ${
+                      isActive
+                        ? 'bg-indigo-600 opacity-100 dark:bg-indigo-400'
+                        : 'bg-slate-300 opacity-0 dark:bg-slate-700'
+                    }`}
+                  />
                 </button>
               );
             })}
@@ -749,6 +818,8 @@ export function App() {
           onChangeSelection={handleSelectionChange}
           onFinish={handleFinishWizard}
           onSkipToDefault={handleSkipToDefault}
+          onOpenCatalog={handleOpenCatalog}
+          onOpenQuickSearch={() => setPaletteOpen(true)}
         />
       ) : (
         <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
@@ -853,26 +924,29 @@ export function App() {
             />
           )}
 
-          {/* Subtle Bottom Previous / Next Page Links */}
-          <div className="mt-6 flex items-center justify-between border-t border-slate-200 pt-4 text-xs dark:border-slate-800">
+          {/* Polished Footer Previous / Next Controls */}
+          <div className="mt-8 flex items-center justify-between gap-3 border-t border-slate-200/80 pt-5 text-xs dark:border-slate-800/80">
             <div>
               {prevPage && (
                 <button
                   type="button"
                   onClick={() => navigateToPage(prevPage.id)}
-                  className="inline-flex items-center gap-1.5 font-semibold text-slate-600 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200/90 bg-white px-3 py-1.5 font-semibold text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-800 dark:bg-[#111827] dark:text-slate-300 dark:hover:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-100 cursor-pointer"
                 >
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  <span>Previous: {getPageLabel(prevPage)}</span>
+                  <ArrowLeft className="h-3.5 w-3.5 text-slate-400" />
+                  <span>{getPageLabel(prevPage)}</span>
                 </button>
               )}
             </div>
+            <span className="hidden sm:inline font-mono text-[11px] tabular-nums text-slate-400 dark:text-slate-500">
+              {currentPageIndex + 1} / {PAGES.length}
+            </span>
             <div>
               {nextPage && (
                 <button
                   type="button"
                   onClick={() => navigateToPage(nextPage.id)}
-                  className="inline-flex items-center gap-1.5 font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-lg border border-indigo-200/90 bg-indigo-50/70 px-3 py-1.5 font-semibold text-indigo-700 transition-colors hover:border-indigo-300 hover:bg-indigo-100/80 dark:border-indigo-800/80 dark:bg-indigo-950/50 dark:text-indigo-300 dark:hover:border-indigo-700 dark:hover:bg-indigo-950 cursor-pointer"
                 >
                   <span>Next: {getPageLabel(nextPage)}</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -882,6 +956,16 @@ export function App() {
           </div>
         </main>
       )}
+
+      {/* Global Ctrl+K / Cmd+K Quick Device Switcher Modal */}
+      <QuickDevicePalette
+        open={paletteOpen}
+        blueprints={BLUEPRINTS}
+        activeDeviceId={stage === 'blueprint' ? blueprint.id : undefined}
+        onClose={() => setPaletteOpen(false)}
+        onSelectBlueprint={handleOpenBlueprintFromCatalog}
+        onOpenCatalog={handleOpenCatalog}
+      />
     </div>
   );
 }

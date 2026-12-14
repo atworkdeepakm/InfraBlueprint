@@ -1,10 +1,14 @@
 export type DomainId =
   | 'storage_san'
+  | 'object_storage'
+  | 'hci'
+  | 'backup'
+  | 'network_san'
   | 'compute_os'
   | 'virtualization'
-  | 'network_san'
-  | 'backup'
-  | 'cloud_identity';
+  | 'public_cloud'
+  | 'cloud_identity'
+  | 'databases_observability';
 
 export interface DomainMeta {
   id: DomainId;
@@ -71,6 +75,16 @@ export type CollectionMethodId =
   | 'gcp_cli'
   | 'servicenow_rest'
   | 'mg_graph_ps'
+  | 'rest_api'
+  | 'xml_api'
+  | 'graphql_api'
+  | 'powershell_cli'
+  | 'sql_readonly'
+  | 'k8s_api'
+  | 'netconf_api'
+  | 's3_api'
+  | 'ipps_ps'
+  | 'xapi_rpc'
   | 'linux_cli'
   | 'ssh_cli'
   | 'win_cli'
@@ -243,7 +257,33 @@ export type ScriptPresetId =
   | 'gcp_cli_sh'
   | 'servicenow_api_py'
   | 'entra_graph_py'
-  | 'entra_mggraph_ps';
+  | 'entra_mggraph_ps'
+  | 'universal_rest_py'
+  | 'universal_cli_sh'
+  | 'universal_ps'
+  | 'universal_sql_sh';
+
+export interface UniversalRunnerSpec {
+  authType:
+    | 'bearer'
+    | 'oauth2'
+    | 'basic'
+    | 'session_cookie'
+    | 'api_key'
+    | 'hmac'
+    | 'xml_api'
+    | 'ssh_cli'
+    | 'local_cli'
+    | 'powershell'
+    | 'sql_cli';
+  defaultPort?: number;
+  baseUrlHint?: string;
+  testTarget?: string;
+  paginationNote?: string;
+  filePrefix?: string;
+  cliBinary?: string;
+  envHint?: string;
+}
 
 export interface MethodScriptConfig {
   mode: 'two-file-script' | 'manual-runbook';
@@ -251,6 +291,7 @@ export interface MethodScriptConfig {
   supportedLanguages?: ScriptLanguage[];
   runbookSteps?: string[];
   scriptPreset?: ScriptPresetId;
+  runnerSpec?: UniversalRunnerSpec;
 }
 
 export interface PrerequisiteSummary {
@@ -380,7 +421,17 @@ export type MetricUnitType =
   | 'Days'
   | 'Epoch s'
   | '512B Blocks'
-  | 'dBm';
+  | 'dBm'
+  | 'TB'
+  | 'TiB'
+  | 'Integer'
+  | 'Float'
+  | 'IP'
+  | 'WWN'
+  | 'MAC'
+  | 'URI'
+  | 'JSON'
+  | 'Seconds';
 
 export interface HardwareTier {
   id: string;

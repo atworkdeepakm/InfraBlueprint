@@ -151,7 +151,7 @@ const AWS_REPORT_HEADERS: ReportHeaderRow[] = [
 
 export const awsCloudBlueprint: DeviceBlueprint = {
   id: 'aws-cloud-infrastructure',
-  domainId: 'cloud_identity',
+  domainId: 'public_cloud',
   brand: 'Amazon Web Services',
   wizardBrandLabel: 'Amazon Web Services (AWS)',
   deviceFamily: 'Amazon Web Services (AWS Multi-Region Cloud)',

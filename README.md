@@ -2,7 +2,26 @@
 
 **InfraBlueprint** is a 100% client-side, offline-ready **Enterprise Infrastructure Data Collection Catalog** built for Infrastructure & Migration Engineers.
 
-It covers **pre-parsing collection planning & local evidence validation** — zero backend server, zero external runtime API calls, zero SQL/ETL parsers — delivering requirements, read-only onboarding guides, a dedicated **`API & Scope`** page with a 2-Way **Purpose Advisor** & Live 3-Tier Permission Engine, standardized `collection_manifest.json` (`1.0.0`) collector scripts (Dynamic File 1 + Stable File 2), synthetic official-schema raw outputs, interactive 2D Architecture / Object Model diagrams (with Arrows.app JSON import/export), exact job-style 8-column **`Baseline`** / **`General`** / **`Detailed`** / **`Custom`** `.xlsx` Report Header specifications, a 100% local in-browser **`Validate`** tab (3-way capture reconciliation, local mirror & Type A–D report diff), and a built-in **Device Catalog & Request** directory (99 platforms across 10 domains with 40 live blueprints synced dynamically).
+It covers **pre-parsing collection planning & local evidence validation** — zero backend server, zero external runtime API calls, zero SQL/ETL parsers — delivering requirements, read-only onboarding guides, a dedicated **`API & Scope`** page with a 2-Way **Purpose Advisor** & Live 3-Tier Permission Engine, standardized `collection_manifest.json` (`1.0.0`) collector scripts (Dynamic File 1 + Stable File 2), synthetic official-schema raw outputs, interactive 2D Architecture / Object Model diagrams (with Arrows.app JSON import/export), exact job-style 8-column **`Baseline`** / **`General`** / **`Detailed`** / **`Custom`** `.xlsx` Report Header specifications, a 100% local in-browser **`Validate`** tab (3-way capture reconciliation, local mirror & Type A–D report diff), a global **`Ctrl+K` / `Cmd+K` Quick Device Switcher**, and a built-in **Device Catalog & Request** directory (**99 / 99 platforms live across all 10 domains**).
+
+---
+
+## Live Blueprint Coverage (`99 / 99` Catalog Devices Across `10` Domains)
+
+| Domain | Live Devices | Platforms Included |
+| --- | :---: | --- |
+| **Storage (SAN / NAS)** | **25** | Pure FlashArray, Dell PowerStore, PowerVault ME5/ME4, Unity XT, PowerScale/Isilon, PowerMax/VMAX, PowerFlex, EMC VNX/VNX2, VPLEX, XtremIO, NetApp ONTAP, ONTAP 7-Mode, E-Series/SANtricity, HPE Alletra MP/Primera, Nimble/Alletra 5k/6k, MSA, EVA 6000, IBM FlashSystem/SVC, XIV, VAST DataPlatform, Infinidat InfiniBox, Hitachi VSP One/E/5000, Synology DSM, TrueNAS Enterprise, Lenovo ThinkSystem DE |
+| **Object & Cloud Storage** | **5** | Dell ECS / ObjectScale, NetApp StorageGRID, Pure Storage FlashBlade (//S & //E), MinIO Enterprise / AIStor, Wasabi / Backblaze B2 |
+| **Hyperconverged (HCI)** | **6** | Nutanix AOS & Prism Central, VMware vSAN (ESA & OSA), Dell VxRail, HPE SimpliVity (OmniStack), Scale Computing HyperCore, Microsoft Azure Local (Stack HCI) |
+| **Backup & Data Protection** | **13** | Dell NetWorker, PowerProtect Data Domain, PPDM, Avamar, Veeam B&R, Commvault, Rubrik RSC/CDM, Cohesity DataProtect, Veritas NetBackup, Arctera Backup Exec, OpenText Data Protector, Synology Active Backup/ActiveProtect, Acronis Cyber Protect |
+| **Network & SAN Switches** | **15** | Brocade SAN Switches, Cisco MDS 9000, Nexus 9000, Catalyst 9000, Secure Firewall (FTD/FMC), Meraki Cloud Stack, Arista EOS, HPE Aruba CX, Dell PowerSwitch (OS10/SONiC), Juniper EX/QFX/SRX, Palo Alto PAN-OS, Fortinet FortiGate, SonicWall SonicOS, Sophos Firewall, F5 BIG-IP (TMOS) |
+| **Compute / OS & Bare-Metal** | **8** | Microsoft Windows Server, Enterprise Linux (RHEL/Ubuntu/SLES), IBM AIX (PowerVM), HPE HP-UX, Oracle Solaris, Multi-Vendor DMTF Redfish BMC, Cisco UCS & Intersight, HPE Synergy & OneView |
+| **Virtualization & Containers** | **7** | VMware vSphere/ESXi, Proxmox VE, Microsoft Hyper-V, Red Hat OpenShift & Kubernetes, XenServer 8 / Citrix Hypervisor, Oracle OLVM, Oracle VM (OVM) |
+| **Public Cloud** | **4** | Amazon Web Services (AWS), Microsoft Azure, Google Cloud Platform (GCP), Oracle Cloud Infrastructure (OCI) |
+| **Identity & SaaS** | **11** | Microsoft 365 (Core Tenant), Microsoft Entra ID, Active Directory (AD DS), Microsoft Intune (MDM/MAM), Microsoft Defender XDR, Microsoft Purview, ServiceNow CMDB, Okta Workforce Identity, Cisco Duo, Slack Enterprise Grid, Zoom Workplace |
+| **Databases & Observability** | **5** | Microsoft SQL Server, PostgreSQL / EDB, Oracle Database (RAC/ASM), VMware Aria Operations, SolarWinds Observability |
+
+All 99 blueprints live as modular files under `src/data/blueprints/` and are registered in `src/data/registry.ts`.
 
 ---
 
@@ -67,7 +86,7 @@ npm run dev
 # Run TypeScript type check
 npm run typecheck
 
-# Validate all 40 device blueprints (headers, clickables, JSON payloads & object models)
+# Validate all 99 device blueprints (headers, clickables, JSON payloads & object models)
 npm run validate-blueprints
 
 # Build production static bundle into dist/

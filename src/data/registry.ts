@@ -38,6 +38,75 @@ import azureCloudBlueprint from './blueprints/azureCloud';
 import gcpCloudBlueprint from './blueprints/gcpCloud';
 import serviceNowCmdbBlueprint from './blueprints/serviceNowCmdb';
 import microsoftEntraIdBlueprint from './blueprints/microsoftEntraId';
+// Batch 3 — 59 R&D Catalog Blueprints (Devices #41–#99)
+// Storage (SAN / NAS) — 14 devices
+import dellPowerFlexBlueprint from './blueprints/dellPowerFlex';
+import vastDataPlatformBlueprint from './blueprints/vastDataPlatform';
+import infinidatInfiniBoxBlueprint from './blueprints/infinidatInfiniBox';
+import netappOntap7ModeBlueprint from './blueprints/netappOntap7Mode';
+import netappESeriesBlueprint from './blueprints/netappESeries';
+import dellEmcVnxBlueprint from './blueprints/dellEmcVnx';
+import dellEmcVplexBlueprint from './blueprints/dellEmcVplex';
+import dellEmcXtremIoBlueprint from './blueprints/dellEmcXtremIo';
+import ibmXivBlueprint from './blueprints/ibmXiv';
+import hpeEva6000Blueprint from './blueprints/hpeEva6000';
+import synologyDsmBlueprint from './blueprints/synologyDsm';
+import hitachiVspBlueprint from './blueprints/hitachiVsp';
+import trueNasEnterpriseBlueprint from './blueprints/trueNasEnterprise';
+import lenovoDeSeriesBlueprint from './blueprints/lenovoDeSeries';
+// Object & Cloud Storage — 5 devices
+import dellEcsObjectScaleBlueprint from './blueprints/dellEcsObjectScale';
+import netappStorageGridBlueprint from './blueprints/netappStorageGrid';
+import pureFlashBladeBlueprint from './blueprints/pureFlashBlade';
+import minioAiStorBlueprint from './blueprints/minioAiStor';
+import wasabiBackblazeB2Blueprint from './blueprints/wasabiBackblazeB2';
+// Hyperconverged (HCI) — 5 devices
+import vmwareVsanBlueprint from './blueprints/vmwareVsan';
+import dellVxRailBlueprint from './blueprints/dellVxRail';
+import hpeSimpliVityBlueprint from './blueprints/hpeSimpliVity';
+import scaleHyperCoreBlueprint from './blueprints/scaleHyperCore';
+import microsoftAzureLocalBlueprint from './blueprints/microsoftAzureLocal';
+// Backup & Data Protection — 8 devices
+import openTextDataProtectorBlueprint from './blueprints/openTextDataProtector';
+import dellAvamarBlueprint from './blueprints/dellAvamar';
+import rubrikCdmBlueprint from './blueprints/rubrikCdm';
+import cohesityDataProtectBlueprint from './blueprints/cohesityDataProtect';
+import veritasNetBackupBlueprint from './blueprints/veritasNetBackup';
+import arcteraBackupExecBlueprint from './blueprints/arcteraBackupExec';
+import synologyActiveBackupBlueprint from './blueprints/synologyActiveBackup';
+import acronisCyberProtectBlueprint from './blueprints/acronisCyberProtect';
+// Network & Firewalls — 6 devices
+import sophosFirewallBlueprint from './blueprints/sophosFirewall';
+import dellPowerSwitchBlueprint from './blueprints/dellPowerSwitch';
+import juniperJunosBlueprint from './blueprints/juniperJunos';
+import ciscoSecureFirewallBlueprint from './blueprints/ciscoSecureFirewall';
+import sonicWallSonicOsBlueprint from './blueprints/sonicWallSonicOs';
+import ciscoMerakiBlueprint from './blueprints/ciscoMeraki';
+// Compute / OS & Bare-Metal — 4 devices
+import hpeHpUxBlueprint from './blueprints/hpeHpUx';
+import oracleSolarisBlueprint from './blueprints/oracleSolaris';
+import ciscoUcsIntersightBlueprint from './blueprints/ciscoUcsIntersight';
+import hpeOneViewBlueprint from './blueprints/hpeOneView';
+// Virtualization & Containers — 4 devices
+import oracleVmOvmBlueprint from './blueprints/oracleVmOvm';
+import openShiftKubernetesBlueprint from './blueprints/openShiftKubernetes';
+import citrixXenServerBlueprint from './blueprints/citrixXenServer';
+import oracleOlvmBlueprint from './blueprints/oracleOlvm';
+// Identity, SaaS & Public Cloud — 8 devices
+import microsoftIntuneMdmBlueprint from './blueprints/microsoftIntuneMdm';
+import microsoftDefenderXdrBlueprint from './blueprints/microsoftDefenderXdr';
+import microsoftPurviewBlueprint from './blueprints/microsoftPurview';
+import slackEnterpriseBlueprint from './blueprints/slackEnterprise';
+import zoomWorkplaceBlueprint from './blueprints/zoomWorkplace';
+import oktaIdentityBlueprint from './blueprints/oktaIdentity';
+import ciscoDuoBlueprint from './blueprints/ciscoDuo';
+import oracleOciCloudBlueprint from './blueprints/oracleOciCloud';
+// Databases & Observability — 5 devices
+import microsoftSqlServerBlueprint from './blueprints/microsoftSqlServer';
+import postgreSqlEdbBlueprint from './blueprints/postgreSqlEdb';
+import oracleDatabaseBlueprint from './blueprints/oracleDatabase';
+import vmwareAriaOpsBlueprint from './blueprints/vmwareAriaOps';
+import solarWindsOrionBlueprint from './blueprints/solarWindsOrion';
 import type {
   DeviceBlueprint,
   DomainId,
@@ -51,71 +120,90 @@ import type {
 export const DOMAINS: DomainMeta[] = [
   {
     id: 'storage_san',
-    label: 'Storage (SAN / Unified)',
-    shortLabel: 'Storage (SAN / Unified)',
+    label: 'Storage (SAN / NAS)',
+    shortLabel: 'Storage (SAN / NAS)',
     active: true,
     description: 'Enterprise Unified SAN Block & NAS storage arrays (FC, iSCSI, NVMe-oF, SMB/NFS).',
     plannedDevices: [
-      'Pure Storage FlashArray (Device #1)',
-      'Dell PowerStore (Device #8)',
-      'Dell PowerVault ME5 / ME4 (Device #11)',
-      'Dell Unity XT / Unity Family (Device #14)',
-      'Dell PowerScale / Isilon OneFS (Device #19)',
-      'Dell PowerMax / VMAX (Device #20)',
-      'NetApp ONTAP — AFF / ASA r2 / FAS (Device #9)',
-      'HPE Alletra Storage MP / 9000 / Primera (Device #10)',
-      'HPE Nimble Storage / Alletra 5000 & 6000 (Device #13)',
-      'HPE MSA 2070 / 2060 / 2050 (Device #12)',
-      'IBM FlashSystem & SAN Volume Controller (Device #15)',
+      'Pure Storage FlashArray',
+      'Dell PowerStore / PowerMax / PowerScale / Unity XT / PowerVault ME5',
+      'NetApp ONTAP / E-Series',
+      'HPE Alletra / Primera / Nimble / MSA',
+      'IBM FlashSystem / XIV',
+      'VAST DataPlatform / Infinidat / Hitachi VSP / TrueNAS / Synology',
     ],
+  },
+  {
+    id: 'object_storage',
+    label: 'Object & Cloud Storage',
+    shortLabel: 'Object Storage',
+    active: true,
+    description: 'Enterprise S3-compatible and scale-out object platforms (ECS/ObjectScale, StorageGRID, FlashBlade, MinIO, Wasabi/B2).',
+    plannedDevices: ['Dell ECS / ObjectScale', 'NetApp StorageGRID', 'Pure Storage FlashBlade', 'MinIO AIStor', 'Wasabi / Backblaze B2'],
+  },
+  {
+    id: 'hci',
+    label: 'Hyperconverged (HCI)',
+    shortLabel: 'Hyperconverged (HCI)',
+    active: true,
+    description: 'Hyperconverged compute + software-defined storage appliances (Nutanix AOS, VMware vSAN, Dell VxRail, HPE SimpliVity, Scale, Azure Local).',
+    plannedDevices: ['Nutanix AOS & Prism Central', 'VMware vSAN (ESA & OSA)', 'Dell VxRail', 'HPE SimpliVity', 'Scale HyperCore', 'Microsoft Azure Local'],
   },
   {
     id: 'backup',
     label: 'Backup & Data Protection',
     shortLabel: 'Backup & Data Protection',
     active: true,
-    description: 'Enterprise backup control planes, save set catalogs, policy workflows, and Data Domain storage.',
-    plannedDevices: ['Dell NetWorker (Device #2)', 'Veeam Backup & Replication (Device #16)', 'Dell PowerProtect Data Domain (Device #17)', 'Dell PowerProtect Data Manager (Device #21)', 'Commvault Cloud / CommCell (Device #22)', 'Cohesity DataProtect'],
+    description: 'Enterprise backup control planes, save set catalogs, policy workflows, and dedupe target appliances.',
+    plannedDevices: ['Dell NetWorker / Data Domain / PPDM / Avamar', 'Veeam B&R', 'Commvault', 'Rubrik', 'Cohesity', 'Veritas NetBackup / Backup Exec', 'OpenText Data Protector', 'Acronis'],
   },
   {
     id: 'network_san',
     label: 'Network & SAN Switches',
-    shortLabel: 'Network & SAN Switches',
+    shortLabel: 'Network & Firewalls',
     active: true,
-    description: 'SAN switches, data center leaf/spine, campus switches, NGFW appliances, and ADC/load balancers (FOS, NX-OS, IOS-XE, Arista EOS, Aruba AOS-CX, PAN-OS, FortiOS, TMOS).',
-    plannedDevices: ['Brocade SAN Switches (Device #3)', 'Cisco MDS 9000 NX-OS (Device #26)', 'Cisco Nexus 9000 NX-OS (Device #27)', 'Cisco Catalyst 9000 IOS-XE (Device #28)', 'Arista 7000 EOS (Device #30)', 'HPE Aruba CX (Device #31)', 'Palo Alto PAN-OS (Device #32)', 'Fortinet FortiGate NGFW (Device #33)', 'F5 BIG-IP TMOS (Device #34)'],
+    description: 'SAN switches, data center leaf/spine, campus switches, NGFW appliances, and ADC/load balancers.',
+    plannedDevices: ['Brocade SAN', 'Cisco MDS / Nexus / Catalyst / FTD / Meraki', 'Arista EOS', 'HPE Aruba CX', 'Dell PowerSwitch', 'Juniper Junos', 'Palo Alto PAN-OS', 'Fortinet FortiGate', 'SonicWall', 'Sophos', 'F5 BIG-IP'],
   },
   {
     id: 'compute_os',
-    label: 'Compute / OS',
+    label: 'Compute / OS & Bare-Metal',
     shortLabel: 'Compute / OS',
     active: true,
-    description:
-      'Single-host & Failover Cluster OS, compute, block disk/MPIO, network socket dependencies, and package/Registry inventory.',
-    plannedDevices: [
-      'Microsoft Windows Server (Device #4)',
-      'Enterprise Linux — RHEL / Ubuntu / SLES (Device #6)',
-      'IBM AIX / PowerVM (Device #25)',
-      'Bare-Metal Server BMC — DMTF Redfish (Device #7)',
-      'Cisco UCS',
-    ],
+    description: 'Server OS, bare-metal Redfish BMCs, UNIX/PowerVM/SPARC, and composable blade chassis managers.',
+    plannedDevices: ['Windows Server', 'Enterprise Linux (RHEL/Ubuntu/SLES)', 'IBM AIX', 'HPE HP-UX', 'Oracle Solaris', 'DMTF Redfish BMC', 'Cisco UCS / Intersight', 'HPE Synergy / OneView'],
   },
   {
     id: 'virtualization',
-    label: 'Virtualization',
+    label: 'Virtualization & Containers',
     shortLabel: 'Virtualization',
     active: true,
-    description:
-      'Single vCenter Server or standalone ESXi cluster inventory, datastores, FC HBAs, VMDKs, snapshots & licenses.',
-    plannedDevices: ['VMware vSphere / ESXi (Device #5)', 'Proxmox VE (Device #18)', 'Microsoft Hyper-V (Device #23)', 'Nutanix AOS & Prism Central (Device #24)', 'Red Hat OpenShift Virt'],
+    description: 'Hypervisor clusters, VM inventories, datastores, Kubernetes/OpenShift control planes, and host fabrics.',
+    plannedDevices: ['VMware vSphere / ESXi', 'Proxmox VE', 'Microsoft Hyper-V', 'Red Hat OpenShift & Kubernetes', 'XenServer 8', 'Oracle OLVM', 'Oracle VM (OVM)'],
+  },
+  {
+    id: 'public_cloud',
+    label: 'Public Cloud',
+    shortLabel: 'Public Cloud',
+    active: true,
+    description: 'Multi-region hyperscaler IaaS/PaaS estates, cloud networking, storage, IAM, and FinOps cost telemetry.',
+    plannedDevices: ['Amazon Web Services (AWS)', 'Microsoft Azure', 'Google Cloud Platform (GCP)', 'Oracle Cloud Infrastructure (OCI)'],
   },
   {
     id: 'cloud_identity',
-    label: 'Cloud, Identity & SaaS',
-    shortLabel: 'Cloud, Identity & SaaS',
+    label: 'Identity & SaaS',
+    shortLabel: 'Identity & SaaS',
     active: true,
-    description: 'Public clouds (AWS, Azure, GCP), SaaS tenants, directory services (Microsoft 365, AD DS), and CMDB platforms.',
-    plannedDevices: ['Microsoft 365 (Core Tenant) (Device #29)', 'Microsoft Active Directory (Device #35)', 'Amazon Web Services (Device #36)', 'Microsoft Azure (Device #37)', 'Google Cloud Platform (Device #38)', 'ServiceNow CMDB (Device #39)', 'Microsoft Entra ID (Device #40)'],
+    description: 'Enterprise directories, M365, Intune, Defender XDR, Purview, IAM/SSO, collaboration SaaS, and CMDB platforms.',
+    plannedDevices: ['Microsoft 365 (Core)', 'Microsoft Entra ID', 'Active Directory (AD DS)', 'Microsoft Intune', 'Defender XDR', 'Microsoft Purview', 'ServiceNow CMDB', 'Okta', 'Cisco Duo', 'Slack', 'Zoom'],
+  },
+  {
+    id: 'databases_observability',
+    label: 'Databases & Observability',
+    shortLabel: 'Databases & Ops',
+    active: true,
+    description: 'Read-only RDBMS system catalogs/DMVs and enterprise monitoring/observability platforms.',
+    plannedDevices: ['Microsoft SQL Server', 'PostgreSQL / EDB', 'Oracle Database', 'VMware Aria Operations', 'SolarWinds Observability'],
   },
 ];
 
@@ -198,34 +286,77 @@ export const BLUEPRINTS: DeviceBlueprint[] = [
   gcpCloudBlueprint,
   serviceNowCmdbBlueprint,
   microsoftEntraIdBlueprint,
+  // Storage (SAN / NAS) — #41–#54
+  dellPowerFlexBlueprint,
+  vastDataPlatformBlueprint,
+  infinidatInfiniBoxBlueprint,
+  netappOntap7ModeBlueprint,
+  netappESeriesBlueprint,
+  dellEmcVnxBlueprint,
+  dellEmcVplexBlueprint,
+  dellEmcXtremIoBlueprint,
+  ibmXivBlueprint,
+  hpeEva6000Blueprint,
+  synologyDsmBlueprint,
+  hitachiVspBlueprint,
+  trueNasEnterpriseBlueprint,
+  lenovoDeSeriesBlueprint,
+  // Object & Cloud Storage — #55–#59
+  dellEcsObjectScaleBlueprint,
+  netappStorageGridBlueprint,
+  pureFlashBladeBlueprint,
+  minioAiStorBlueprint,
+  wasabiBackblazeB2Blueprint,
+  // Hyperconverged (HCI) — #60–#64
+  vmwareVsanBlueprint,
+  dellVxRailBlueprint,
+  hpeSimpliVityBlueprint,
+  scaleHyperCoreBlueprint,
+  microsoftAzureLocalBlueprint,
+  // Backup & Data Protection — #65–#72
+  openTextDataProtectorBlueprint,
+  dellAvamarBlueprint,
+  rubrikCdmBlueprint,
+  cohesityDataProtectBlueprint,
+  veritasNetBackupBlueprint,
+  arcteraBackupExecBlueprint,
+  synologyActiveBackupBlueprint,
+  acronisCyberProtectBlueprint,
+  // Network & Firewalls — #73–#78
+  sophosFirewallBlueprint,
+  dellPowerSwitchBlueprint,
+  juniperJunosBlueprint,
+  ciscoSecureFirewallBlueprint,
+  sonicWallSonicOsBlueprint,
+  ciscoMerakiBlueprint,
+  // Compute / OS & Bare-Metal — #79–#82
+  hpeHpUxBlueprint,
+  oracleSolarisBlueprint,
+  ciscoUcsIntersightBlueprint,
+  hpeOneViewBlueprint,
+  // Virtualization & Containers — #83–#86
+  oracleVmOvmBlueprint,
+  openShiftKubernetesBlueprint,
+  citrixXenServerBlueprint,
+  oracleOlvmBlueprint,
+  // Identity, SaaS & Public Cloud — #87–#94
+  microsoftIntuneMdmBlueprint,
+  microsoftDefenderXdrBlueprint,
+  microsoftPurviewBlueprint,
+  slackEnterpriseBlueprint,
+  zoomWorkplaceBlueprint,
+  oktaIdentityBlueprint,
+  ciscoDuoBlueprint,
+  oracleOciCloudBlueprint,
+  // Databases & Observability — #95–#99
+  microsoftSqlServerBlueprint,
+  postgreSqlEdbBlueprint,
+  oracleDatabaseBlueprint,
+  vmwareAriaOpsBlueprint,
+  solarWindsOrionBlueprint,
 ];
 
-export const ROADMAP_DEVICES: RoadmapDeviceStub[] = [
-  {
-    id: 'cisco-ucs',
-    domainId: 'compute_os',
-    brand: 'Cisco',
-    deviceFamily: 'UCS Manager / Intersight',
-    status: 'coming_soon',
-    expectedBlueprintFile: 'src/data/blueprints/ciscoUcs.ts',
-  },
-  {
-    id: 'cohesity-dp',
-    domainId: 'backup',
-    brand: 'Cohesity',
-    deviceFamily: 'DataProtect',
-    status: 'coming_soon',
-    expectedBlueprintFile: 'src/data/blueprints/cohesityDataProtect.json',
-  },
-  {
-    id: 'openshift-virt',
-    domainId: 'virtualization',
-    brand: 'Red Hat',
-    deviceFamily: 'OpenShift Virtualization (KubeVirt)',
-    status: 'coming_soon',
-    expectedBlueprintFile: 'src/data/blueprints/openshiftVirt.ts',
-  },
-];
+export const ROADMAP_DEVICES: RoadmapDeviceStub[] = [];
 
 export function getBlueprintById(deviceId: string): DeviceBlueprint {
   return BLUEPRINTS.find((bp) => bp.id === deviceId) ?? BLUEPRINTS[0];

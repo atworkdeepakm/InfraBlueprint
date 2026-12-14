@@ -153,7 +153,19 @@ function buildCommandsFileContent(
     effectiveMethod === 'aws_boto3' ||
     effectiveMethod === 'azure_arg_rest' ||
     effectiveMethod === 'gcp_asset_rest' ||
-    effectiveMethod === 'servicenow_rest';
+    effectiveMethod === 'servicenow_rest' ||
+    effectiveMethod === 'rest_api' ||
+    effectiveMethod === 'xml_api' ||
+    effectiveMethod === 'graphql_api' ||
+    effectiveMethod === 'k8s_api' ||
+    effectiveMethod === 'netconf_api' ||
+    effectiveMethod === 's3_api' ||
+    effectiveMethod === 'xapi_rpc';
+  const isUniversal =
+    preset === 'universal_rest_py' ||
+    preset === 'universal_cli_sh' ||
+    preset === 'universal_ps' ||
+    preset === 'universal_sql_sh';
   const isAws = preset === 'aws_boto3_py' || preset === 'aws_cli_sh';
   const isAzure = preset === 'azure_arg_py' || preset === 'azure_cli_sh';
   const isGcp = preset === 'gcp_api_py' || preset === 'gcp_cli_sh';
@@ -403,7 +415,18 @@ function buildCommandsFileContent(
     lines = matchingCmds.map((cmd) => formatLine(cmd, cmd.commandOrPath));
   }
 
-  const fileName = isEntra
+  const filePrefix = (
+    bp.collectionMethods.find((m) => m.id === effectiveMethod)?.scriptConfig.runnerSpec
+      ?.filePrefix ?? bp.id.replace(/[^a-z0-9]+/gi, '_')
+  ).toLowerCase();
+
+  const fileName = isUniversal
+    ? preset === 'universal_rest_py'
+      ? `${filePrefix}_endpoints.txt`
+      : preset === 'universal_sql_sh'
+        ? `${filePrefix}_queries.txt`
+        : `${filePrefix}_commands.txt`
+    : isEntra
     ? effectiveMethod === 'ms_graph_rest'
       ? 'entra_graph_endpoints.txt'
       : 'entra_ps_commands.txt'
@@ -9056,6 +9079,314 @@ function getEntraGraphRunner(): { fileName: string; content: string } {
   };
 }
 
+function getUniversalRestRunner(
+  view: ResolvedBlueprintView,
+  effectiveMethod: CollectionMethodId,
+  endpointsFileName: string,
+): { fileName: string; content: string } {
+  const bp = view.blueprint;
+  const methodMeta =
+    bp.collectionMethods.find((m) => m.id === effectiveMethod) ?? view.methodMeta;
+  const spec = methodMeta.scriptConfig.runnerSpec;
+  const prefix = (spec?.filePrefix ?? bp.id.replace(/[^a-z0-9]+/gi, '_')).toLowerCase();
+  const port = spec?.defaultPort ?? 443;
+  const authType = spec?.authType ?? 'bearer';
+  const baseHint = spec?.baseUrlHint ?? bp.prerequisiteSummary?.targetValue ?? '192.0.2.50';
+  const testTarget =
+    spec?.testTarget ??
+    view.dataCommands[0]?.commandOrPath ??
+    '/api/v1/system';
+
+  return {
+    fileName: `collect_${prefix}.py`,
+    content: `#!/usr/bin/env python3
+"""
+InfraBlueprint Read-Only Collector — ${bp.brand} ${bp.deviceFamily} (${methodMeta.shortLabel})
+Strict read-only collection emitting raw payloads + collection_manifest.json (v1.0.0) + errors.log + .zip
+"""
+import argparse, base64, datetime, getpass, hashlib, json, os, ssl, time, urllib.error, urllib.request, zipfile
+
+SCHEMA_VERSION = "1.0.0"
+
+def build_headers(auth_type, user, secret, token):
+    hdrs = {"Accept": "application/json", "User-Agent": "InfraBlueprint-Collector/1.0"}
+    if auth_type in ("bearer", "oauth2") and token:
+        hdrs["Authorization"] = f"Bearer {token}"
+    elif auth_type == "api_key" and token:
+        hdrs["X-API-Key"] = token
+        hdrs["Authorization"] = f"ApiKey {token}"
+    elif user:
+        raw = base64.b64encode(f"{user}:{secret}".encode("utf-8")).decode("ascii")
+        hdrs["Authorization"] = f"Basic {raw}"
+    return hdrs
+
+def fetch_target(base_url, path, headers, ctx, timeout=30):
+    url = path if path.startswith("http") else f"{base_url.rstrip('/')}/{path.lstrip('/')}"
+    req = urllib.request.Request(url, headers=headers, method="GET")
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, context=ctx, timeout=timeout) as resp:
+                data = resp.read()
+                return resp.status, data, None
+        except urllib.error.HTTPError as e:
+            if e.code == 429 and attempt < 2:
+                retry = int(e.headers.get("Retry-After", "3"))
+                time.sleep(min(retry, 15))
+                continue
+            return e.code, b"", f"HTTP {e.code}: {e.reason}"
+        except Exception as exc:
+            return 0, b"", str(exc)
+    return 0, b"", "Exceeded retry budget"
+
+def main():
+    p = argparse.ArgumentParser(description="InfraBlueprint Read-Only Collector (${bp.brand} ${bp.deviceFamily})")
+    p.add_argument("--host", default="${baseHint}", help="Target hostname, VIP, or base URL")
+    p.add_argument("--port", type=int, default=${port})
+    p.add_argument("--user", default=os.environ.get("COLLECTOR_USER", "collector_ro"))
+    p.add_argument("--token", default=os.environ.get("COLLECTOR_TOKEN", ""))
+    p.add_argument("--endpoints", default="${endpointsFileName}")
+    p.add_argument("--insecure", action="store_true", help="Skip TLS cert verification for self-signed lab certs")
+    p.add_argument("--test", action="store_true", help="Run 1-request read-only connectivity pre-assessment")
+    args = p.parse_args()
+
+    auth_type = "${authType}"
+    token = args.token
+    secret = os.environ.get("COLLECTOR_PASSWORD", "")
+    if auth_type in ("bearer", "oauth2", "api_key") and not token:
+        token = getpass.getpass("API Token / Key: ")
+    elif auth_type not in ("bearer", "oauth2", "api_key") and not secret:
+        secret = getpass.getpass(f"Password for {args.user}: ")
+
+    base_url = args.host if args.host.startswith("http") else f"https://{args.host}:{args.port}"
+    ctx = ssl._create_unverified_context() if args.insecure else ssl.create_default_context()
+    headers = build_headers(auth_type, args.user, secret, token)
+
+    if args.test:
+        code, payload, err = fetch_target(base_url, "${testTarget}", headers, ctx)
+        if err:
+            raise SystemExit(f"[FAIL] Pre-assessment probe failed: {err}")
+        print(f"[OK] ${bp.brand} ${bp.deviceFamily} reachable · HTTP {code} · {len(payload)} bytes")
+        return
+
+    ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    out_dir = f"${prefix}_raw_{ts}"
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, "collection-date.json"), "w", encoding="utf-8") as fh:
+        json.dump({"collected_at_utc": ts, "device": "${bp.id}", "method": "${effectiveMethod}"}, fh, indent=2)
+
+    records, totals = [], {"expected": 0, "ok": 0, "emptyOk": 0, "accessDenied": 0, "unsupported": 0, "error": 0, "skipped": 0}
+    with open(args.endpoints, "r", encoding="utf-8") as ef:
+        for raw_line in ef:
+            line = raw_line.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split("|")
+            out_file = parts[0].strip() if len(parts) > 1 else f"target_{totals['expected'] + 1}.json"
+            target_path = parts[1].strip() if len(parts) > 1 else parts[0].strip()
+            totals["expected"] += 1
+            code, payload, err = fetch_target(base_url, target_path, headers, ctx)
+            status = "ok"
+            if code in (401, 403):
+                status = "access_denied"; totals["accessDenied"] += 1
+            elif code in (404, 405):
+                status = "unsupported"; totals["unsupported"] += 1
+            elif err or code >= 400 or code == 0:
+                status = "error"; totals["error"] += 1
+            else:
+                tmp_path = os.path.join(out_dir, out_file + ".tmp")
+                with open(tmp_path, "wb") as wf:
+                    wf.write(payload)
+                os.replace(tmp_path, os.path.join(out_dir, out_file))
+                if len(payload) <= 20:
+                    status = "empty_ok"; totals["emptyOk"] += 1
+                else:
+                    totals["ok"] += 1
+            if err:
+                with open(os.path.join(out_dir, "errors.log"), "a", encoding="utf-8") as lf:
+                    lf.write(f"[{ts}] {out_file} ({target_path}) -> {err}\\n")
+            records.append({
+                "id": out_file, "outputFile": out_file, "endpointOrCommand": target_path,
+                "category": "core_identity", "permissionTier": "least_readonly", "status": status,
+                "httpStatusOrExitCode": code, "bytes": len(payload),
+                "sha256": hashlib.sha256(payload).hexdigest() if payload else None,
+                "error": err,
+            })
+
+    manifest = {
+        "schemaVersion": SCHEMA_VERSION, "generatedBy": "InfraBlueprint",
+        "collectedAtUtc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "deviceId": "${bp.id}", "deviceName": "${bp.brand} ${bp.deviceFamily}",
+        "modelTier": "${view.tier.name}", "osVersion": "${view.version.label}",
+        "collectionMethod": "${effectiveMethod}", "activePurpose": "Active Scope",
+        "activePermissionTier": "${view.activePermissions.highestTier}",
+        "requiredPermissions": ${JSON.stringify(view.activePermissions.activeRoles.map((r) => r.roleOrScope))},
+        "totals": totals, "files": records, "errorLogFile": "errors.log",
+    }
+    with open(os.path.join(out_dir, "collection_manifest.json"), "w", encoding="utf-8") as mf:
+        json.dump(manifest, mf, indent=2)
+    zip_path = f"{out_dir}.zip"
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for fn in sorted(os.listdir(out_dir)):
+            zf.write(os.path.join(out_dir, fn), fn)
+    print(f"[DONE] {zip_path} · ok={totals['ok']} empty={totals['emptyOk']} rbac={totals['accessDenied']} err={totals['error']}")
+
+if __name__ == "__main__":
+    main()
+`,
+  };
+}
+
+function getUniversalCliRunner(
+  view: ResolvedBlueprintView,
+  effectiveMethod: CollectionMethodId,
+  commandsFileName: string,
+  isSql: boolean,
+): { fileName: string; content: string } {
+  const bp = view.blueprint;
+  const methodMeta =
+    bp.collectionMethods.find((m) => m.id === effectiveMethod) ?? view.methodMeta;
+  const spec = methodMeta.scriptConfig.runnerSpec;
+  const prefix = (spec?.filePrefix ?? bp.id.replace(/[^a-z0-9]+/gi, '_')).toLowerCase();
+  const testTarget = spec?.testTarget ?? view.dataCommands[0]?.commandOrPath ?? 'uname -a';
+
+  return {
+    fileName: `collect_${prefix}.sh`,
+    content: `#!/usr/bin/env bash
+set -euo pipefail
+# InfraBlueprint Read-Only ${isSql ? 'SQL/DB' : 'CLI'} Collector — ${bp.brand} ${bp.deviceFamily} (${methodMeta.shortLabel})
+HOST="\${TARGET_HOST:-192.0.2.50}"
+USER_NAME="\${TARGET_USER:-collector_ro}"
+COMMANDS_FILE="${commandsFileName}"
+TEST_ONLY=false
+LOCAL_MODE=false
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --host) HOST="$2"; shift 2 ;;
+    --user) USER_NAME="$2"; shift 2 ;;
+    --commands|--queries) COMMANDS_FILE="$2"; shift 2 ;;
+    --local) LOCAL_MODE=true; shift ;;
+    --test) TEST_ONLY=true; shift ;;
+    *) shift ;;
+  esac
+done
+
+run_cmd() {
+  local cmd="$1"
+  if [[ "$LOCAL_MODE" == "true" ]]; then
+    bash -c "$cmd"
+  else
+    ssh -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new "\${USER_NAME}@\${HOST}" "$cmd"
+  fi
+}
+
+if [[ "$TEST_ONLY" == "true" ]]; then
+  echo "[TEST] Probing ${bp.brand} ${bp.deviceFamily}..."
+  run_cmd "${testTarget.replace(/"/g, '\\"')}" | head -n 5
+  echo "[OK] Read-only probe succeeded."
+  exit 0
+fi
+
+TS=$(date -u +%Y%m%dT%H%M%SZ)
+OUT_DIR="${prefix}_raw_\${TS}"
+mkdir -p "$OUT_DIR"
+printf '{"collected_at_utc":"%s","device":"%s","method":"%s"}\n' "$TS" "${bp.id}" "${effectiveMethod}" > "$OUT_DIR/collection-date.json"
+: > "$OUT_DIR/errors.log"
+
+OK=0; ERR=0; TOTAL=0
+while IFS='|' read -r out_file cmd_str || [[ -n "$out_file" ]]; do
+  [[ -z "$out_file" || "$out_file" == \\#* ]] && continue
+  TOTAL=$((TOTAL + 1))
+  if run_cmd "$cmd_str" > "$OUT_DIR/$out_file.tmp" 2>> "$OUT_DIR/errors.log"; then
+    mv "$OUT_DIR/$out_file.tmp" "$OUT_DIR/$out_file"
+    OK=$((OK + 1))
+  else
+    rm -f "$OUT_DIR/$out_file.tmp"
+    echo "[$TS] FAIL $out_file -> $cmd_str" >> "$OUT_DIR/errors.log"
+    ERR=$((ERR + 1))
+  fi
+done < "$COMMANDS_FILE"
+
+printf '{"schemaVersion":"1.0.0","generatedBy":"InfraBlueprint","collectedAtUtc":"%s","deviceId":"%s","deviceName":"%s","collectionMethod":"%s","totals":{"expected":%d,"ok":%d,"emptyOk":0,"accessDenied":0,"unsupported":0,"error":%d,"skipped":0},"errorLogFile":"errors.log"}\n' \
+  "$TS" "${bp.id}" "${bp.brand} ${bp.deviceFamily}" "${effectiveMethod}" "$TOTAL" "$OK" "$ERR" > "$OUT_DIR/collection_manifest.json"
+
+zip -j -q "\${OUT_DIR}.zip" "$OUT_DIR"/*
+echo "[DONE] \${OUT_DIR}.zip (ok=$OK err=$ERR)"
+`,
+  };
+}
+
+function getUniversalPsRunner(
+  view: ResolvedBlueprintView,
+  effectiveMethod: CollectionMethodId,
+  commandsFileName: string,
+): { fileName: string; content: string } {
+  const bp = view.blueprint;
+  const methodMeta =
+    bp.collectionMethods.find((m) => m.id === effectiveMethod) ?? view.methodMeta;
+  const spec = methodMeta.scriptConfig.runnerSpec;
+  const prefix = (spec?.filePrefix ?? bp.id.replace(/[^a-z0-9]+/gi, '_')).toLowerCase();
+  const testTarget = spec?.testTarget ?? view.dataCommands[0]?.commandOrPath ?? 'Get-Date';
+
+  return {
+    fileName: `Collect-${prefix}.ps1`,
+    content: `<#
+.SYNOPSIS
+  InfraBlueprint Read-Only PowerShell Collector — ${bp.brand} ${bp.deviceFamily} (${methodMeta.shortLabel})
+  Emits UTF-8 JSON payloads + collection_manifest.json (schemaVersion 1.0.0) + errors.log + .zip
+#>
+param(
+  [string]$TargetHost = "192.0.2.50",
+  [string]$CommandsFile = "${commandsFileName}",
+  [switch]$Test
+)
+
+$ErrorActionPreference = "Stop"
+if ($Test) {
+  Write-Host "[TEST] Probing ${bp.brand} ${bp.deviceFamily} ($TargetHost)..."
+  Invoke-Expression "${testTarget.replace(/"/g, '`"')}" | Select-Object -First 3 | Format-Table
+  Write-Host "[OK] Read-only pre-assessment probe succeeded."
+  exit 0
+}
+
+$stamp = (Get-Date).ToUniversalTime().ToString("yyyyMMddTHHmmssZ")
+$outDir = "${prefix}_raw_$stamp"
+New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+@{ collected_at_utc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ"); device = "${bp.id}"; method = "${effectiveMethod}" } | ConvertTo-Json | Set-Content "$outDir\\collection-date.json" -Encoding UTF8
+
+$records = @(); $ok = 0; $err = 0
+foreach ($raw in (Get-Content $CommandsFile | Where-Object { $_ -and -not $_.Trim().StartsWith("#") })) {
+  $parts = $raw.Split("|", 2)
+  $outFile = $parts[0].Trim()
+  $cmdStr = if ($parts.Length -gt 1) { $parts[1].Trim() } else { $parts[0].Trim() }
+  try {
+    $res = Invoke-Expression $cmdStr
+    $jsonOut = $res | ConvertTo-Json -Depth 6
+    Set-Content -Path (Join-Path $outDir $outFile) -Value $jsonOut -Encoding UTF8
+    $ok++
+    $records += @{ id = $outFile; outputFile = $outFile; endpointOrCommand = $cmdStr; category = "core_identity"; permissionTier = "least_readonly"; status = "ok"; httpStatusOrExitCode = 0; bytes = ($jsonOut.Length) }
+  } catch {
+    $err++
+    Add-Content -Path (Join-Path $outDir "errors.log") -Value "[$stamp] $outFile -> $($_.Exception.Message)"
+    $records += @{ id = $outFile; outputFile = $outFile; endpointOrCommand = $cmdStr; category = "core_identity"; permissionTier = "least_readonly"; status = "error"; httpStatusOrExitCode = 1; bytes = 0; error = $_.Exception.Message }
+  }
+}
+
+$manifest = @{
+  schemaVersion = "1.0.0"; generatedBy = "InfraBlueprint"
+  collectedAtUtc = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+  deviceId = "${bp.id}"; deviceName = "${bp.brand} ${bp.deviceFamily}"
+  collectionMethod = "${effectiveMethod}"; errorLogFile = "errors.log"
+  totals = @{ expected = $records.Count; ok = $ok; emptyOk = 0; accessDenied = 0; unsupported = 0; error = $err; skipped = 0 }
+  files = $records
+}
+$manifest | ConvertTo-Json -Depth 6 | Set-Content (Join-Path $outDir "collection_manifest.json") -Encoding UTF8
+Compress-Archive -Path "$outDir\\*" -DestinationPath "$outDir.zip" -Force
+Write-Host "[DONE] $outDir.zip (ok=$ok err=$err)"
+`,
+  };
+}
+
 function getEntraMgGraphPsRunner(): { fileName: string; content: string } {
   return {
     fileName: 'collect_entra_ps.ps1',
@@ -9249,13 +9580,32 @@ export function generateScriptPair(
                                                     ? effectiveMethod === 'ssh_cli'
                                                       ? 'nw_ssh_cli'
                                                       : 'nw_rest_v3'
-                                                    : effectiveMethod === 'ssh_cli'
-                                                      ? 'pure_ssh_cli'
-                                                      : 'pure_rest_v2');
+                                                    : view.blueprint.id === 'pure-flasharray'
+                                                      ? effectiveMethod === 'ssh_cli'
+                                                        ? 'pure_ssh_cli'
+                                                        : 'pure_rest_v2'
+                                                      : effectiveMethod === 'powershell_cli' ||
+                                                          effectiveMethod === 'ipps_ps' ||
+                                                          language === 'powershell'
+                                                        ? 'universal_ps'
+                                                        : effectiveMethod === 'sql_readonly'
+                                                          ? 'universal_sql_sh'
+                                                          : effectiveMethod === 'ssh_cli' ||
+                                                              language === 'bash'
+                                                            ? 'universal_cli_sh'
+                                                            : 'universal_rest_py');
 
   const file1 = buildCommandsFileContent(view, selection, effectiveMethod, preset, activeScopeLabel);
   const file2 =
-    preset === 'aws_boto3_py'
+    preset === 'universal_rest_py'
+      ? getUniversalRestRunner(view, effectiveMethod, file1.fileName)
+      : preset === 'universal_cli_sh'
+        ? getUniversalCliRunner(view, effectiveMethod, file1.fileName, false)
+        : preset === 'universal_sql_sh'
+          ? getUniversalCliRunner(view, effectiveMethod, file1.fileName, true)
+          : preset === 'universal_ps'
+            ? getUniversalPsRunner(view, effectiveMethod, file1.fileName)
+            : preset === 'aws_boto3_py'
       ? getAwsBoto3Runner()
       : preset === 'aws_cli_sh'
         ? getAwsCliRunner()
@@ -9447,7 +9797,18 @@ export function generateScriptPair(
   const isServiceNow = preset === 'servicenow_api_py';
   const isEntra = preset === 'entra_graph_py' || preset === 'entra_mggraph_ps';
   const isAdDs = preset === 'ad_ps_runner' || preset === 'ad_ldap_runner';
-  const howToRunCmd = isAws
+  const isUniversal =
+    preset === 'universal_rest_py' ||
+    preset === 'universal_cli_sh' ||
+    preset === 'universal_ps' ||
+    preset === 'universal_sql_sh';
+  const howToRunCmd = isUniversal
+    ? preset === 'universal_rest_py'
+      ? `python3 ${file2.fileName} --host 192.0.2.50 --endpoints ${file1.fileName} --test`
+      : preset === 'universal_ps'
+        ? `pwsh -File .\\${file2.fileName} -CommandsFile ${file1.fileName} -Test`
+        : `chmod +x ${file2.fileName} && ./${file2.fileName} --commands ${file1.fileName} --test`
+    : isAws
     ? preset === 'aws_boto3_py'
       ? `python3 ${file2.fileName} --services ${file1.fileName} --test`
       : `chmod +x ${file2.fileName} && ./${file2.fileName} --commands ${file1.fileName} --test`
@@ -9599,7 +9960,7 @@ export function generateScriptPair(
                                                       ? `export PURE_VIP=192.0.2.10 PURE_USER=collector_ro && python3 ${file2.fileName}`
                                                       : `export PURE_VIP=192.0.2.10 PURE_USER=collector_ro && chmod +x ${file2.fileName} && ./${file2.fileName}`;
 
-  const readmeContent = (isAws || isAzure || isGcp || isServiceNow || isEntra)
+  const readmeContent = (isUniversal || isAws || isAzure || isGcp || isServiceNow || isEntra)
     ? [
       `# InfraBlueprint — ${view.blueprint.deviceFamily} Script Bundle`,
       '',

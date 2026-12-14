@@ -797,6 +797,9 @@ export function syncScopeToBaseline(
     methodId === 'azure_cli' ||
     methodId === 'gcp_cli' ||
     methodId === 'mg_graph_ps' ||
+    methodId === 'powershell_cli' ||
+    methodId === 'sql_readonly' ||
+    methodId === 'ipps_ps' ||
     methodId === 'sos_bundle';
   const isWebUiMethod = methodId === 'web_ui' || methodId === 'rvtools';
 

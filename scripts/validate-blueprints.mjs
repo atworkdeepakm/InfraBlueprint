@@ -26,7 +26,7 @@ try {
   });
 
   const { BLUEPRINTS, DOMAINS, ROADMAP_DEVICES, resolveBlueprintView } = require(tmpOut);
-  assert.ok(BLUEPRINTS.length >= 40, `Expected >= 40 registered blueprints, found ${BLUEPRINTS.length}`);
+  assert.ok(BLUEPRINTS.length >= 99, `Expected >= 99 registered blueprints, found ${BLUEPRINTS.length}`);
 
   // Roadmap stub guard: a "coming soon" stub must never point at a blueprint
   // that is already registered and live. A stale stub makes the wizard

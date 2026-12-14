@@ -4,17 +4,27 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
+  Boxes,
   Check,
   ClipboardList,
+  Cloud,
   Copy,
+  Cpu,
+  Database,
   Download,
   FileJson,
   FileSpreadsheet,
   FileText,
+  HardDrive,
+  KeyRound,
+  Layers,
   Lock,
+  Network,
   Pencil,
   Plus,
   Search,
+  Server,
+  ShieldCheck,
   Trash2,
   X,
 } from 'lucide-react';
@@ -67,6 +77,19 @@ const DEFAULT_METHOD_SUGGESTIONS = [
   'DMTF Redfish API',
   'Web UI / Manual Export',
 ];
+
+const CATALOG_DOMAIN_ICONS: Record<string, typeof HardDrive> = {
+  'Storage (SAN / NAS)': HardDrive,
+  'Object & Cloud Storage': Boxes,
+  'Hyperconverged (HCI)': Server,
+  'Backup & Data Protection': ShieldCheck,
+  'Network & SAN Switches': Network,
+  'Compute / OS & Bare-Metal': Cpu,
+  'Virtualization & Containers': Layers,
+  'Public Cloud': Cloud,
+  'Identity & SaaS': KeyRound,
+  'Databases & Observability': Database,
+};
 
 function escapeCsvCell(value: string): string {
   const safe = value ?? '';
@@ -263,6 +286,9 @@ export function DeviceCatalogPage({
   const counts = useMemo(() => {
     let available = 0;
     let planned = 0;
+    let workTotal = 0;
+    let workAvailable = 0;
+    let workSynthetic = 0;
     const byDomain = new Map<string, { total: number; available: number }>();
 
     for (const domain of CATALOG_DOMAINS) {
@@ -273,16 +299,40 @@ export function DeviceCatalogPage({
       if (d.isAvailable) available += 1;
       else planned += 1;
 
+      if (d.workSupported) {
+        workTotal += 1;
+        if (d.isAvailable) workAvailable += 1;
+        if (d.workSupported === 'synthetic') workSynthetic += 1;
+      }
+
       const entry = byDomain.get(d.domain) ?? { total: 0, available: 0 };
       entry.total += 1;
       if (d.isAvailable) entry.available += 1;
       byDomain.set(d.domain, entry);
     }
 
+    let domainsWithLive = 0;
+    for (const [, stat] of byDomain.entries()) {
+      if (stat.available > 0) domainsWithLive += 1;
+    }
+
+    const availablePct =
+      catalogDevices.length > 0
+        ? Math.round((available / catalogDevices.length) * 100)
+        : 0;
+    const workPct =
+      workTotal > 0 ? Math.round((workAvailable / workTotal) * 100) : 0;
+
     return {
       total: catalogDevices.length,
       available,
       planned,
+      availablePct,
+      workTotal,
+      workAvailable,
+      workSynthetic,
+      workPct,
+      domainsWithLive,
       byDomain,
     };
   }, [catalogDevices]);
@@ -575,12 +625,18 @@ export function DeviceCatalogPage({
             setSelectedDevice(device);
           }
         }}
-        className={`group flex items-center justify-between gap-4 px-4 py-3 text-left transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 ${
+        className={`group relative flex items-center justify-between gap-4 px-4 py-3 text-left transition-all cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 ${
           isSelected
-            ? 'bg-indigo-50/60 dark:bg-indigo-950/30'
-            : 'hover:bg-slate-50/90 dark:hover:bg-slate-800/40'
+            ? 'bg-indigo-50/70 dark:bg-indigo-950/35'
+            : 'hover:bg-slate-50/90 dark:hover:bg-slate-800/45'
         }`}
       >
+        {isSelected && (
+          <span
+            aria-hidden="true"
+            className="absolute inset-y-1.5 left-0 w-0.5 rounded-r-full bg-indigo-600 dark:bg-indigo-400"
+          />
+        )}
         {/* 1. Device Name & Brand */}
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline gap-2 truncate">
@@ -664,8 +720,8 @@ export function DeviceCatalogPage({
   };
 
   return (
-    <main className="mx-auto max-w-[1360px] px-4 pt-5 pb-10 sm:px-6">
-      {/* A. Single Minimal Header (Only ONE Back link, zero KPI boxes) */}
+    <main className="mx-auto max-w-[1360px] px-4 pt-5 pb-12 sm:px-6">
+      {/* A. Header + Action Cluster */}
       <div className="pb-5 border-b border-slate-200/80 dark:border-slate-800/80">
         <button
           type="button"
@@ -678,17 +734,17 @@ export function DeviceCatalogPage({
 
         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
+            <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
               Device Catalog
             </h2>
             <p className="mt-0.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-              <span className="font-medium text-emerald-700 dark:text-emerald-400">
-                {counts.available} Available
+              <span className="font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                {counts.available} Live
               </span>
               <span className="mx-1.5 text-slate-300 dark:text-slate-600">•</span>
-              <span>{counts.planned} Planned</span>
+              <span className="tabular-nums">{counts.planned} Planned</span>
               <span className="mx-1.5 text-slate-300 dark:text-slate-600">across</span>
-              <span>{CATALOG_DOMAINS.length} Domains</span>
+              <span className="tabular-nums">{CATALOG_DOMAINS.length} Domains</span>
             </p>
           </div>
 
@@ -696,7 +752,7 @@ export function DeviceCatalogPage({
             <button
               type="button"
               onClick={openModalForUnlisted}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/90 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-[0_1px_1px_rgba(15,23,42,0.03)] hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#111827] dark:text-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
             >
               <Plus className="h-3.5 w-3.5" />
               Request Unlisted
@@ -704,51 +760,168 @@ export function DeviceCatalogPage({
             <button
               type="button"
               onClick={() => setQueueDrawerOpen(true)}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
                 requests.length > 0
-                  ? 'border-indigo-200 bg-indigo-50/70 text-indigo-700 hover:bg-indigo-100/70 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300'
-                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+                  ? 'border-indigo-200 bg-indigo-50/80 text-indigo-700 hover:bg-indigo-100/80 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300'
+                  : 'border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-[#111827] dark:text-slate-200 dark:hover:bg-slate-800'
               }`}
             >
               <ClipboardList className="h-3.5 w-3.5" />
-              Queue ({requests.length})
+              <span>Request Queue ({requests.length})</span>
             </button>
           </div>
         </div>
+
+        {/* Sleek Top KPI Summary Strip (Unified Hairline Bar) */}
+        <section
+          aria-label="Catalog Coverage Summary"
+          className="wb-card mt-4 grid grid-cols-1 divide-y divide-slate-200/80 rounded-xl border border-slate-200/90 sm:grid-cols-3 sm:divide-y-0 sm:divide-x dark:border-slate-800/90 dark:divide-slate-800/80"
+        >
+          {/* KPI 1: Live Blueprints Coverage */}
+          <div className="px-4 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                Live Blueprints
+              </span>
+              <span className="font-mono text-xs font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                {counts.availablePct}%
+              </span>
+            </div>
+            <div className="mt-1 flex items-baseline gap-1.5">
+              <span className="text-lg font-bold tabular-nums text-slate-900 dark:text-slate-50">
+                {counts.available}
+              </span>
+              <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                / {counts.total} cataloged platforms
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+              <div
+                className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                style={{ width: `${counts.availablePct}%` }}
+              />
+            </div>
+          </div>
+
+          {/* KPI 2: Work-Supported Coverage */}
+          <div className="px-4 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                Work-Supported Matrix
+              </span>
+              <span className="font-mono text-xs font-bold tabular-nums text-sky-700 dark:text-sky-400">
+                {counts.workPct}%
+              </span>
+            </div>
+            <div className="mt-1 flex items-baseline gap-1.5">
+              <span className="text-lg font-bold tabular-nums text-slate-900 dark:text-slate-50">
+                {counts.workAvailable}
+              </span>
+              <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                / {counts.workTotal} live
+                {counts.workSynthetic > 0 ? ` · ${counts.workSynthetic} legacy/synthetic` : ''}
+              </span>
+            </div>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+              <div
+                className="h-full rounded-full bg-sky-500 transition-all duration-300"
+                style={{ width: `${counts.workPct}%` }}
+              />
+            </div>
+          </div>
+
+          {/* KPI 3: 10 Domains Breakdown */}
+          <div className="px-4 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                Domain Coverage
+              </span>
+              <span className="font-mono text-xs font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
+                {counts.domainsWithLive}/{CATALOG_DOMAINS.length} Live
+              </span>
+            </div>
+            <div className="mt-1 flex items-baseline gap-1.5">
+              <span className="text-lg font-bold tabular-nums text-slate-900 dark:text-slate-50">
+                {CATALOG_DOMAINS.length}
+              </span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                infrastructure domains indexed
+              </span>
+            </div>
+            <div className="mt-2 flex items-center gap-1" title="Domain live readiness bars">
+              {CATALOG_DOMAINS.map((dom) => {
+                const stat = counts.byDomain.get(dom) ?? { total: 0, available: 0 };
+                const ratio = stat.total > 0 ? stat.available / stat.total : 0;
+                return (
+                  <button
+                    key={dom}
+                    type="button"
+                    onClick={() => setSelectedDomain(dom)}
+                    title={`${dom}: ${stat.available}/${stat.total} live`}
+                    className={`h-1.5 flex-1 rounded-full transition-opacity hover:opacity-80 cursor-pointer ${
+                      ratio === 1
+                        ? 'bg-emerald-500'
+                        : ratio > 0
+                          ? 'bg-indigo-500'
+                          : 'bg-slate-200 dark:bg-slate-800'
+                    }`}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        </section>
       </div>
 
       {/* B. Clean 2-Pane Layout: Left Domain Sidebar + Main List */}
-      <div className="mt-6 flex flex-col gap-6 lg:flex-row lg:items-start">
-        {/* Mobile Domain Dropdown */}
-        <div className="lg:hidden">
-          <label className="sr-only" htmlFor="mobile-domain-select">
-            Filter by Domain
-          </label>
-          <select
-            id="mobile-domain-select"
-            value={selectedDomain}
-            onChange={(e) => setSelectedDomain(e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+      <div className="mt-5 flex flex-col gap-5 lg:flex-row lg:items-start">
+        {/* Mobile & Tablet Crisp Domain Filter Chips */}
+        <div
+          aria-label="Filter by Domain"
+          className="wb-no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1 lg:hidden"
+        >
+          <button
+            type="button"
+            onClick={() => setSelectedDomain('all')}
+            className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+              selectedDomain === 'all'
+                ? 'border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900'
+                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-[#111827] dark:text-slate-300'
+            }`}
           >
-            <option value="all">
-              All Devices ({counts.total} · {counts.available} available)
-            </option>
-            {CATALOG_DOMAINS.map((domain) => {
-              const c = counts.byDomain.get(domain) ?? { total: 0, available: 0 };
-              return (
-                <option key={domain} value={domain}>
-                  {domain} ({c.total}
-                  {c.available > 0 ? ` · ${c.available} available` : ''})
-                </option>
-              );
-            })}
-          </select>
+            All ({counts.total})
+          </button>
+          {CATALOG_DOMAINS.map((domain) => {
+            const c = counts.byDomain.get(domain) ?? { total: 0, available: 0 };
+            const active = selectedDomain === domain;
+            return (
+              <button
+                key={domain}
+                type="button"
+                onClick={() => setSelectedDomain(domain)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                  active
+                    ? 'border-indigo-600 bg-indigo-600 text-white dark:border-indigo-500 dark:bg-indigo-500'
+                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-[#111827] dark:text-slate-300'
+                }`}
+              >
+                <span>{domain}</span>
+                <span
+                  className={`font-mono text-[10px] tabular-nums ${
+                    active ? 'text-white/85' : 'text-slate-400 dark:text-slate-500'
+                  }`}
+                >
+                  {c.available}/{c.total}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
-        {/* Desktop Left Domain Sidebar (~236px fixed width) */}
+        {/* Desktop Left Domain Sidebar (~248px fixed width) */}
         <aside
           aria-label="Infrastructure Domains"
-          className="hidden lg:block w-[236px] shrink-0 sticky top-[72px]"
+          className="hidden lg:block w-[248px] shrink-0 sticky top-[72px]"
         >
           <nav className="space-y-0.5">
             <button
@@ -756,13 +929,13 @@ export function DeviceCatalogPage({
               onClick={() => setSelectedDomain('all')}
               className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[13px] transition-colors cursor-pointer ${
                 selectedDomain === 'all'
-                  ? 'bg-slate-900 font-medium text-white dark:bg-slate-100 dark:text-slate-900'
-                  : 'text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800/70'
+                  ? 'bg-slate-900 font-semibold text-white shadow-xs dark:bg-slate-100 dark:text-slate-900'
+                  : 'text-slate-700 hover:bg-slate-200/60 dark:text-slate-300 dark:hover:bg-slate-800/70'
               }`}
             >
               <span className="truncate">All Devices</span>
               <span
-                className={`ml-2 rounded-full px-1.5 py-0.5 text-[11px] font-medium tabular-nums ${
+                className={`ml-2 rounded-full px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums ${
                   selectedDomain === 'all'
                     ? 'bg-white/15 text-white dark:bg-slate-900/15 dark:text-slate-900'
                     : 'text-slate-400 dark:text-slate-500'
@@ -773,29 +946,39 @@ export function DeviceCatalogPage({
             </button>
 
             <div className="px-3 pt-4 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-              Domains
+              10 Infrastructure Domains
             </div>
 
             {CATALOG_DOMAINS.map((domain) => {
               const c = counts.byDomain.get(domain) ?? { total: 0, available: 0 };
               const active = selectedDomain === domain;
+              const Icon = CATALOG_DOMAIN_ICONS[domain] ?? HardDrive;
               return (
                 <button
                   key={domain}
                   type="button"
                   onClick={() => setSelectedDomain(domain)}
-                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left text-[13px] transition-colors cursor-pointer ${
+                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12.5px] transition-colors cursor-pointer ${
                     active
-                      ? 'bg-slate-900 font-medium text-white dark:bg-slate-100 dark:text-slate-900'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
+                      ? 'bg-slate-900 font-semibold text-white shadow-xs dark:bg-slate-100 dark:text-slate-900'
+                      : 'text-slate-600 hover:bg-slate-200/55 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
                   }`}
                 >
-                  <span className="truncate">{domain}</span>
-                  <span className="flex items-center gap-1.5 shrink-0 tabular-nums">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <Icon
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        active
+                          ? 'text-indigo-300 dark:text-indigo-600'
+                          : 'text-slate-400 dark:text-slate-500'
+                      }`}
+                    />
+                    <span className="truncate">{domain}</span>
+                  </span>
+                  <span className="flex items-center gap-1.5 shrink-0 font-mono tabular-nums">
                     {c.available > 0 && (
                       <span
                         title={`${c.available} available blueprint${c.available > 1 ? 's' : ''}`}
-                        className={`inline-flex items-center gap-1 text-[10px] font-medium ${
+                        className={`inline-flex items-center gap-1 text-[10px] font-semibold ${
                           active
                             ? 'text-emerald-300 dark:text-emerald-700'
                             : 'text-emerald-600 dark:text-emerald-400'
@@ -832,7 +1015,7 @@ export function DeviceCatalogPage({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search device, brand, model, or version..."
-                className="w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-8 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+                className="w-full rounded-lg border border-slate-200/90 bg-white py-2 pl-9 pr-8 text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 shadow-[0_1px_1px_rgba(15,23,42,0.02)] focus:border-indigo-500 focus:outline-none dark:border-slate-800 dark:bg-[#111827] dark:text-slate-100"
               />
               {searchQuery && (
                 <button
@@ -930,7 +1113,7 @@ export function DeviceCatalogPage({
                       {devices.length}
                     </span>
                   </div>
-                  <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white divide-y divide-slate-100 dark:border-slate-800 dark:bg-slate-900/70 dark:divide-slate-800/80">
+                  <div className="wb-card overflow-hidden rounded-xl border border-slate-200/90 divide-y divide-slate-100 dark:border-slate-800/90 dark:divide-slate-800/80">
                     {devices.map(renderDeviceRow)}
                   </div>
                 </section>
@@ -946,7 +1129,7 @@ export function DeviceCatalogPage({
                   {filteredDevices.length}
                 </span>
               </div>
-              <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white divide-y divide-slate-100 dark:border-slate-800 dark:bg-slate-900/70 dark:divide-slate-800/80">
+              <div className="wb-card overflow-hidden rounded-xl border border-slate-200/90 divide-y divide-slate-100 dark:border-slate-800/90 dark:divide-slate-800/80">
                 {filteredDevices.map(renderDeviceRow)}
               </div>
             </div>
@@ -965,7 +1148,7 @@ export function DeviceCatalogPage({
             aria-modal="true"
             aria-labelledby="device-detail-drawer-title"
             onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-full max-w-[440px] flex-col border-l border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            className="wb-elevated flex h-full w-full max-w-[440px] flex-col border-l border-slate-200/90 bg-white dark:border-slate-800 dark:bg-[#0f1624]"
           >
             {/* Drawer Header */}
             <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 px-5 py-4 dark:border-slate-800">
@@ -1376,7 +1559,7 @@ export function DeviceCatalogPage({
             aria-modal="true"
             aria-labelledby="request-queue-drawer-title"
             onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-full max-w-[460px] flex-col border-l border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+            className="wb-elevated flex h-full w-full max-w-[460px] flex-col border-l border-slate-200/90 bg-white dark:border-slate-800 dark:bg-[#0f1624]"
           >
             <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 px-5 py-4 dark:border-slate-800">
               <div>

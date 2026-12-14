@@ -133,7 +133,7 @@ const GCP_REPORT_HEADERS: ReportHeaderRow[] = [
 
 export const gcpCloudBlueprint: DeviceBlueprint = {
   id: 'gcp-cloud-infrastructure',
-  domainId: 'cloud_identity',
+  domainId: 'public_cloud',
   brand: 'Google Cloud',
   wizardBrandLabel: 'Google Cloud (GCP)',
   deviceFamily: 'Google Cloud Platform (Cloud Asset Inventory & REST API)',

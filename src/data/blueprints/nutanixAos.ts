@@ -907,7 +907,7 @@ const NTX_REPORT_HEADERS: ReportHeaderRow[] = [
 
 export const nutanixAosBlueprint: DeviceBlueprint = {
   id: 'nutanix-aos-prism',
-  domainId: 'virtualization',
+  domainId: 'hci',
   brand: 'Nutanix',
   wizardBrandLabel: 'Nutanix',
   deviceFamily: 'AOS & Prism Central (v4 API)',

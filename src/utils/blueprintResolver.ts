@@ -273,7 +273,14 @@ export function resolveBlueprintView(
     effectiveMethodId === 'aws_boto3' ||
     effectiveMethodId === 'azure_arg_rest' ||
     effectiveMethodId === 'gcp_asset_rest' ||
-    effectiveMethodId === 'servicenow_rest';
+    effectiveMethodId === 'servicenow_rest' ||
+    effectiveMethodId === 'rest_api' ||
+    effectiveMethodId === 'xml_api' ||
+    effectiveMethodId === 'graphql_api' ||
+    effectiveMethodId === 'k8s_api' ||
+    effectiveMethodId === 'netconf_api' ||
+    effectiveMethodId === 's3_api' ||
+    effectiveMethodId === 'xapi_rpc';
 
   const methodSupport = version.methodSupport[effectiveMethodId] ?? {
     status: 'supported',
@@ -351,6 +358,9 @@ export function resolveBlueprintView(
       effectiveMethodId === 'azure_cli' ||
       effectiveMethodId === 'gcp_cli' ||
       effectiveMethodId === 'mg_graph_ps' ||
+      effectiveMethodId === 'powershell_cli' ||
+      effectiveMethodId === 'sql_readonly' ||
+      effectiveMethodId === 'ipps_ps' ||
       effectiveMethodId === 'sos_bundle'
     ) {
       methodPath = row.cliFieldPath ?? null;
@@ -550,6 +560,9 @@ export function resolveBlueprintView(
       effectiveMethodId === 'azure_cli' ||
       effectiveMethodId === 'gcp_cli' ||
       effectiveMethodId === 'mg_graph_ps' ||
+      effectiveMethodId === 'powershell_cli' ||
+      effectiveMethodId === 'sql_readonly' ||
+      effectiveMethodId === 'ipps_ps' ||
       effectiveMethodId === 'sos_bundle'
     ) {
       neededTargetFiles.add(row.cliFileName ?? row.fileName.replace(/\.json$/, '.csv'));
@@ -594,6 +607,8 @@ export function resolveBlueprintView(
   if (isRestMethod || effectiveMethodId === 'vcenter_rest') {
     activeCommandTargets.add('api_version.json');
     activeCommandTargets.add('nw_api_version.json');
+    activeCommandTargets.add('collection-date.json');
+    activeCommandTargets.add('error_403_rbac.json');
     if (effectiveMethodId === 'veeam_rest') {
       activeCommandTargets.add('empty_data_normal.json');
       activeCommandTargets.add('error_403_rbac.json');

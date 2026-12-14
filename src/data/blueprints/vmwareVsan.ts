@@ -1,0 +1,462 @@
+import type {
+  CollectionCommand,
+  DeviceBlueprint,
+  ReportHeaderRow,
+  ReportTabSpec,
+  SyntheticFile,
+} from '../../types/blueprint';
+
+const json = (obj: unknown): string => JSON.stringify(obj, null, 2);
+
+const VSAN_PS_COMMANDS: CollectionCommand[] = [
+  {
+    id: 'vsan_ps_cluster',
+    method: 'powershell_cli',
+    kind: 'data',
+    minUseCase: 'infra',
+    commandOrPath: 'Get-Cluster | Get-VsanClusterConfiguration | Select-Object Name,VsanEnabled,VsanEsaEnabled,SpaceEfficiencyEnabled,CompressionOnlyEnabled,EncryptionEnabled,StretchedClusterEnabled',
+    targetFileName: 'vsan_clusters.json',
+    feedsTabs: ['vSAN Clusters & Architecture'],
+    unlocksSheets: ['vSAN Clusters & Architecture'],
+    description: 'Retrieves vSAN ESA vs. OSA architecture mode, dedup/compression flags, encryption, and stretched cluster topology.',
+    category: 'core_identity',
+    purposes: ['least_core', 'infra_inventory', 'migration_sizing', 'security_audit', 'all_readonly'],
+    permissionTier: 'least_readonly',
+    requiredPermissions: ['vCenter Read-Only Role (System.Read)'],
+    isExtended: false,
+    schemaStatus: 'verified_payload',
+  },
+  {
+    id: 'vsan_ps_space',
+    method: 'powershell_cli',
+    kind: 'data',
+    minUseCase: 'infra',
+    commandOrPath: 'Get-Cluster | Get-VsanSpaceUsage | Select-Object Cluster,CapacityGB,FreeSpaceGB,PrimaryVMDataGB,SpaceEfficiencyRatio,WhatIfCapacitySummary',
+    targetFileName: 'vsan_space.json',
+    feedsTabs: ['vSAN Clusters & Architecture'],
+    unlocksSheets: ['vSAN Clusters & Architecture'],
+    description: 'Reports vSAN total capacity (GB), free space, primary VM data footprint, overhead, and space efficiency ratio.',
+    category: 'capacity_storage',
+    purposes: ['least_core', 'infra_inventory', 'capacity_finops', 'migration_sizing', 'all_readonly'],
+    permissionTier: 'least_readonly',
+    requiredPermissions: ['vCenter Read-Only Role (System.Read)'],
+    isExtended: false,
+    schemaStatus: 'verified_payload',
+  },
+  {
+    id: 'vsan_ps_disks',
+    method: 'powershell_cli',
+    kind: 'data',
+    minUseCase: 'infra',
+    commandOrPath: 'Get-VMHost | Get-VsanDiskGroup | Select-Object VMHost,Name,CacheDisk,DataDisks,DiskGroupType,TotalCapacityGB',
+    targetFileName: 'vsan_disks.json',
+    paginationNotes: 'For vSAN ESA clusters (8.0+), pair with Get-VsanStoragePoolDisk to capture single-tier NVMe pool drives.',
+    feedsTabs: ['Hosts & Storage Pools (ESA/OSA)'],
+    unlocksSheets: ['Hosts & Storage Pools (ESA/OSA)'],
+    description: 'Inventories OSA disk groups (cache + capacity tiers) and ESA single-tier NVMe storage pool drives per ESXi host.',
+    category: 'capacity_storage',
+    purposes: ['least_core', 'infra_inventory', 'migration_sizing', 'health_sla', 'all_readonly'],
+    permissionTier: 'least_readonly',
+    requiredPermissions: ['vCenter Read-Only Role (System.Read)'],
+    isExtended: false,
+    schemaStatus: 'verified_payload',
+  },
+  {
+    id: 'vsan_ps_policies',
+    method: 'powershell_cli',
+    kind: 'data',
+    minUseCase: 'infra',
+    commandOrPath: 'Get-SpbmStoragePolicy | Select-Object Name,Description,RuleSetSummary,FailuresToTolerate,RaidLevel,CompliantVMCount',
+    targetFileName: 'vsan_policies.json',
+    feedsTabs: ['Storage Policies & Compliance'],
+    unlocksSheets: ['Storage Policies & Compliance'],
+    description: 'Lists SPBM storage policies, FTT (Failures To Tolerate), RAID-1/5/6 stripe policies, and VM compliance counts.',
+    category: 'protection_backup',
+    purposes: ['least_core', 'infra_inventory', 'migration_sizing', 'all_readonly'],
+    permissionTier: 'least_readonly',
+    requiredPermissions: ['vCenter Read-Only + Profile-driven storage view'],
+    isExtended: false,
+    schemaStatus: 'verified_payload',
+  },
+  {
+    id: 'vsan_ps_health',
+    method: 'powershell_cli',
+    kind: 'data',
+    minUseCase: 'pre_migration',
+    commandOrPath: 'Test-VsanClusterHealth -Cluster * | Select-Object Cluster,OverallHealth,Category,TestName,HealthStatus',
+    targetFileName: 'vsan_health.json',
+    feedsTabs: ['Health & Skyline Findings'],
+    unlocksSheets: ['Health & Skyline Findings'],
+    description: 'Captures vSAN Skyline Health check results (HCL firmware compliance, object resyncs, disk wear, and network partitions).',
+    category: 'operations_jobs',
+    purposes: ['health_sla', 'migration_sizing', 'all_readonly'],
+    permissionTier: 'multi_readonly',
+    requiredPermissions: ['vCenter Read-Only + Global.Diagnostics / vSAN Health Read'],
+    permissionNote: 'Triggering live Test-VsanClusterHealth checks may require vSAN Health read/diagnostics privilege in addition to base System.Read.',
+    isExtended: true,
+    schemaStatus: 'verified_payload',
+  },
+  {
+    id: 'vsan_ps_network',
+    method: 'powershell_cli',
+    kind: 'data',
+    minUseCase: 'pre_migration',
+    commandOrPath: 'Get-VMHostNetworkAdapter -VMKernel | Where-Object { $_.VsanTrafficEnabled } | Select-Object VMHost,Name,IP,Mtu,PortGroupName',
+    targetFileName: 'vsan_network.json',
+    feedsTabs: ['vSAN Networking (VMkernel)'],
+    unlocksSheets: ['vSAN Networking (VMkernel)'],
+    description: 'Captures vSAN VMkernel interfaces, MTU (9000 jumbo frames vs 1500), IP addresses, and port group bindings.',
+    category: 'network_connectivity',
+    purposes: ['migration_sizing', 'health_sla', 'all_readonly'],
+    permissionTier: 'least_readonly',
+    requiredPermissions: ['vCenter Read-Only Role (System.Read)'],
+    isExtended: true,
+    schemaStatus: 'verified_payload',
+  },
+];
+
+const VSAN_SSH_COMMANDS: CollectionCommand[] = [
+  { id: 'vsan_ssh_cluster', method: 'ssh_cli', kind: 'data', minUseCase: 'infra', commandOrPath: 'esxcli --formatter=json vsan cluster get', targetFileName: 'vsan_clusters.json', feedsTabs: ['vSAN Clusters & Architecture'], unlocksSheets: ['vSAN Clusters & Architecture'], description: 'Reads host-local vSAN cluster UUID, sub-cluster member count, and ESA/OSA mode directly from ESXi.', category: 'core_identity', purposes: ['least_core', 'infra_inventory', 'all_readonly'], permissionTier: 'elevated_optional', requiredPermissions: ['ESXi Read-Only Shell / SSH Access'], permissionNote: 'Direct ESXi SSH shell access is disabled by default on hardened hosts; enable temporarily or prefer vCenter PowerCLI.' },
+  { id: 'vsan_ssh_storage', method: 'ssh_cli', kind: 'data', minUseCase: 'infra', commandOrPath: 'esxcli --formatter=json vsan storage list', targetFileName: 'vsan_disks.json', feedsTabs: ['Hosts & Storage Pools (ESA/OSA)'], unlocksSheets: ['Hosts & Storage Pools (ESA/OSA)'], description: 'Lists physical NAA disks, Cache vs. Capacity tier role, CMMDS membership, and disk group UUIDs.', category: 'capacity_storage', purposes: ['least_core', 'infra_inventory', 'health_sla', 'all_readonly'], permissionTier: 'elevated_optional', requiredPermissions: ['ESXi Read-Only Shell / SSH Access'], permissionNote: 'Direct ESXi SSH fallback for offline or vCenter-down host disk audits.' },
+  { id: 'vsan_ssh_space', method: 'ssh_cli', kind: 'data', minUseCase: 'infra', commandOrPath: 'esxcli --formatter=json vsan debug vmdk list', targetFileName: 'vsan_space.json', feedsTabs: ['vSAN Clusters & Architecture'], unlocksSheets: ['vSAN Clusters & Architecture'], description: 'Summarizes host-visible vSAN datastore capacity and object utilization.', category: 'capacity_storage', purposes: ['capacity_finops', 'all_readonly'], permissionTier: 'elevated_optional', requiredPermissions: ['ESXi Read-Only Shell / SSH Access'], permissionNote: 'ESXi debug namespace requires shell access.' },
+  { id: 'vsan_ssh_policy', method: 'ssh_cli', kind: 'data', minUseCase: 'infra', commandOrPath: 'esxcli --formatter=json vsan policy getdefault', targetFileName: 'vsan_policies.json', feedsTabs: ['Storage Policies & Compliance'], unlocksSheets: ['Storage Policies & Compliance'], description: 'Retrieves default vSAN object storage policies configured on the ESXi node.', category: 'protection_backup', purposes: ['infra_inventory', 'all_readonly'], permissionTier: 'elevated_optional', requiredPermissions: ['ESXi Read-Only Shell / SSH Access'], permissionNote: 'Direct ESXi SSH fallback.' },
+  { id: 'vsan_ssh_health', method: 'ssh_cli', kind: 'data', minUseCase: 'pre_migration', commandOrPath: 'esxcli --formatter=json vsan health cluster list', targetFileName: 'vsan_health.json', feedsTabs: ['Health & Skyline Findings'], unlocksSheets: ['Health & Skyline Findings'], description: 'Runs local ESXi vSAN cluster health summary.', category: 'operations_jobs', purposes: ['health_sla', 'all_readonly'], permissionTier: 'elevated_optional', requiredPermissions: ['ESXi Read-Only Shell / SSH Access'], permissionNote: 'Direct ESXi SSH fallback.', isExtended: true },
+  { id: 'vsan_ssh_net', method: 'ssh_cli', kind: 'data', minUseCase: 'pre_migration', commandOrPath: 'esxcli --formatter=json vsan network list', targetFileName: 'vsan_network.json', feedsTabs: ['vSAN Networking (VMkernel)'], unlocksSheets: ['vSAN Networking (VMkernel)'], description: 'Lists vSAN-enabled VMkernel NICs, traffic types, and MTU settings.', category: 'network_connectivity', purposes: ['migration_sizing', 'all_readonly'], permissionTier: 'elevated_optional', requiredPermissions: ['ESXi Read-Only Shell / SSH Access'], permissionNote: 'Direct ESXi SSH fallback.', isExtended: true },
+];
+
+const VSAN_WEBUI_COMMANDS: CollectionCommand[] = [
+  { id: 'vsan_webui_csv', method: 'web_ui', kind: 'data', minUseCase: 'infra', commandOrPath: 'vSphere Client -> Cluster -> Monitor -> vSAN Capacity / Skyline Health -> Export CSV', targetFileName: 'vsphere_vsan_export.csv', feedsTabs: ['vSAN Clusters & Architecture', 'Hosts & Storage Pools (ESA/OSA)', 'Storage Policies & Compliance', 'Health & Skyline Findings', 'vSAN Networking (VMkernel)'], unlocksSheets: ['vSAN Clusters & Architecture', 'Hosts & Storage Pools (ESA/OSA)', 'Storage Policies & Compliance'], description: 'Manual vSphere Client vSAN Capacity, Disk Management, and Skyline Health CSV export.', category: 'core_identity', purposes: ['infra_inventory'], permissionTier: 'least_readonly', requiredPermissions: ['vCenter Read-Only Role'] },
+];
+
+const VSAN_SYNTHETIC_FILES: SyntheticFile[] = [
+  { id: 'vsan-sf-ps-cl', fileName: 'vsan_clusters.json', method: 'powershell_cli', minUseCase: 'infra', format: 'json', sourceCommandOrPath: 'Get-Cluster | Get-VsanClusterConfiguration', description: 'vSAN cluster configuration (ESA vs. OSA, encryption, stretched cluster).', schemaHighlights: ['[].Name', '[].VsanEsaEnabled', '[].VsanVersion', '[].EncryptionEnabled'], content: json([{ Name: 'CL-HCI-PROD-01', VsanEnabled: true, VsanEsaEnabled: true, VsanVersion: '8.0 U3', Architecture: 'ESA', SpaceEfficiencyEnabled: true, CompressionOnlyEnabled: true, EncryptionEnabled: true, StretchedClusterEnabled: false }]) },
+  { id: 'vsan-sf-ps-sp', fileName: 'vsan_space.json', method: 'powershell_cli', minUseCase: 'infra', format: 'json', sourceCommandOrPath: 'Get-Cluster | Get-VsanSpaceUsage', description: 'vSAN cluster capacity, free space, primary VM data, and reduction ratio.', schemaHighlights: ['[].Cluster', '[].CapacityGB', '[].FreeSpaceGB', '[].SpaceEfficiencyRatio'], content: json([{ Cluster: 'CL-HCI-PROD-01', CapacityGB: 245760, FreeSpaceGB: 112400, PrimaryVMDataGB: 98500, SpaceEfficiencyRatio: 1.92 }]) },
+  { id: 'vsan-sf-ps-dsk', fileName: 'vsan_disks.json', method: 'powershell_cli', minUseCase: 'infra', format: 'json', sourceCommandOrPath: 'Get-VMHost | Get-VsanDiskGroup', description: 'ESXi host ESA storage pool / OSA disk group drives.', schemaHighlights: ['[].VMHost', '[].DiskGroupType', '[].DriveCount', '[].TotalCapacityGB'], content: json([{ VMHost: 'esxi-vsan-01.corp.example', Name: 'ESA-Pool-01', DiskGroupType: 'ESA Single-Tier NVMe', DriveCount: 8, TotalCapacityGB: 61440, HealthState: 'Healthy' }, { VMHost: 'esxi-vsan-02.corp.example', Name: 'ESA-Pool-01', DiskGroupType: 'ESA Single-Tier NVMe', DriveCount: 8, TotalCapacityGB: 61440, HealthState: 'Healthy' }]) },
+  { id: 'vsan-sf-ps-pol', fileName: 'vsan_policies.json', method: 'powershell_cli', minUseCase: 'infra', format: 'json', sourceCommandOrPath: 'Get-SpbmStoragePolicy', description: 'SPBM storage policies, FTT, RAID level, and compliant VM counts.', schemaHighlights: ['[].Name', '[].FailuresToTolerate', '[].RaidLevel', '[].CompliantVMCount'], content: json([{ Name: 'vSAN ESA Default Policy - RAID5', FailuresToTolerate: 1, RaidLevel: 'RAID-5 (Erasure Coding)', CompliantVMCount: 148, NonCompliantVMCount: 0 }]) },
+  { id: 'vsan-sf-ps-hlt', fileName: 'vsan_health.json', method: 'powershell_cli', minUseCase: 'pre_migration', format: 'json', sourceCommandOrPath: 'Test-VsanClusterHealth', description: 'vSAN Skyline Health findings.', schemaHighlights: ['[].Cluster', '[].TestName', '[].HealthStatus'], content: json([{ Cluster: 'CL-HCI-PROD-01', OverallHealth: 'yellow', Category: 'Hardware compatibility', TestName: 'NVMe Controller Firmware HCL', HealthStatus: 'warning' }]) },
+  { id: 'vsan-sf-ps-net', fileName: 'vsan_network.json', method: 'powershell_cli', minUseCase: 'pre_migration', format: 'json', sourceCommandOrPath: 'Get-VMHostNetworkAdapter -VMKernel', description: 'vSAN VMkernel networking and MTU.', schemaHighlights: ['[].VMHost', '[].Name', '[].IP', '[].Mtu'], content: json([{ VMHost: 'esxi-vsan-01.corp.example', Name: 'vmk2', IP: '192.0.2.81', Mtu: 9000, PortGroupName: 'PG-vSAN-25GbE' }]) },
+  { id: 'vsan-sf-ps-date', fileName: 'collection-date.json', method: 'powershell_cli', minUseCase: 'infra', format: 'json', sourceCommandOrPath: 'Collector UTC Timestamp', description: 'UTC timestamp.', schemaHighlights: ['collected_at_utc'], content: json({ collected_at_utc: '2026-12-12T15:00:00Z', device: 'vmware-vsan', method: 'powershell_cli' }) },
+  { id: 'vsan-sf-ps-403', fileName: 'error_403_rbac.json', method: 'powershell_cli', minUseCase: 'infra', format: 'json', sourceCommandOrPath: 'Test-VsanClusterHealth (Missing vSAN Health permission)', description: 'Expected permission error when vCenter account lacks vSAN Diagnostics read.', schemaHighlights: ['error', 'detail'], content: json({ error: 'PermissionDenied', detail: 'Permission to perform Test-VsanClusterHealth was denied for svc_vsan_ro.' }) },
+
+  { id: 'vsan-sf-ssh-cl', fileName: 'vsan_clusters.json', method: 'ssh_cli', minUseCase: 'infra', format: 'json', sourceCommandOrPath: 'esxcli --formatter=json vsan cluster get', description: 'ESXi CLI vSAN cluster JSON output.', schemaHighlights: ['[].Name', '[].VsanEsaEnabled'], content: json([{ Name: 'CL-HCI-PROD-01', VsanEnabled: true, VsanEsaEnabled: true, VsanVersion: '8.0 U3', Architecture: 'ESA', EncryptionEnabled: true, StretchedClusterEnabled: false }]) },
+  { id: 'vsan-sf-ssh-sp', fileName: 'vsan_space.json', method: 'ssh_cli', minUseCase: 'infra', format: 'json', sourceCommandOrPath: 'esxcli --formatter=json vsan debug vmdk list', description: 'ESXi CLI vSAN space summary JSON.', schemaHighlights: ['[].CapacityGB', '[].FreeSpaceGB'], content: json([{ Cluster: 'CL-HCI-PROD-01', CapacityGB: 245760, FreeSpaceGB: 112400, PrimaryVMDataGB: 98500, SpaceEfficiencyRatio: 1.92 }]) },
+  { id: 'vsan-sf-ssh-dsk', fileName: 'vsan_disks.json', method: 'ssh_cli', minUseCase: 'infra', format: 'json', sourceCommandOrPath: 'esxcli --formatter=json vsan storage list', description: 'ESXi CLI vSAN physical drive membership JSON.', schemaHighlights: ['[].VMHost', '[].DiskGroupType'], content: json([{ VMHost: 'esxi-vsan-01.corp.example', Name: 'ESA-Pool-01', DiskGroupType: 'ESA Single-Tier NVMe', DriveCount: 8, TotalCapacityGB: 61440, HealthState: 'Healthy' }]) },
+  { id: 'vsan-sf-ssh-pol', fileName: 'vsan_policies.json', method: 'ssh_cli', minUseCase: 'infra', format: 'json', sourceCommandOrPath: 'esxcli --formatter=json vsan policy getdefault', description: 'ESXi CLI default vSAN policy JSON.', schemaHighlights: ['[].Name', '[].FailuresToTolerate'], content: json([{ Name: 'vSAN ESA Default Policy - RAID5', FailuresToTolerate: 1, RaidLevel: 'RAID-5 (Erasure Coding)', CompliantVMCount: 148 }]) },
+  { id: 'vsan-sf-ssh-hlt', fileName: 'vsan_health.json', method: 'ssh_cli', minUseCase: 'pre_migration', format: 'json', sourceCommandOrPath: 'esxcli --formatter=json vsan health cluster list', description: 'ESXi CLI vSAN health findings JSON.', schemaHighlights: ['[].TestName', '[].HealthStatus'], content: json([{ Cluster: 'CL-HCI-PROD-01', OverallHealth: 'yellow', Category: 'Hardware compatibility', TestName: 'NVMe Controller Firmware HCL', HealthStatus: 'warning' }]) },
+  { id: 'vsan-sf-ssh-net', fileName: 'vsan_network.json', method: 'ssh_cli', minUseCase: 'pre_migration', format: 'json', sourceCommandOrPath: 'esxcli --formatter=json vsan network list', description: 'ESXi CLI vSAN VMkernel network JSON.', schemaHighlights: ['[].Name', '[].IP', '[].Mtu'], content: json([{ VMHost: 'esxi-vsan-01.corp.example', Name: 'vmk2', IP: '192.0.2.81', Mtu: 9000, PortGroupName: 'PG-vSAN-25GbE' }]) },
+
+  { id: 'vsan-sf-webui', fileName: 'vsphere_vsan_export.csv', method: 'web_ui', minUseCase: 'infra', format: 'csv', sourceCommandOrPath: 'vSphere Client vSAN Export', description: 'Manual vSphere Client CSV export.', schemaHighlights: ['ClusterName', 'Architecture', 'CapacityGB', 'PolicyName'], content: 'ClusterName,Architecture,VsanVersion,CapacityGB,FreeSpaceGB,SpaceEfficiencyRatio,VMHost,DiskGroupType,PolicyName,FTT,RaidLevel,TestName,HealthStatus,VMkernelNic,IP,Mtu\nCL-HCI-PROD-01,ESA,8.0 U3,245760,112400,1.92,esxi-vsan-01.corp.example,ESA Single-Tier NVMe,vSAN ESA Default Policy - RAID5,1,RAID-5 (Erasure Coding),NVMe Controller Firmware HCL,warning,vmk2,192.0.2.81,9000\n' },
+];
+
+const VSAN_REPORT_TABS: ReportTabSpec[] = [
+  { reportName: 'vSAN Clusters & Architecture', description: 'Cluster ESA vs. OSA architecture mode, vSAN version (9.0 / 8.0 U3 / 7.0 U3), raw vs. free capacity, efficiency ratio, and EOSL.', minUseCase: 'infra', isGeneralSheet: true, inBaseline: true, baselineOrder: 1, keyColumn: 'Cluster Name', previewRows: [{ 'Cluster Name': 'CL-HCI-PROD-01', 'Architecture (ESA/OSA)': 'ESA', 'Total Capacity (GB)': 245760 }] },
+  { reportName: 'Hosts & Storage Pools (ESA/OSA)', description: 'ESXi nodes, OSA cache/capacity disk groups vs. ESA single-tier NVMe storage pools, and drive counts.', minUseCase: 'infra', isGeneralSheet: true, inBaseline: true, baselineOrder: 2, keyColumn: 'ESXi Host', previewRows: [{ 'ESXi Host': 'esxi-vsan-01.corp.example', 'Storage Pool / Disk Group Type': 'ESA Single-Tier NVMe' }] },
+  { reportName: 'Storage Policies & Compliance', description: 'SPBM storage policies, FTT, RAID-1/5/6 erasure coding overhead, and VM compliance count.', minUseCase: 'infra', isGeneralSheet: true, inBaseline: true, baselineOrder: 3, keyColumn: 'SPBM Policy Name', previewRows: [{ 'SPBM Policy Name': 'vSAN ESA Default Policy - RAID5', 'Failures To Tolerate (FTT)': 1, 'RAID Level': 'RAID-5 (Erasure Coding)' }] },
+  { reportName: 'Health & Skyline Findings', description: 'vSAN Skyline Health checks, HCL firmware warnings, and object resync/degraded states.', minUseCase: 'pre_migration', isGeneralSheet: false, inBaseline: false, keyColumn: 'Health Check Name', previewRows: [{ 'Health Check Name': 'NVMe Controller Firmware HCL', 'Health Status': 'warning' }] },
+  { reportName: 'vSAN Networking (VMkernel)', description: 'vSAN VMkernel adapters, dedicated VLAN/port groups, IP addresses, and jumbo frame MTU validation.', minUseCase: 'pre_migration', isGeneralSheet: false, inBaseline: false, keyColumn: 'VMkernel Adapter', previewRows: [{ 'VMkernel Adapter': 'vmk2', 'vSAN IP': '192.0.2.81', 'MTU': 9000 }] },
+];
+
+const VSAN_REPORT_HEADERS: ReportHeaderRow[] = [
+  { id: 'vsan-h-cl', reportName: 'vSAN Clusters & Architecture', mainColumnName: 'Cluster Identity', columnName: 'Cluster Name', rawFieldPath: '[].Name', cliFieldPath: '[].Name', webUiFieldPath: 'ClusterName', fileName: 'vsan_clusters.json', cliFileName: 'vsan_clusters.json', webUiFileName: 'vsphere_vsan_export.csv', metricUnitType: 'String', logicsIfAny: 'vSphere vSAN cluster name', clickable: 'Hosts & Storage Pools (ESA/OSA)', depth: 'general', minUseCase: 'infra', sourceType: 'on_device', inBaseline: true },
+  { id: 'vsan-h-arch', reportName: 'vSAN Clusters & Architecture', mainColumnName: 'Architecture', columnName: 'Architecture (ESA/OSA)', rawFieldPath: '[].Architecture', cliFieldPath: '[].Architecture', webUiFieldPath: 'Architecture', fileName: 'vsan_clusters.json', cliFileName: 'vsan_clusters.json', webUiFileName: 'vsphere_vsan_export.csv', metricUnitType: 'Enum', logicsIfAny: 'ESA (Express Storage Architecture) vs. OSA (Original Storage Architecture)', clickable: '', depth: 'general', minUseCase: 'infra', sourceType: 'on_device', inBaseline: true },
+  { id: 'vsan-h-ver', reportName: 'vSAN Clusters & Architecture', mainColumnName: 'Software', columnName: 'vSAN Version', rawFieldPath: '[].VsanVersion', cliFieldPath: '[].VsanVersion', webUiFieldPath: 'VsanVersion', fileName: 'vsan_clusters.json', cliFileName: 'vsan_clusters.json', webUiFileName: 'vsphere_vsan_export.csv', metricUnitType: 'String', logicsIfAny: 'vSAN 9.0 / 8.0 U3 / 7.0 U3 release', clickable: '', depth: 'general', minUseCase: 'infra', sourceType: 'on_device', inBaseline: true },
+  { id: 'vsan-h-cap', reportName: 'vSAN Clusters & Architecture', mainColumnName: 'Capacity', columnName: 'Total Capacity (GB)', rawFieldPath: '[].CapacityGB', cliFieldPath: '[].CapacityGB', webUiFieldPath: 'CapacityGB', fileName: 'vsan_space.json', cliFileName: 'vsan_space.json', webUiFileName: 'vsphere_vsan_export.csv', metricUnitType: 'GB', logicsIfAny: 'Raw aggregated vSAN datastore capacity (GB)', clickable: '', depth: 'general', minUseCase: 'infra', sourceType: 'on_device', inBaseline: true },
+  { id: 'vsan-h-free', reportName: 'vSAN Clusters & Architecture', mainColumnName: 'Capacity', columnName: 'Free Capacity (GB)', rawFieldPath: '[].FreeSpaceGB', cliFieldPath: '[].FreeSpaceGB', webUiFieldPath: 'FreeSpaceGB', fileName: 'vsan_space.json', cliFileName: 'vsan_space.json', webUiFileName: 'vsphere_vsan_export.csv', metricUnitType: 'GB', logicsIfAny: 'Available raw datastore capacity (maintain >= 25-30% slack space for rebuilds)', clickable: '', depth: 'general', minUseCase: 'infra', sourceType: 'on_device', inBaseline: true },
+  { id: 'vsan-h-eff', reportName: 'vSAN Clusters & Architecture', mainColumnName: 'Efficiency', columnName: 'Space Efficiency Ratio', rawFieldPath: '[].SpaceEfficiencyRatio', cliFieldPath: '[].SpaceEfficiencyRatio', webUiFieldPath: 'SpaceEfficiencyRatio', fileName: 'vsan_space.json', cliFileName: 'vsan_space.json', webUiFileName: 'vsphere_vsan_export.csv', metricUnitType: 'Ratio', logicsIfAny: 'Combined compression/deduplication savings ratio', clickable: '', depth: 'general', minUseCase: 'infra', sourceType: 'on_device', inBaseline: true },
+  { id: 'vsan-h-eol', reportName: 'vSAN Clusters & Architecture', mainColumnName: 'Lifecycle (External DB)', columnName: 'vSphere / vSAN EOGS Date', rawFieldPath: 'External Master DB (join on VsanVersion)', cliFieldPath: 'External Master DB (join on VsanVersion)', webUiFieldPath: 'External Master DB', fileName: 'External Master DB', cliFileName: 'External Master DB', webUiFileName: 'vsphere_vsan_export.csv', metricUnitType: 'Date', logicsIfAny: 'Official Broadcom VMware End-of-General-Support date (vSAN 7.0 U3 EOGS Oct 2025)', baselineLogic: 'Join on VsanVersion', clickable: '', depth: 'general', minUseCase: 'infra', sourceType: 'external_db', externalJoinKey: '[].VsanVersion', inBaseline: true },
+
+  { id: 'vsan-h-host', reportName: 'Hosts & Storage Pools (ESA/OSA)', mainColumnName: 'Host', columnName: 'ESXi Host', rawFieldPath: '[].VMHost', cliFieldPath: '[].VMHost', webUiFieldPath: 'VMHost', fileName: 'vsan_disks.json', cliFileName: 'vsan_disks.json', webUiFileName: 'vsphere_vsan_export.csv', metricUnitType: 'String', logicsIfAny: 'Participating vSAN ESXi host FQDN', clickable: 'vSAN Networking (VMkernel)', depth: 'general', minUseCase: 'infra', sourceType: 'on_device', inBaseline: true },
+  { id: 'vsan-h-dgt', reportName: 'Hosts & Storage Pools (ESA/OSA)', mainColumnName: 'Storage Layout', columnName: 'Storage Pool / Disk Group Type', rawFieldPath: '[].DiskGroupType', cliFieldPath: '[].DiskGroupType', webUiFieldPath: 'DiskGroupType', fileName: 'vsan_disks.json', cliFileName: 'vsan_disks.json', webUiFileName: 'vsphere_vsan_export.csv', metricUnitType: 'String', logicsIfAny: 'ESA Single-Tier NVMe vs. OSA All-Flash / Hybrid Disk Group', clickable: '', depth: 'general', minUseCase: 'infra', sourceType: 'on_device', inBaseline: true },
+  { id: 'vsan-h-dcnt', reportName: 'Hosts & Storage Pools (ESA/OSA)', mainColumnName: 'Storage Layout', columnName: 'Claimed Drive Count', rawFieldPath: '[].DriveCount', cliFieldPath: '[].DriveCount', webUiFieldPath: 'CapacityGB', fileName: 'vsan_disks.json', cliFileName: 'vsan_disks.json', webUiFileName: 'vsphere_vsan_export.csv', metricUnitType: 'Count', logicsIfAny: 'Physical NVMe/SSD/HDD drives claimed by vSAN on host', clickable: '', depth: 'general', minUseCase: 'infra', sourceType: 'on_device', inBaseline: true },
+
+  { id: 'vsan-h-pol', reportName: 'Storage Policies & Compliance', mainColumnName: 'SPBM Policy', columnName: 'SPBM Policy Name', rawFieldPath: '[].Name', cliFieldPath: '[].Name', webUiFieldPath: 'PolicyName', fileName: 'vsan_policies.json', cliFileName: 'vsan_policies.json', webUiFileName: 'vsphere_vsan_export.csv', metricUnitType: 'String', logicsIfAny: 'vSAN Storage Policy Based Management profile name', clickable: '', depth: 'general', minUseCase: 'infra', sourceType: 'on_device', inBaseline: true },
+  { id: 'vsan-h-ftt', reportName: 'Storage Policies & Compliance', mainColumnName: 'Protection', columnName: 'Failures To Tolerate (FTT)', rawFieldPath: '[].FailuresToTolerate', cliFieldPath: '[].FailuresToTolerate', webUiFieldPath: 'FTT', fileName: 'vsan_policies.json', cliFileName: 'vsan_policies.json', webUiFileName: 'vsphere_vsan_export.csv', metricUnitType: 'Count', logicsIfAny: 'Host failure tolerance level (FTT=1, FTT=2, FTT=3)', clickable: '', depth: 'general', minUseCase: 'infra', sourceType: 'on_device', inBaseline: true },
+  { id: 'vsan-h-raid', reportName: 'Storage Policies & Compliance', mainColumnName: 'Protection', columnName: 'RAID Level', rawFieldPath: '[].RaidLevel', cliFieldPath: '[].RaidLevel', webUiFieldPath: 'RaidLevel', fileName: 'vsan_policies.json', cliFileName: 'vsan_policies.json', webUiFileName: 'vsphere_vsan_export.csv', metricUnitType: 'Enum', logicsIfAny: 'RAID-1 Mirror (2x overhead) vs. RAID-5 (1.25x-1.33x) vs. RAID-6 (1.5x)', clickable: '', depth: 'general', minUseCase: 'infra', sourceType: 'on_device', inBaseline: true },
+  { id: 'vsan-h-cvm', reportName: 'Storage Policies & Compliance', mainColumnName: 'Compliance', columnName: 'Compliant VM Count', rawFieldPath: '[].CompliantVMCount', cliFieldPath: '[].CompliantVMCount', webUiFieldPath: 'FTT', fileName: 'vsan_policies.json', cliFileName: 'vsan_policies.json', webUiFileName: 'vsphere_vsan_export.csv', metricUnitType: 'Count', logicsIfAny: 'VMs adhering to active SPBM policy', clickable: '', depth: 'full', minUseCase: 'pre_migration', sourceType: 'on_device', inBaseline: false },
+
+  { id: 'vsan-h-test', reportName: 'Health & Skyline Findings', mainColumnName: 'Skyline Health (Ext)', columnName: 'Health Check Name', rawFieldPath: '[].TestName', cliFieldPath: '[].TestName', webUiFieldPath: 'TestName', fileName: 'vsan_health.json', cliFileName: 'vsan_health.json', webUiFileName: 'vsphere_vsan_export.csv', metricUnitType: 'String', logicsIfAny: 'Skyline Health finding or HCL check name', clickable: '', depth: 'full', minUseCase: 'pre_migration', sourceType: 'on_device', isExtendedField: true, inBaseline: false },
+  { id: 'vsan-h-hst', reportName: 'Health & Skyline Findings', mainColumnName: 'Skyline Health (Ext)', columnName: 'Health Status', rawFieldPath: '[].HealthStatus', cliFieldPath: '[].HealthStatus', webUiFieldPath: 'HealthStatus', fileName: 'vsan_health.json', cliFileName: 'vsan_health.json', webUiFileName: 'vsphere_vsan_export.csv', metricUnitType: 'Enum', logicsIfAny: 'green / warning / red', clickable: '', depth: 'full', minUseCase: 'pre_migration', sourceType: 'on_device', isExtendedField: true, inBaseline: false },
+
+  { id: 'vsan-h-vmk', reportName: 'vSAN Networking (VMkernel)', mainColumnName: 'Network (Ext)', columnName: 'VMkernel Adapter', rawFieldPath: '[].Name', cliFieldPath: '[].Name', webUiFieldPath: 'VMkernelNic', fileName: 'vsan_network.json', cliFileName: 'vsan_network.json', webUiFileName: 'vsphere_vsan_export.csv', metricUnitType: 'String', logicsIfAny: 'ESXi VMkernel adapter carrying vSAN traffic', clickable: '', depth: 'full', minUseCase: 'pre_migration', sourceType: 'on_device', isExtendedField: true, inBaseline: false },
+  { id: 'vsan-h-ip', reportName: 'vSAN Networking (VMkernel)', mainColumnName: 'Network (Ext)', columnName: 'vSAN IP', rawFieldPath: '[].IP', cliFieldPath: '[].IP', webUiFieldPath: 'IP', fileName: 'vsan_network.json', cliFileName: 'vsan_network.json', webUiFileName: 'vsphere_vsan_export.csv', metricUnitType: 'IP', logicsIfAny: 'Dedicated vSAN storage network IP address', clickable: '', depth: 'full', minUseCase: 'pre_migration', sourceType: 'on_device', isExtendedField: true, inBaseline: false },
+  { id: 'vsan-h-mtu', reportName: 'vSAN Networking (VMkernel)', mainColumnName: 'Network (Ext)', columnName: 'MTU', rawFieldPath: '[].Mtu', cliFieldPath: '[].Mtu', webUiFieldPath: 'Mtu', fileName: 'vsan_network.json', cliFileName: 'vsan_network.json', webUiFileName: 'vsphere_vsan_export.csv', metricUnitType: 'Integer', logicsIfAny: 'MTU frame size (9000 jumbo frames recommended for ESA 25GbE+)', clickable: '', depth: 'full', minUseCase: 'pre_migration', sourceType: 'on_device', isExtendedField: true, inBaseline: false },
+];
+
+export const vmwareVsanBlueprint: DeviceBlueprint = {
+  id: 'vmware-vsan',
+  domainId: 'hci',
+  brand: 'Broadcom (VMware)',
+  wizardBrandLabel: 'VMware vSAN',
+  deviceFamily: 'VMware vSAN (ESA & OSA — 9.0 / 8.0 U3 / 7.0 U3)',
+  architectureSummary:
+    'Read-only discovery of VMware vSAN Express Storage Architecture (ESA) and Original Storage Architecture (OSA) HCI clusters via VMware PowerCLI (Get-VsanClusterConfiguration / Get-VsanSpaceUsage / Get-VsanDiskGroup / Get-SpbmStoragePolicy) and ESXi SSH fallback (`esxcli --formatter=json vsan`), capturing capacity, FTT/RAID overhead, NVMe pools, Skyline Health, and VMkernel networking.',
+  lastVerifiedDate: '2026-12-12',
+  verificationBadge: 'VMware vSAN 9.0 / 8.0 U3 PowerCLI & esxcli Verified',
+  honestLimitations: [
+    'vSAN ESA (8.0+) eliminates OSA Cache/Capacity Disk Groups in favor of a single-tier NVMe Storage Pool — Get-VsanDiskGroup returns empty on pure ESA clusters unless paired with Get-VsanStoragePoolDisk.',
+    'Raw vSAN datastore capacity includes FTT/RAID replication overhead (2x for RAID-1 FTT=1, 1.25x–1.33x for RAID-5, 1.5x for RAID-6); always separate PrimaryVMDataGB from raw CapacityGB.',
+    'ESXi SSH (`esxcli vsan`) is a single-host fallback and is disabled by default on hardened hosts — always prefer vCenter PowerCLI over HTTPS TCP 443.',
+    'VMware vSphere / vSAN 7.0 U3 reached End of General Support (EOGS) in October 2025; flag immediately for VCF / vSphere 8.0 U3 or 9.0 upgrade planning.',
+  ],
+  clientChecklistHeader: 'VMware vSAN (ESA & OSA) — Read-Only vCenter PowerCLI Checklist',
+  clientSetupStepsMarkdown:
+    'VMware vSAN Setup (~3 mins):\n' +
+    '1. vSphere Client -> Administration -> Access Control -> Global Permissions -> Add Read-Only user svc_vsan_ro.\n' +
+    '2. Ensure Profile-driven storage -> Profile-driven storage view is included (enabled by default in Read-Only).\n' +
+    '3. Verify on collector with VMware.PowerCLI installed: Connect-VIServer 192.0.2.80 -User svc_vsan_ro; Get-Cluster | Get-VsanClusterConfiguration\n',
+  prerequisiteSummary: {
+    targetLabel: 'vCenter Server FQDN / VIP',
+    targetValue: 'https://192.0.2.80',
+    targetSub: 'vCenter Server managing vSAN 9.0 / 8.0 U3 / 7.0 U3 clusters (HTTPS TCP 443).',
+    roleValue: 'vCenter Read-Only Role (System.Read)',
+    neverRolesLabel: 'Never Administrator, Host.Config, or Datastore.Delete',
+    roleSub: 'Read-Only role allows PowerCLI Get-Vsan* and Get-SpbmStoragePolicy queries with zero write/resync impact.',
+    portSummaryByMethod: {
+      powershell_cli: { title: 'HTTPS TCP 443 (PowerCLI -> vCenter)', sub: 'VMware.PowerCLI vSAN & SPBM read-only cmdlets.' },
+      ssh_cli: { title: 'SSH TCP 22 (ESXi Host Fallback)', sub: 'esxcli --formatter=json vsan * local host diagnostics.' },
+      web_ui: { title: 'HTTPS TCP 443 (vSphere Client)', sub: 'Manual vSAN Capacity & Skyline Health CSV export.' },
+    },
+    authSummaryByMethod: {
+      powershell_cli: { title: 'vCenter SSO Read-Only User', sub: 'Connect-VIServer session over HTTPS 443.' },
+      ssh_cli: { title: 'ESXi Host SSH Account', sub: 'Temporary read-only fallback when vCenter is unreachable.' },
+      web_ui: { title: 'Read-Only vSphere Client Session', sub: 'Manual browser export.' },
+    },
+  },
+  permissionCatalog: [
+    { tier: 'least_readonly', roleOrScope: 'vCenter Read-Only Role (System.Read + Profile-driven storage view)', summary: 'Reads vSAN cluster config, space usage, disk groups/pools, SPBM storage policies, and VMkernel adapters.', setupSteps: ['Assign built-in Read-Only role at vCenter root propagated to clusters.'] },
+    { tier: 'multi_readonly', roleOrScope: 'vCenter Read-Only + Global.Diagnostics / vSAN Health Read', summary: 'Unlocks live Test-VsanClusterHealth Skyline Health checks.', setupSteps: ['Clone Read-Only role and add Global -> Diagnostics if live health probes fail.'] },
+    { tier: 'elevated_optional', roleOrScope: 'ESXi Read-Only Shell / SSH Access', summary: 'Required ONLY when using direct ESXi SSH fallback (`esxcli vsan`).', setupSteps: ['Temporarily enable SSH on target ESXi host only if vCenter is unavailable.'] },
+  ],
+  purposeInsights: [
+    { purpose: 'infra_inventory', headline: 'ESA vs. OSA Architecture & NVMe Pool Topology', clientOutcomes: ['Distinguishes vSAN ESA single-tier NVMe pools from legacy OSA cache/capacity disk groups across all clusters.'] },
+    { purpose: 'migration_sizing', headline: 'Primary VM Data vs. FTT/RAID Policy Overhead', clientOutcomes: ['Calculates true logical VM capacity vs. RAID-1/5/6 overhead and flags non-compliant VMs or 7.0 U3 EOGS clusters.'] },
+  ],
+  companionMethodHints: [
+    { whenPurposes: ['health_sla'], message: 'vCenter unreachable or investigating a single isolated node? Use ESXi SSH CLI (`esxcli --formatter=json vsan`).', targetMethodId: 'ssh_cli' },
+    { whenPurposes: ['infra_inventory'], message: 'PowerCLI unavailable on jump box? Export vSAN Capacity and Disk Management CSVs via vSphere Client UI.', targetMethodId: 'web_ui' },
+  ],
+  hardwareTiers: [
+    { id: 'vsan-esa', name: 'vSAN Express Storage Architecture (ESA — 8.0+ / 9.0)', shortName: 'vSAN ESA (All-NVMe)', tagline: 'Single-tier TLC NVMe storage pool with adaptive RAID-5/6 and line-rate compression', mediaType: 'All-NVMe ReadyNodes (ESA HCL)', targetWorkload: 'Tier-0/1 Enterprise HCI & VCF Clouds', models: ['vSAN ESA ReadyNode (AF-4 / AF-6 / AF-8)'], rawCapacityRange: '30 TB – 2+ PB per cluster', effectiveCapacityRange: 'Adaptive RAID-5 (1.25x) + Compression', protocols: ['vSAN Native', 'iSCSI', 'vSAN File Services (NFS/SMB)'], typicalLatency: 'Sub-ms', controllerArchitecture: 'Single-Tier NVMe Log-Structured FS', supportStatus: 'Current Flagship (8.0 U3 / 9.0)' },
+    { id: 'vsan-osa', name: 'vSAN Original Storage Architecture (OSA — All-Flash & Hybrid)', shortName: 'vSAN OSA', tagline: 'Two-tier Cache + Capacity disk group HCI architecture', mediaType: 'SSD/NVMe Cache + SSD/HDD Capacity', targetWorkload: 'General Virtualization & Stretched Clusters', models: ['vSAN OSA All-Flash ReadyNode', 'vSAN OSA Hybrid ReadyNode'], rawCapacityRange: '10 TB – 1 PB per cluster', effectiveCapacityRange: 'Disk-Group Dedup/Compression', protocols: ['vSAN Native', 'vSAN File Services'], typicalLatency: '1–5 ms', controllerArchitecture: 'Two-Tier Disk Group Architecture', supportStatus: 'Active (8.0 U3) / EOGS (7.0 U3)' },
+  ],
+  versions: [
+    {
+      id: 'vsan-90',
+      label: 'VMware vSphere / vSAN 9.0 (VCF 9 — Canonical)',
+      shortLabel: 'vSAN 9.0',
+      supportStatus: 'Current Flagship',
+      restApiVersion: 'PowerCLI 13.3+ / vSAN Management SDK 9.0',
+      methodSupport: {
+        powershell_cli: { status: 'preferred', badge: 'Preferred (PowerCLI)' },
+        ssh_cli: { status: 'fallback', badge: 'ESXi SSH (esxcli)' },
+        web_ui: { status: 'fallback', badge: 'vSphere Client' },
+      },
+    },
+    {
+      id: 'vsan-80u3',
+      label: 'VMware vSphere / vSAN 8.0 U3 (ESA & OSA)',
+      shortLabel: 'vSAN 8.0 U3',
+      supportStatus: 'Active Production',
+      restApiVersion: 'PowerCLI 13.x / vSAN SDK 8.0 U3',
+      methodSupport: {
+        powershell_cli: { status: 'preferred', badge: 'Preferred (PowerCLI)' },
+        ssh_cli: { status: 'fallback', badge: 'ESXi SSH (esxcli)' },
+        web_ui: { status: 'fallback', badge: 'vSphere Client' },
+      },
+    },
+    {
+      id: 'vsan-70u3',
+      label: 'VMware vSphere / vSAN 7.0 U3 (OSA Only — Past EOGS)',
+      shortLabel: 'vSAN 7.0 U3',
+      supportStatus: 'Past EOGS (Upgrade Required)',
+      restApiVersion: 'PowerCLI / vSAN SDK 7.0 U3',
+      methodSupport: {
+        powershell_cli: { status: 'supported', badge: 'Supported (OSA Only)' },
+        ssh_cli: { status: 'fallback', badge: 'ESXi SSH (esxcli)' },
+        web_ui: { status: 'fallback', badge: 'vSphere Client' },
+      },
+      deltaAlert: {
+        severity: 'critical',
+        title: 'vSAN 7.0 U3 Reached End of General Support (Oct 2025)',
+        summary: 'vSAN 7.0 U3 supports OSA only (no ESA) and is past EOGS — prioritize upgrade or migration assessment.',
+        bullets: ['VsanEsaEnabled will always return false on 7.0 U3 clusters.'],
+      },
+    },
+  ],
+  collectionMethods: [
+    {
+      id: 'powershell_cli',
+      label: 'VMware PowerCLI (Get-Vsan* & Get-SpbmStoragePolicy)',
+      shortLabel: 'PowerCLI (Get-Vsan*)',
+      priorityRank: 1,
+      transport: 'HTTPS TCP 443 (vCenter)',
+      outputFormat: 'JSON (ConvertTo-Json)',
+      automationReadiness: 'High (PowerShell 7 / Windows PowerShell)',
+      attributeCoverage: '100% (Clusters, ESA/OSA Pools, Capacity, SPBM Policies, Skyline Health, VMkernel)',
+      limitations: 'Requires VMware.PowerCLI module installed on collector host.',
+      bestWhenHint: 'Best default for multi-cluster vSAN ESA & OSA inventory via single vCenter Read-Only account.',
+      scriptConfig: {
+        mode: 'two-file-script',
+        preferredLanguageNote: 'PowerShell script using official VMware.PowerCLI Get-Vsan* read-only cmdlets.',
+        supportedLanguages: ['powershell'],
+        scriptPreset: 'universal_ps',
+        runnerSpec: {
+          authType: 'powershell',
+          defaultPort: 443,
+          testTarget: 'Get-Cluster | Get-VsanClusterConfiguration',
+          filePrefix: 'vmware_vsan_ps',
+          cliBinary: 'pwsh',
+        },
+      },
+    },
+    {
+      id: 'ssh_cli',
+      label: 'ESXi SSH CLI (`esxcli --formatter=json vsan`)',
+      shortLabel: 'ESXi SSH (esxcli)',
+      priorityRank: 2,
+      transport: 'SSH TCP 22 (Per ESXi Host)',
+      outputFormat: 'JSON (--formatter=json)',
+      automationReadiness: 'Medium (Per-Host Bash SSH)',
+      attributeCoverage: '80% (Local Cluster UUID, Physical Drives, Local Health, VMkernel)',
+      limitations: 'Requires per-host SSH access; does not aggregate full vCenter SPBM VM compliance counts.',
+      scriptConfig: {
+        mode: 'two-file-script',
+        preferredLanguageNote: 'Bash SSH collector running read-only `esxcli --formatter=json vsan` commands.',
+        supportedLanguages: ['bash'],
+        scriptPreset: 'universal_cli_sh',
+        runnerSpec: {
+          authType: 'ssh_cli',
+          defaultPort: 22,
+          testTarget: 'esxcli --formatter=json vsan cluster get',
+          filePrefix: 'vmware_vsan_esxcli',
+          cliBinary: 'ssh',
+        },
+      },
+    },
+    {
+      id: 'web_ui',
+      label: 'vSphere Client UI Export',
+      shortLabel: 'vSphere Client UI',
+      priorityRank: 3,
+      transport: 'HTTPS TCP 443',
+      outputFormat: 'CSV',
+      automationReadiness: 'Manual Runbook',
+      attributeCoverage: 'Capacity, Disk Management & Skyline Health Views',
+      limitations: 'Manual export per cluster.',
+      scriptConfig: {
+        mode: 'manual-runbook',
+        preferredLanguageNote: 'Manual vSphere Client vSAN Capacity & Skyline Health CSV export.',
+        runbookSteps: [
+          'Open vSphere Client -> Select vSAN Cluster -> Monitor -> vSAN -> Capacity & Skyline Health.',
+          'Export Configure -> vSAN -> Disk Management and Policies -> VM Storage Policies.',
+        ],
+      },
+    },
+  ],
+  officialGuides: [
+    { title: 'Broadcom VMware PowerCLI Reference — Get-VsanClusterConfiguration & Get-VsanSpaceUsage', url: 'https://developer.broadcom.com/powercli/latest/vmware.vimautomation.storage/commands/get-vsanclusterconfiguration', docVersionScope: 'vSAN 9.0 / 8.0 U3 / 7.0 U3', verificationBadge: 'Official Broadcom Docs', lastVerifiedDate: '2026-12-12', description: 'Official PowerCLI vSAN cmdlets and esxcli vsan command reference.' },
+  ],
+  networkRequirements: [
+    { protocol: 'HTTPS (vCenter PowerCLI / UI)', port: 'TCP 443', direction: 'Collector -> vCenter Server (192.0.2.80)', methods: ['powershell_cli', 'web_ui'], purpose: 'vSAN Management API / PowerCLI read-only collection', notes: 'Single port 443 to vCenter covers all managed clusters.' },
+    { protocol: 'SSH (ESXi Fallback)', port: 'TCP 22', direction: 'Collector -> ESXi Hosts (192.0.2.81+)', methods: ['ssh_cli'], purpose: 'Direct esxcli vsan host fallback when vCenter is unreachable', notes: 'Disable ESXi SSH immediately after collection.' },
+  ],
+  authMethods: [
+    { id: 'vsan-auth-ps', method: 'powershell_cli', title: 'vCenter SSO Read-Only Account', roleRequired: 'vCenter Read-Only Role (System.Read)', neverRequestRoles: ['Administrator', 'Datastore.Delete'], endpointOrCommand: 'Connect-VIServer -Server 192.0.2.80 -User svc_vsan_ro', sessionHeaderOrMechanism: 'vSphere SOAP/REST Session Cookie', readOnlyGuarantee: 'Built-in Read-Only role prevents any cluster, disk, or VM modification.', steps: ['Install VMware.PowerCLI.', 'Connect to vCenter with svc_vsan_ro and execute read-only Get-Vsan* commands.'] },
+    { id: 'vsan-auth-ssh', method: 'ssh_cli', title: 'ESXi Host SSH Fallback', roleRequired: 'ESXi Read-Only Shell', neverRequestRoles: ['root write scripts'], endpointOrCommand: 'ssh collector_ro@192.0.2.81 "esxcli --formatter=json vsan cluster get"', sessionHeaderOrMechanism: 'OpenSSH', readOnlyGuarantee: 'Uses only read-only `get` and `list` esxcli vsan namespaces.', steps: ['Enable SSH temporarily on target ESXi host if vCenter is offline.'] },
+  ],
+  methodRequirements: {
+    powershell_cli: {
+      portTitle: 'HTTPS TCP 443 (vCenter Server)',
+      portSub: 'Collector with VMware.PowerCLI -> vCenter Server HTTPS 443.',
+      authTitle: 'vCenter SSO Read-Only Role',
+      authSub: 'Zero host SSH required; covers all ESA & OSA clusters managed by vCenter.',
+      setupSummary: 'Assign Read-Only role in vCenter to svc_vsan_ro and run the PowerCLI collector.',
+      setupOptions: [
+        {
+          id: 'vsan_vc_gui',
+          tabLabel: 'vSphere Client — Read-Only Role (~2 mins)',
+          kind: 'gui',
+          steps: [
+            'vSphere Client -> Administration -> Access Control -> Global Permissions -> Add.',
+            'Select svc_vsan_ro and assign Role: Read-Only with Propagate to children enabled.',
+          ],
+        },
+        {
+          id: 'vsan_ps_probe',
+          tabLabel: 'PowerCLI Quick Connect & Probe',
+          kind: 'cli',
+          steps: ['Connect to vCenter and verify Get-VsanClusterConfiguration returns your vSAN clusters.'],
+          codeBlock: 'Connect-VIServer -Server 192.0.2.80 -User svc_vsan_ro\nGet-Cluster | Get-VsanClusterConfiguration | Format-Table Name,VsanEnabled,VsanEsaEnabled',
+        },
+      ],
+      verifyTabLabel: '1-Minute PowerCLI Probe',
+      verifyProbes: [
+        { label: 'Probe vSAN Cluster Configuration', command: 'pwsh -File .\\Collect-vmware_vsan_ps.ps1 -CommandsFile vmware_vsan_ps_commands.txt -Test' },
+      ],
+    },
+    ssh_cli: {
+      portTitle: 'SSH TCP 22 (ESXi Host)',
+      portSub: 'Direct SSH fallback to ESXi host management IP.',
+      authTitle: 'ESXi Local / AD SSH Account',
+      authSub: 'Executes read-only `esxcli --formatter=json vsan` commands.',
+      setupSummary: 'Enable SSH temporarily on an ESXi vSAN node when vCenter is unreachable.',
+      setupOptions: [
+        {
+          id: 'vsan_esxi_ssh',
+          tabLabel: 'ESXi Host SSH Probe',
+          kind: 'cli',
+          steps: ['Run esxcli --formatter=json vsan cluster get over SSH.'],
+          codeBlock: 'ssh collector_ro@192.0.2.81 "esxcli --formatter=json vsan cluster get"',
+        },
+      ],
+      verifyTabLabel: '1-Minute ESXi Probe',
+      verifyProbes: [
+        { label: 'Probe esxcli vsan cluster get', command: './collect_vmware_vsan_esxcli.sh --host 192.0.2.81 --user collector_ro --test' },
+      ],
+    },
+    web_ui: {
+      portTitle: 'HTTPS TCP 443 (vSphere Client)',
+      portSub: 'Browser session to vCenter vSphere Client.',
+      authTitle: 'Read-Only vCenter Login',
+      authSub: 'Manual Capacity & Disk Management export.',
+      setupSummary: 'Capture vSAN Capacity, Disk Management, and Skyline Health directly in vSphere Client.',
+      setupOptions: [
+        {
+          id: 'vsan_ui_runbook',
+          tabLabel: 'Manual vSphere Client Export',
+          kind: 'gui',
+          steps: ['Navigate to Cluster -> Monitor -> vSAN -> Capacity and Skyline Health -> Export tables.'],
+        },
+      ],
+      verifyTabLabel: 'UI Verification',
+      verifyProbes: [
+        { label: 'Confirm Host Count', command: 'Verify Disk Management host count matches Cluster Hosts summary.' },
+      ],
+    },
+  },
+  commands: [...VSAN_PS_COMMANDS, ...VSAN_SSH_COMMANDS, ...VSAN_WEBUI_COMMANDS],
+  syntheticFiles: VSAN_SYNTHETIC_FILES,
+  reportTabs: VSAN_REPORT_TABS,
+  reportHeaders: VSAN_REPORT_HEADERS,
+  traps: [
+    { id: 'vsan-t1', number: 1, title: 'ESA Single-Tier NVMe Pools Return Empty on OSA Get-VsanDiskGroup (Type A)', severity: 'critical', detail: 'vSAN 8.0+ ESA does not use OSA Cache+Capacity Disk Groups; check VsanEsaEnabled first and query ESA storage pools.', affectedFiles: ['vsan_clusters.json', 'vsan_disks.json'], affectedTabs: ['vSAN Clusters & Architecture', 'Hosts & Storage Pools (ESA/OSA)'] },
+    { id: 'vsan-t2', number: 2, title: 'Raw vSAN Capacity vs. Effective Usable After FTT/RAID & 25% Slack (Type D)', severity: 'critical', detail: 'Sizing target platforms directly from raw CapacityGB overestimates usable workload footprint by 1.3x–2.0x; always use PrimaryVMDataGB + SPBM FTT/RAID rules.', affectedFiles: ['vsan_space.json', 'vsan_policies.json'], affectedTabs: ['vSAN Clusters & Architecture', 'Storage Policies & Compliance'] },
+    { id: 'vsan-t3', number: 3, title: 'Stretched Cluster Witness Traffic & Cross-Site RTT Requirements (Type D)', severity: 'warning', detail: 'Stretched vSAN clusters require a dedicated Witness Appliance and <5ms RTT between data sites; capture StretchedClusterEnabled early.', affectedFiles: ['vsan_clusters.json', 'vsan_network.json'], affectedTabs: ['vSAN Clusters & Architecture', 'vSAN Networking (VMkernel)'] },
+    { id: 'vsan-t4', number: 4, title: 'vSAN 7.0 U3 End of General Support & HCL Firmware Drift (Type D)', severity: 'warning', detail: 'vSAN 7.0 U3 reached EOGS in October 2025; run Skyline Health checks to uncover outdated NVMe/HBA controller firmware blocking upgrades.', affectedFiles: ['vsan_health.json'], affectedTabs: ['Health & Skyline Findings'] },
+  ],
+  objectModelNodes: [
+    { id: 'cluster', reportName: 'vSAN Clusters & Architecture', label: 'vSAN Cluster (ESA/OSA)', sourceFile: 'vsan_clusters.json + vsan_space.json', isHub: true, primaryKey: 'Cluster.Name', minUseCase: 'infra', defaultX: 80, defaultY: 120 },
+    { id: 'hosts', reportName: 'Hosts & Storage Pools (ESA/OSA)', label: 'ESXi Hosts & NVMe Pools', sourceFile: 'vsan_disks.json', primaryKey: 'VMHost + DiskGroup', minUseCase: 'infra', defaultX: 380, defaultY: 80 },
+    { id: 'pol', reportName: 'Storage Policies & Compliance', label: 'SPBM Policies (FTT/RAID)', sourceFile: 'vsan_policies.json', primaryKey: 'Policy.Name', minUseCase: 'infra', defaultX: 700, defaultY: 80 },
+    { id: 'health', reportName: 'Health & Skyline Findings', label: 'Skyline Health Findings', sourceFile: 'vsan_health.json', primaryKey: 'Cluster + TestName', minUseCase: 'pre_migration', defaultX: 380, defaultY: 250 },
+    { id: 'net', reportName: 'vSAN Networking (VMkernel)', label: 'vSAN VMkernel NICs', sourceFile: 'vsan_network.json', primaryKey: 'VMHost + vmk', minUseCase: 'pre_migration', defaultX: 700, defaultY: 250 },
+  ],
+  objectModelEdges: [
+    { id: 'vsan-e1', source: 'cluster', target: 'hosts', joinKey: 'Cluster -> VMHost', cardinality: '1:N', minUseCase: 'infra' },
+    { id: 'vsan-e2', source: 'cluster', target: 'pol', joinKey: 'Cluster -> SPBM Policy', cardinality: 'M:N', minUseCase: 'infra' },
+    { id: 'vsan-e3', source: 'cluster', target: 'health', joinKey: 'Cluster -> Skyline Finding', cardinality: '1:N', style: 'dashed', minUseCase: 'pre_migration' },
+    { id: 'vsan-e4', source: 'hosts', target: 'net', joinKey: 'VMHost -> vmk', cardinality: '1:N', minUseCase: 'pre_migration' },
+  ],
+};
+
+export default vmwareVsanBlueprint;

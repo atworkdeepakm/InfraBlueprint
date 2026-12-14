@@ -3033,6 +3033,108 @@ export function ArchitecturePage({
     );
   };
 
+  const renderUniversalEnterpriseSvg = () => {
+    const bp = view.blueprint;
+    const netReq = bp.networkRequirements[0];
+    const portLabel = netReq ? `${netReq.protocol} ${netReq.port}` : view.methodRequirements.portTitle;
+    const roleLabel = view.activePermissions.activeRoles[0]?.roleOrScope ?? view.methodRequirements.roleValue;
+    const topTabs = view.reportTabs.slice(0, 6);
+    const leftTabs = topTabs.slice(0, 3);
+    const rightTabs = topTabs.slice(3, 6);
+
+    return (
+      <svg
+        viewBox="0 0 960 390"
+        className="w-full h-auto max-w-4xl mx-auto"
+        role="img"
+        aria-label={`${bp.brand} ${bp.deviceFamily} 2D Read-Only Collection Architecture`}
+      >
+        <defs>
+          <marker id="univ-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="currentColor" className="text-slate-400" />
+          </marker>
+        </defs>
+
+        {/* Stage 1: Collector Host */}
+        <rect x="20" y="42" width="228" height="296" rx="12" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.5" />
+        <text x="134" y="74" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13px] font-bold">Collector Workbench</text>
+        <text x="134" y="96" textAnchor="middle" className="fill-indigo-600 dark:fill-indigo-400 text-[11px] font-semibold">{view.methodMeta.shortLabel.slice(0, 30)}</text>
+
+        <rect x="38" y="114" width="192" height="52" rx="8" className="fill-emerald-50 dark:fill-emerald-950/40 stroke-emerald-300 dark:stroke-emerald-800" strokeWidth="1" />
+        <text x="134" y="135" textAnchor="middle" className="fill-emerald-800 dark:fill-emerald-300 text-[10px] font-semibold">Least-Privilege Read-Only</text>
+        <text x="134" y="153" textAnchor="middle" className="fill-emerald-700 dark:fill-emerald-400 text-[9.5px] font-mono">{roleLabel.slice(0, 28)}</text>
+
+        <rect x="38" y="180" width="192" height="54" rx="8" className="fill-slate-50 dark:fill-slate-800/80 stroke-slate-200 dark:stroke-slate-700" strokeWidth="1" />
+        <text x="134" y="201" textAnchor="middle" className="fill-slate-800 dark:fill-slate-200 text-[10px] font-semibold">Decoupled 2-File Collector</text>
+        <text x="134" y="219" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">File 1 Targets + File 2 Runner</text>
+
+        <rect x="38" y="248" width="192" height="72" rx="8" className="fill-indigo-50/70 dark:fill-indigo-950/30 stroke-indigo-200 dark:stroke-indigo-800" strokeWidth="1" />
+        <text x="134" y="270" textAnchor="middle" className="fill-indigo-800 dark:fill-indigo-300 text-[10px] font-semibold">Evidence Output Contract</text>
+        <text x="134" y="288" textAnchor="middle" className="fill-slate-600 dark:fill-slate-400 text-[9.5px] font-mono">raw payloads + errors.log</text>
+        <text x="134" y="305" textAnchor="middle" className="fill-slate-600 dark:fill-slate-400 text-[9.5px] font-mono">collection_manifest.json</text>
+
+        <line x1="248" y1="190" x2="306" y2="190" stroke="currentColor" className="text-slate-400" strokeWidth="2" markerEnd="url(#univ-arrow)" />
+
+        {/* Stage 2: Control Plane / Protocol Gateway */}
+        <rect x="310" y="42" width="248" height="296" rx="12" className="fill-white dark:fill-slate-900 stroke-indigo-300 dark:stroke-indigo-700" strokeWidth="1.5" />
+        <text x="434" y="74" textAnchor="middle" className="fill-indigo-700 dark:fill-indigo-300 text-[13px] font-bold">{bp.brand.slice(0, 26)}</text>
+        <text x="434" y="96" textAnchor="middle" className="fill-slate-600 dark:fill-slate-400 text-[10.5px]">{bp.deviceFamily.slice(0, 34)}</text>
+
+        <rect x="330" y="114" width="208" height="50" rx="8" className="fill-slate-50 dark:fill-slate-800/80 stroke-slate-200 dark:stroke-slate-700" strokeWidth="1" />
+        <text x="434" y="135" textAnchor="middle" className="fill-slate-800 dark:fill-slate-200 text-[10px] font-semibold">Transport &amp; Management Port</text>
+        <text x="434" y="152" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[9.5px] font-mono">{portLabel.slice(0, 32)}</text>
+
+        <rect x="330" y="176" width="208" height="50" rx="8" className="fill-slate-50 dark:fill-slate-800/80 stroke-slate-200 dark:stroke-slate-700" strokeWidth="1" />
+        <text x="434" y="197" textAnchor="middle" className="fill-slate-800 dark:fill-slate-200 text-[10px] font-semibold">Target Edition &amp; Version</text>
+        <text x="434" y="214" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">{view.version.shortLabel.slice(0, 32)}</text>
+
+        <rect x="330" y="238" width="208" height="82" rx="8" className="fill-amber-50/70 dark:fill-amber-950/30 stroke-amber-200 dark:stroke-amber-800" strokeWidth="1" />
+        <text x="434" y="260" textAnchor="middle" className="fill-amber-800 dark:fill-amber-300 text-[10px] font-semibold">Active Scope Coverage</text>
+        <text x="434" y="280" textAnchor="middle" className="fill-slate-700 dark:fill-slate-300 text-[10px] font-mono">
+          {view.dataCommands.length} Targets · {view.reportTabs.length} Sheets
+        </text>
+        <text x="434" y="300" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[9.5px]">
+          Zero-Write Read-Only Guardrail
+        </text>
+
+        <line x1="558" y1="190" x2="612" y2="190" stroke="currentColor" className="text-slate-400" strokeWidth="2" markerEnd="url(#univ-arrow)" />
+
+        {/* Stage 3: Collected Telemetry Domains */}
+        <rect x="616" y="32" width="324" height="324" rx="12" className="fill-white dark:fill-slate-900 stroke-slate-300 dark:stroke-slate-700" strokeWidth="1.5" />
+        <text x="778" y="60" textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[13px] font-bold">Collected Report Domains</text>
+        <text x="778" y="79" textAnchor="middle" className="fill-slate-500 dark:fill-slate-400 text-[10px]">Mapped directly to 8-Col Baseline &amp; Detailed .xlsx</text>
+
+        {leftTabs.map((tab, i) => (
+          <g key={tab.spec.reportName}>
+            <rect x="634" y={96 + i * 74} width="138" height="62" rx="8" className="fill-slate-50 dark:fill-slate-800/80 stroke-slate-200 dark:stroke-slate-700" strokeWidth="1" />
+            <text x="703" y={119 + i * 74} textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[10.5px] font-semibold">
+              {tab.spec.reportName.slice(0, 20)}
+            </text>
+            <text x="703" y={138 + i * 74} textAnchor="middle" className="fill-indigo-600 dark:fill-indigo-400 text-[9.5px] font-mono">
+              {tab.rows.length} columns
+            </text>
+          </g>
+        ))}
+
+        {rightTabs.map((tab, i) => (
+          <g key={tab.spec.reportName}>
+            <rect x="784" y={96 + i * 74} width="138" height="62" rx="8" className="fill-slate-50 dark:fill-slate-800/80 stroke-slate-200 dark:stroke-slate-700" strokeWidth="1" />
+            <text x="853" y={119 + i * 74} textAnchor="middle" className="fill-slate-900 dark:fill-slate-100 text-[10.5px] font-semibold">
+              {tab.spec.reportName.slice(0, 20)}
+            </text>
+            <text x="853" y={138 + i * 74} textAnchor="middle" className="fill-emerald-700 dark:fill-emerald-400 text-[9.5px] font-mono">
+              {tab.rows.length} columns
+            </text>
+          </g>
+        ))}
+
+        <text x="778" y="340" textAnchor="middle" className="fill-emerald-700 dark:fill-emerald-400 text-[10px] font-medium">
+          100% Local Validation Ready · {view.objectModelNodes.length} Object Model Entities
+        </text>
+      </svg>
+    );
+  };
+
   const renderServiceNowCmdbSvg = () => {
     const collectorLabel =
       selection.method === 'servicenow_rest'
@@ -5847,6 +5949,8 @@ export function ArchitecturePage({
               renderBrocadeSanSvg()
             ) : view.blueprint.infraSwimlanes ? (
               renderGenericSwimlanesSvg(view.blueprint.infraSwimlanes)
+            ) : view.blueprint.id !== 'pure-flasharray' ? (
+              renderUniversalEnterpriseSvg()
             ) : (
               <svg
                 viewBox="0 0 1240 600"
