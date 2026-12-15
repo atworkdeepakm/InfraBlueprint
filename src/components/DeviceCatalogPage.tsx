@@ -28,19 +28,17 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { DeviceBlueprint } from '../types/blueprint';
 import {
   CATALOG_DOMAINS,
   DOC_READINESS_META,
-  resolveCatalogDirectory,
+  RESOLVED_CATALOG_DEVICES,
   type DocReadiness,
   type DeviceRequestItem,
   type ResolvedCatalogDevice,
-} from '../data/deviceCatalogDirectory';
+} from '../data/generated/catalogMeta';
 import { downloadTextFile } from '../utils/exporters';
 
 interface DeviceCatalogPageProps {
-  blueprints: DeviceBlueprint[];
   backLabel: string;
   requests: DeviceRequestItem[];
   initialSearchQuery?: string | null;
@@ -253,7 +251,6 @@ function createBlankUnlistedDraft(): RequestDraft {
 }
 
 export function DeviceCatalogPage({
-  blueprints,
   backLabel,
   requests,
   initialSearchQuery,
@@ -264,7 +261,7 @@ export function DeviceCatalogPage({
   onDeleteRequest,
   onClearRequests,
 }: DeviceCatalogPageProps) {
-  const catalogDevices = useMemo(() => resolveCatalogDirectory(blueprints), [blueprints]);
+  const catalogDevices = RESOLVED_CATALOG_DEVICES;
 
   const [selectedDomain, setSelectedDomain] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState(() => initialSearchQuery ?? '');

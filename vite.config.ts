@@ -39,18 +39,6 @@ export default defineConfig({
             const fileName = normalized.split('/').pop() ?? 'device';
             return `blueprint-${fileName.replace(/\.(json|ts)$/i, '')}`;
           }
-          if (normalized.includes('/src/utils/scriptGenerators.ts')) {
-            return 'script-generators';
-          }
-          if (normalized.includes('/src/components/ArchitecturePage.tsx')) {
-            return 'architecture-diagrams';
-          }
-          if (
-            normalized.includes('/src/utils/validation/') ||
-            normalized.includes('/src/components/ValidatePage.tsx')
-          ) {
-            return 'validation-engine';
-          }
         },
       },
     },

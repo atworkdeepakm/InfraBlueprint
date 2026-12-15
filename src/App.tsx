@@ -1,30 +1,39 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   ChevronRight,
   Database,
   LayoutGrid,
+  Loader2,
   Moon,
+  RefreshCw,
   Search,
   ShieldCheck,
   SlidersHorizontal,
   Sun,
 } from 'lucide-react';
 import {
-  BLUEPRINTS,
+  BLUEPRINT_SUMMARIES,
   DOMAINS,
-  getBlueprintById,
+  getBlueprintSummaryById,
   getBrandDisplayName,
   getDeviceModelDisplay,
-} from './data/registry';
+} from './data/generated/blueprintMeta';
+import {
+  getCachedBlueprintById,
+  loadBlueprintById,
+} from './data/generated/blueprintLoaders';
 import {
   readDeviceRequests,
   writeDeviceRequests,
   type DeviceRequestItem,
-} from './data/deviceCatalogDirectory';
+} from './data/generated/catalogMeta';
 import type {
+  CollectionMethodId,
   CollectionPurpose,
+  DeviceBlueprint,
   ReportMode,
   ScopeSelectionState,
   SelectionState,
@@ -47,41 +56,66 @@ import {
 } from './utils/scopePermissionEngine';
 import { applyPurposeGoals } from './utils/purposeAdvisor';
 import { WizardView } from './components/WizardView';
-import { ApiScopePage } from './components/ApiScopePage';
+import { ScopeAndApisPage } from './components/ScopeAndApisPage';
 import { RequirementsPage } from './components/RequirementsPage';
-import { ReportPage } from './components/ReportPage';
-import { CommandsPage } from './components/CommandsPage';
-import { RawOutputPage } from './components/RawOutputPage';
-import { ArchitecturePage } from './components/ArchitecturePage';
-import { ScriptsPage } from './components/ScriptsPage';
-import { ValidatePage } from './components/ValidatePage';
-import { LocalValidateWorkbench } from './components/LocalValidateWorkbench';
 import type { LocalRawFile } from './utils/validation/preflightChecker';
 import type { HeaderLintResult } from './utils/validation/headerLinter';
-import { DeviceCatalogPage } from './components/DeviceCatalogPage';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
 import type { GlobalSearchItem } from './utils/globalSearchIndex';
-import type { IngestedBundle } from './utils/validation/bundleIngestor';
-import {
-  getValidationTabBadge,
-  reconcileCaptureBundle,
-} from './utils/validation/captureReconciler';
+
+const ReportPage = lazy(() =>
+  import('./components/ReportPage').then((m) => ({ default: m.ReportPage })),
+);
+const RawOutputPage = lazy(() =>
+  import('./components/RawOutputPage').then((m) => ({ default: m.RawOutputPage })),
+);
+const ArchitecturePage = lazy(() =>
+  import('./components/ArchitecturePage').then((m) => ({ default: m.ArchitecturePage })),
+);
+const ScriptsPage = lazy(() =>
+  import('./components/ScriptsPage').then((m) => ({ default: m.ScriptsPage })),
+);
+const ValidatePage = lazy(() =>
+  import('./components/ValidatePage').then((m) => ({ default: m.ValidatePage })),
+);
+const DeviceCatalogPage = lazy(() =>
+  import('./components/DeviceCatalogPage').then((m) => ({
+    default: m.DeviceCatalogPage,
+  })),
+);
+
+function PageLoadingFallback({ label = 'Loading view…' }: { label?: string }) {
+  return (
+    <div className="wb-card flex flex-col items-center justify-center rounded-xl border border-slate-200/90 px-6 py-16 text-center dark:border-slate-800/90">
+      <Loader2 className="h-6 w-6 animate-spin text-indigo-600 dark:text-indigo-400" />
+      <p className="mt-3 text-xs font-semibold text-slate-700 dark:text-slate-200">
+        {label}
+      </p>
+    </div>
+  );
+}
+
+const EMPTY_SCOPE_STATE: ScopeSelectionState = {
+  activePurpose: 'least_core',
+  selectedEndpointIds: new Set<string>(),
+  selectedSheetNames: new Set<string>(),
+  selectedHeaderIds: new Set<string>(),
+  includeExtendedFields: false,
+};
 
 export type PageId =
-  | 'scope'
   | 'requirements'
+  | 'scope'
   | 'report'
-  | 'commands'
   | 'raw'
   | 'architecture'
   | 'scripts'
   | 'validate';
 
 const PAGES: { id: PageId; label: string }[] = [
-  { id: 'scope', label: 'API & Scope' },
   { id: 'requirements', label: 'Requirements' },
+  { id: 'scope', label: 'Scope & APIs' },
   { id: 'report', label: 'Report' },
-  { id: 'commands', label: 'Commands / APIs' },
   { id: 'raw', label: 'Raw Output' },
   { id: 'architecture', label: 'Architecture' },
   { id: 'scripts', label: 'Scripts / Runbook' },
@@ -108,16 +142,73 @@ export function App() {
     }
   }, [darkMode]);
 
-  const initialBlueprint = BLUEPRINTS[0];
+  const initialSummary = BLUEPRINT_SUMMARIES[0];
   const defaultTierId =
-    initialBlueprint.hardwareTiers.find((t) => t.id === 'fa-x')?.id ??
-    initialBlueprint.hardwareTiers[0].id;
+    initialSummary.hardwareTiers.find((t) => t.id === 'fa-x')?.id ??
+    initialSummary.hardwareTiers[0].id;
 
-  const [stage, setStage] = useState<'wizard' | 'blueprint' | 'catalog' | 'validate'>('wizard');
-  const [prevStage, setPrevStage] = useState<'wizard' | 'blueprint'>('wizard');
+  const initialHashState = useMemo(() => {
+    if (typeof window === 'undefined' || !window.location.hash) return null;
+    const raw = window.location.hash.replace(/^#\/?\??/, '').trim();
+    if (!raw || !raw.includes('=')) return null;
+    const params = new URLSearchParams(raw);
+    const s = params.get('stage');
+    if (s !== 'wizard' && s !== 'blueprint' && s !== 'catalog' && s !== 'validate') {
+      return null;
+    }
+    if (s !== 'blueprint') return { stage: s as 'wizard' | 'catalog' | 'validate' };
+    const devId = params.get('device');
+    const summary = devId ? BLUEPRINT_SUMMARIES.find((b) => b.id === devId) : undefined;
+    if (!summary) return { stage: 'wizard' as const };
+    const tierParam = params.get('tier');
+    const verParam = params.get('version');
+    const methodParam = params.get('method') as CollectionMethodId | null;
+    const rawTabParam = params.get('tab');
+    const normalizedTabParam =
+      rawTabParam === 'commands' || rawTabParam === 'api-scope'
+        ? 'scope'
+        : rawTabParam;
+    const tabParam = normalizedTabParam as PageId | null;
+    const sheetParam = params.get('sheet');
+    return {
+      stage: 'blueprint' as const,
+      summary,
+      tierId:
+        tierParam && summary.hardwareTiers.some((t) => t.id === tierParam)
+          ? tierParam
+          : summary.hardwareTiers[0]?.id ?? defaultTierId,
+      versionId:
+        verParam && summary.versions.some((v) => v.id === verParam)
+          ? verParam
+          : summary.versions[0]?.id ?? '',
+      method:
+        methodParam && summary.collectionMethods.some((m) => m.id === methodParam)
+          ? methodParam
+          : summary.collectionMethods[0]?.id ?? 'rest_v2',
+      tab:
+        tabParam && PAGES.some((p) => p.id === tabParam)
+          ? tabParam
+          : ('requirements' as PageId),
+      sheet:
+        sheetParam && summary.reportTabNames.includes(sheetParam)
+          ? sheetParam
+          : summary.defaultReportTab,
+    };
+  }, [defaultTierId]);
+
+  const [stage, setStage] = useState<'wizard' | 'blueprint' | 'catalog' | 'validate'>(
+    () => initialHashState?.stage ?? 'wizard',
+  );
+  const [prevStage, setPrevStage] = useState<'wizard' | 'blueprint'>(() =>
+    initialHashState?.stage === 'blueprint' ? 'blueprint' : 'wizard',
+  );
   const [wizardStep, setWizardStep] = useState<number>(1);
-  const [wizardCompletedOnce, setWizardCompletedOnce] = useState<boolean>(false);
-  const [activePage, setActivePage] = useState<PageId>('requirements');
+  const [wizardCompletedOnce, setWizardCompletedOnce] = useState<boolean>(
+    () => initialHashState?.stage === 'blueprint',
+  );
+  const [activePage, setActivePage] = useState<PageId>(() =>
+    initialHashState?.stage === 'blueprint' ? initialHashState.tab : 'requirements',
+  );
   const [paletteOpen, setPaletteOpen] = useState<boolean>(false);
   const [deviceRequests, setDeviceRequests] = useState<DeviceRequestItem[]>(() =>
     readDeviceRequests(),
@@ -139,24 +230,47 @@ export function App() {
     writeDeviceRequests(deviceRequests);
   }, [deviceRequests]);
 
-  const [selection, setSelection] = useState<SelectionState>({
-    domainId: 'storage_san',
-    useCase: 'pre_migration',
-    deviceId: initialBlueprint.id,
-    tierId: defaultTierId,
-    versionId: initialBlueprint.versions[0].id,
-    method: 'rest_v2',
-    reportMode: 'detailed',
+  const [selection, setSelection] = useState<SelectionState>(() => {
+    if (initialHashState?.stage === 'blueprint') {
+      return {
+        domainId: initialHashState.summary.domainId,
+        useCase: 'pre_migration',
+        deviceId: initialHashState.summary.id,
+        tierId: initialHashState.tierId,
+        versionId: initialHashState.versionId,
+        method: initialHashState.method,
+        reportMode: 'detailed',
+      };
+    }
+    return {
+      domainId: 'storage_san',
+      useCase: 'pre_migration',
+      deviceId: initialSummary.id,
+      tierId: defaultTierId,
+      versionId: initialSummary.versions[0].id,
+      method: 'rest_v2',
+      reportMode: 'detailed',
+    };
   });
 
-  const [scopeState, setScopeState] = useState<ScopeSelectionState>(() =>
-    buildInitialScopeState(
-      initialBlueprint,
-      initialBlueprint.versions[0].id,
-      'rest_v2',
-    ),
+  const activeSummary = useMemo(
+    () => getBlueprintSummaryById(selection.deviceId),
+    [selection.deviceId],
   );
-  const [activeReportSheet, setActiveReportSheet] = useState<string>('Systeminfo');
+
+  const [loadedBlueprint, setLoadedBlueprint] = useState<DeviceBlueprint | null>(() =>
+    getCachedBlueprintById(selection.deviceId) ?? null,
+  );
+  const [blueprintLoadError, setBlueprintLoadError] = useState<string | null>(null);
+  const [blueprintReloadNonce, setBlueprintReloadNonce] = useState<number>(0);
+  const loadSeqRef = useRef<number>(0);
+
+  const [scopeState, setScopeState] = useState<ScopeSelectionState>(EMPTY_SCOPE_STATE);
+  const [activeReportSheet, setActiveReportSheet] = useState<string>(() =>
+    initialHashState?.stage === 'blueprint'
+      ? initialHashState.sheet
+      : initialSummary.defaultReportTab || 'Systeminfo',
+  );
   const [deepLinkRawFileName, setDeepLinkRawFileName] = useState<string | null>(null);
   const [deepLinkRawHighlight, setDeepLinkRawHighlight] = useState<string | null>(null);
   const [deepLinkCommandId, setDeepLinkCommandId] = useState<string | null>(null);
@@ -167,10 +281,6 @@ export function App() {
   } | null>(null);
   const [catalogSearchQuery, setCatalogSearchQuery] = useState<string | null>(null);
   const pendingDeepLinkRef = useRef<GlobalSearchItem | null>(null);
-  const [validationBundle, setValidationBundle] = useState<IngestedBundle | null>(null);
-  const [validationReconcileMode, setValidationReconcileMode] = useState<
-    'active_scope' | 'full_catalog'
-  >('active_scope');
   // 100% transient in-RAM local Validate workbench state (NEVER persisted to localStorage)
   const [localValidateFiles, setLocalValidateFiles] = useState<LocalRawFile[]>([]);
   const [localLintResult, setLocalLintResult] = useState<HeaderLintResult | null>(null);
@@ -179,18 +289,40 @@ export function App() {
     buffer: ArrayBuffer;
   } | null>(null);
 
-  const blueprint = useMemo(
-    () => getBlueprintById(selection.deviceId),
-    [selection.deviceId],
-  );
-
-  // Clear loaded local validation bundle cleanly whenever the user switches to a different Device
+  // Lazy-load the active device blueprint ONLY when entering blueprint stage (cancelling stale loads)
   useEffect(() => {
-    setValidationBundle(null);
-  }, [blueprint.id]);
+    if (stage !== 'blueprint') return;
+    const cached = getCachedBlueprintById(selection.deviceId);
+    if (cached) {
+      setLoadedBlueprint(cached);
+      setBlueprintLoadError(null);
+      return;
+    }
 
-  // Reset unified scope cleanly whenever Device, Version Track, or Collection Method changes
+    const seq = ++loadSeqRef.current;
+    setBlueprintLoadError(null);
+    loadBlueprintById(selection.deviceId)
+      .then((bp) => {
+        if (loadSeqRef.current !== seq) return;
+        setLoadedBlueprint(bp);
+      })
+      .catch((err) => {
+        if (loadSeqRef.current !== seq) return;
+        setBlueprintLoadError(
+          err instanceof Error ? err.message : 'Failed to load device blueprint.',
+        );
+      });
+  }, [stage, selection.deviceId, blueprintReloadNonce]);
+
+  const blueprint =
+    loadedBlueprint && loadedBlueprint.id === selection.deviceId
+      ? loadedBlueprint
+      : null;
+
+  // Reset unified scope cleanly whenever loaded Blueprint, Version Track, or Collection Method changes.
+  // Guard #2: Deferred Ctrl+K deep-link highlights are activated ONLY here once the target blueprint has resolved.
   useEffect(() => {
+    if (!blueprint) return;
     let nextScope = buildInitialScopeState(
       blueprint,
       selection.versionId,
@@ -244,11 +376,37 @@ export function App() {
       setActiveReportSheet(
         pending.target.sheetName ?? blueprint.reportTabs[0]?.reportName ?? '',
       );
+      setDeepLinkCommandId(
+        pending.category === 'api' ? (pending.target.commandId ?? null) : null,
+      );
+      setDeepLinkRawFileName(
+        pending.category === 'json' ? (pending.target.fileName ?? null) : null,
+      );
+      setDeepLinkRawHighlight(
+        pending.category === 'json'
+          ? (pending.target.leafKey ?? pending.target.textLine ?? null)
+          : null,
+      );
+      setDeepLinkHeaderId(
+        pending.category === 'header' ? (pending.target.headerId ?? null) : null,
+      );
+      setDeepLinkRequirement(
+        pending.category === 'requirement'
+          ? {
+              section: pending.target.requirementSection ?? 'prereqs',
+              term: pending.target.requirementTerm,
+            }
+          : null,
+      );
       return;
     }
 
     setScopeState(nextScope);
-    setActiveReportSheet(blueprint.reportTabs[0]?.reportName ?? '');
+    setActiveReportSheet((prev) =>
+      blueprint.reportTabs.some((t) => t.reportName === prev)
+        ? prev
+        : (blueprint.reportTabs[0]?.reportName ?? ''),
+    );
     setDeepLinkRawFileName(null);
     setDeepLinkRawHighlight(null);
     setDeepLinkCommandId(null);
@@ -258,58 +416,63 @@ export function App() {
 
   const view = useMemo(
     () =>
-      resolveBlueprintView(blueprint, selection, {
-        enabledSheets: scopeState.selectedSheetNames,
-        selectedHeaderIds: scopeState.selectedHeaderIds,
-        scopeState,
-      }),
+      blueprint
+        ? resolveBlueprintView(blueprint, selection, {
+            enabledSheets: scopeState.selectedSheetNames,
+            selectedHeaderIds: scopeState.selectedHeaderIds,
+            scopeState,
+          })
+        : null,
     [blueprint, selection, scopeState],
-  );
-
-  const validationReconcile = useMemo(() => {
-    if (!validationBundle) return null;
-    return reconcileCaptureBundle(validationBundle, view, validationReconcileMode);
-  }, [validationBundle, view, validationReconcileMode]);
-
-  const validationBadge = useMemo(
-    () => getValidationTabBadge(validationReconcile),
-    [validationReconcile],
   );
 
   useEffect(() => {
     if (
+      view &&
       view.reportTabs.length > 0 &&
       !view.activeTabNames.has(activeReportSheet)
     ) {
       setActiveReportSheet(view.reportTabs[0].spec.reportName);
     }
-  }, [view.activeTabNames, view.reportTabs, activeReportSheet]);
+  }, [view, activeReportSheet]);
 
-  const clearUrlHash = () => {
+  // Persist lightweight URL hash so refreshing (F5) restores the exact stage/device/tab
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams();
+    params.set('stage', stage);
+    if (stage === 'blueprint') {
+      params.set('device', selection.deviceId);
+      if (selection.tierId) params.set('tier', selection.tierId);
+      params.set('version', selection.versionId);
+      params.set('method', selection.method);
+      params.set('tab', activePage);
+      if (activePage === 'report' && activeReportSheet) {
+        params.set('sheet', activeReportSheet);
+      }
+    }
+    const nextHash = `#${params.toString()}`;
     try {
       if (
-        typeof window !== 'undefined' &&
-        window.location &&
-        window.location.hash &&
+        window.location.hash !== nextHash &&
         typeof window.history?.replaceState === 'function'
       ) {
-        window.history.replaceState(
-          null,
-          '',
-          window.location.pathname + window.location.search,
-        );
+        window.history.replaceState(null, '', nextHash);
       }
     } catch {
-      // ignore restricted history contexts (e.g. opaque/sandboxed origins)
+      // ignore restricted history contexts
     }
-  };
-
-  useEffect(() => {
-    clearUrlHash();
-  }, [stage, activePage, wizardStep]);
+  }, [
+    stage,
+    selection.deviceId,
+    selection.tierId,
+    selection.versionId,
+    selection.method,
+    activePage,
+    activeReportSheet,
+  ]);
 
   const scrollTop = () => {
-    clearUrlHash();
     if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
       window.scrollTo(0, 0);
     }
@@ -335,9 +498,9 @@ export function App() {
     setSelection({
       domainId: 'storage_san',
       useCase: 'pre_migration',
-      deviceId: initialBlueprint.id,
+      deviceId: initialSummary.id,
       tierId: defaultTierId,
-      versionId: initialBlueprint.versions[0].id,
+      versionId: initialSummary.versions[0].id,
       method: 'rest_v2',
       reportMode: 'detailed',
     });
@@ -374,7 +537,7 @@ export function App() {
   };
 
   const handleOpenBlueprintFromCatalog = (blueprintId: string) => {
-    const targetBp = getBlueprintById(blueprintId);
+    const targetBp = getBlueprintSummaryById(blueprintId);
     const nextTierId = targetBp.hardwareTiers[0]?.id ?? '';
     const nextVersion = targetBp.versions[0];
     const nextVersionId = nextVersion?.id ?? '';
@@ -419,6 +582,7 @@ export function App() {
   };
 
   const handleApplyPurpose = (purpose: CollectionPurpose) => {
+    if (!blueprint) return;
     setScopeState((prev) =>
       applyPurposeGoals(
         blueprint,
@@ -431,6 +595,7 @@ export function App() {
   };
 
   const handleToggleGoal = (purpose: CollectionPurpose) => {
+    if (!blueprint) return;
     setScopeState((prev) => {
       const current =
         prev.activeGoals && prev.activeGoals.length > 0
@@ -463,6 +628,7 @@ export function App() {
   };
 
   const handleToggleStrictLeastPrivilege = (strict: boolean) => {
+    if (!blueprint) return;
     setScopeState((prev) => {
       const goals = prev.activeGoals ?? (prev.activePurpose === 'custom' ? [] : [prev.activePurpose]);
       if (prev.activePurpose === 'custom' && goals.length === 0) {
@@ -498,6 +664,7 @@ export function App() {
   };
 
   const handleAddGapEndpoints = (endpointIds: string[]) => {
+    if (!blueprint) return;
     setScopeState((prev) =>
       setEndpointsInScope(
         prev,
@@ -511,6 +678,7 @@ export function App() {
   };
 
   const handleToggleEndpoint = (endpointId: string) => {
+    if (!blueprint) return;
     setScopeState((prev) =>
       toggleEndpointInScope(
         prev,
@@ -523,6 +691,7 @@ export function App() {
   };
 
   const handleSetEndpoints = (endpointIds: string[], checked: boolean) => {
+    if (!blueprint) return;
     setScopeState((prev) =>
       setEndpointsInScope(
         prev,
@@ -536,6 +705,7 @@ export function App() {
   };
 
   const handleResetToLeastPrivilege = () => {
+    if (!blueprint) return;
     setScopeState((prev) =>
       resetScopeToLeastPrivilege(
         prev,
@@ -547,10 +717,12 @@ export function App() {
   };
 
   const handleToggleIncludeExtendedFields = (enabled: boolean) => {
+    if (!blueprint) return;
     setScopeState((prev) => setIncludeExtendedFieldsInScope(prev, blueprint, enabled));
   };
 
   const handleToggleCustomSheet = (sheetName: string) => {
+    if (!blueprint) return;
     setScopeState((prev) =>
       toggleSheetInScope(
         prev,
@@ -563,6 +735,7 @@ export function App() {
   };
 
   const handleEnableSheetInScope = (sheetName: string) => {
+    if (!blueprint) return;
     setScopeState((prev) =>
       toggleSheetInScope(
         prev,
@@ -588,6 +761,7 @@ export function App() {
   };
 
   const handleSyncScopeToBaseline = () => {
+    if (!blueprint) return;
     setScopeState(
       syncScopeToBaseline(blueprint, selection.versionId, selection.method),
     );
@@ -598,6 +772,7 @@ export function App() {
       handleEnableSheetInScope(sheetName);
     }
     if (
+      view &&
       !view.activeTabNames.has(sheetName) &&
       (selection.reportMode === 'general' || selection.reportMode === 'baseline')
     ) {
@@ -609,13 +784,45 @@ export function App() {
 
   const handleJumpToRawSample = (fileName: string) => {
     // Ensure the endpoint backing this file is enabled so it shows up in Raw Output
-    const backing = view.allMethodDataCommands.find((c) => c.targetFileName === fileName);
+    const backing = view?.allMethodDataCommands.find((c) => c.targetFileName === fileName);
     if (backing && !scopeState.selectedEndpointIds.has(backing.id)) {
       handleSetEndpoints([backing.id], true);
     }
     setDeepLinkRawFileName(fileName);
     setDeepLinkRawHighlight(null);
     navigateToPage('raw');
+  };
+
+  const handleJumpToScopeCommand = (commandId: string) => {
+    setDeepLinkCommandId(commandId);
+    navigateToPage('scope');
+  };
+
+  const handleOpenDeviceReportFromValidate = (deviceId: string, sheetName: string) => {
+    const targetSummary = getBlueprintSummaryById(deviceId);
+    const nextTierId = targetSummary.hardwareTiers[0]?.id ?? '';
+    const nextVersion = targetSummary.versions[0];
+    const nextVersionId = nextVersion?.id ?? '';
+    const preferredMethod =
+      targetSummary.collectionMethods.find(
+        (m) => nextVersion?.methodSupport?.[m.id]?.status === 'preferred',
+      )?.id ??
+      targetSummary.collectionMethods[0]?.id ??
+      'rest_v2';
+    setSelection((prev) => ({
+      ...prev,
+      domainId: targetSummary.domainId,
+      deviceId: targetSummary.id,
+      tierId: nextTierId,
+      versionId: nextVersionId,
+      method: preferredMethod,
+      reportMode: 'detailed',
+    }));
+    setActiveReportSheet(sheetName);
+    setWizardCompletedOnce(true);
+    setStage('blueprint');
+    setActivePage('report');
+    scrollTop();
   };
 
   const handleSelectGlobalSearchResult = (item: GlobalSearchItem) => {
@@ -632,31 +839,31 @@ export function App() {
       return;
     }
 
-    const targetBp = getBlueprintById(item.deviceId);
-    const sameDevice = targetBp.id === blueprint.id;
+    const targetSummary = getBlueprintSummaryById(item.deviceId);
+    const sameLoadedDevice = Boolean(blueprint && blueprint.id === targetSummary.id);
 
     // Pick target method (prefer hit's methodId if valid on target blueprint)
     const validTargetMethod =
       item.methodId &&
-      targetBp.collectionMethods.some((m) => m.id === item.methodId)
+      targetSummary.collectionMethods.some((m) => m.id === item.methodId)
         ? item.methodId
-        : sameDevice
+        : sameLoadedDevice
           ? selection.method
-          : targetBp.collectionMethods[0]?.id ?? selection.method;
+          : targetSummary.collectionMethods[0]?.id ?? selection.method;
 
-    const targetTierId = sameDevice
+    const targetTierId = sameLoadedDevice
       ? selection.tierId
-      : (targetBp.hardwareTiers.find((t) => t.id === 'fa-x' || t.id === 'ps-gen2-t')?.id ??
-        targetBp.hardwareTiers[0].id);
+      : (targetSummary.hardwareTiers.find((t) => t.id === 'fa-x' || t.id === 'ps-gen2-t')?.id ??
+        targetSummary.hardwareTiers[0].id);
 
-    const targetVersionId = sameDevice
+    const targetVersionId = sameLoadedDevice
       ? selection.versionId
-      : (targetBp.versions.find(
+      : (targetSummary.versions.find(
           (v) => v.methodSupport[validTargetMethod]?.status !== 'unsupported',
-        )?.id ?? targetBp.versions[0].id);
+        )?.id ?? targetSummary.versions[0].id);
 
     const needsContextSwitch =
-      !sameDevice ||
+      !sameLoadedDevice ||
       validTargetMethod !== selection.method ||
       targetVersionId !== selection.versionId;
 
@@ -668,40 +875,45 @@ export function App() {
 
     const nextReportMode: ReportMode = needsDetailedMode
       ? 'detailed'
-      : sameDevice
+      : sameLoadedDevice
         ? selection.reportMode
         : 'detailed';
 
-    // Set transient highlight targets for the destination page
-    setDeepLinkCommandId(item.category === 'api' ? (item.target.commandId ?? null) : null);
-    setDeepLinkRawFileName(item.category === 'json' ? (item.target.fileName ?? null) : null);
-    setDeepLinkRawHighlight(
-      item.category === 'json'
-        ? (item.target.leafKey ?? item.target.textLine ?? null)
-        : null,
-    );
-    setDeepLinkHeaderId(item.category === 'header' ? (item.target.headerId ?? null) : null);
-    setDeepLinkRequirement(
-      item.category === 'requirement'
-        ? {
-            section: item.target.requirementSection ?? 'prereqs',
-            term: item.target.requirementTerm,
-          }
-        : null,
-    );
-
-    if (needsContextSwitch) {
+    if (needsContextSwitch || !blueprint) {
+      // Guard #2: Defer setting highlight state until loadBlueprintById() resolves so 2s timers never expire mid-load
       pendingDeepLinkRef.current = item;
+      setDeepLinkCommandId(null);
+      setDeepLinkRawFileName(null);
+      setDeepLinkRawHighlight(null);
+      setDeepLinkHeaderId(null);
+      setDeepLinkRequirement(null);
       setSelection({
-        domainId: targetBp.domainId,
+        domainId: targetSummary.domainId,
         useCase: selection.useCase,
-        deviceId: targetBp.id,
+        deviceId: targetSummary.id,
         tierId: targetTierId,
         versionId: targetVersionId,
         method: validTargetMethod,
         reportMode: nextReportMode,
       });
     } else {
+      // Target blueprint is already loaded and active: apply highlights & scope immediately
+      setDeepLinkCommandId(item.category === 'api' ? (item.target.commandId ?? null) : null);
+      setDeepLinkRawFileName(item.category === 'json' ? (item.target.fileName ?? null) : null);
+      setDeepLinkRawHighlight(
+        item.category === 'json'
+          ? (item.target.leafKey ?? item.target.textLine ?? null)
+          : null,
+      );
+      setDeepLinkHeaderId(item.category === 'header' ? (item.target.headerId ?? null) : null);
+      setDeepLinkRequirement(
+        item.category === 'requirement'
+          ? {
+              section: item.target.requirementSection ?? 'prereqs',
+              term: item.target.requirementTerm,
+            }
+          : null,
+      );
       if (needsDetailedMode && selection.reportMode !== 'detailed') {
         setSelection((prev) => ({ ...prev, reportMode: 'detailed' }));
       }
@@ -709,20 +921,20 @@ export function App() {
         setScopeState((prev) => {
           let updated = setIncludeExtendedFieldsInScope(
             prev,
-            targetBp,
+            blueprint,
             true,
           );
           const idsToEnable: string[] = [];
           if (item.target.commandId) idsToEnable.push(item.target.commandId);
           if (item.target.fileName) {
-            for (const mc of getMethodDataCommands(targetBp, validTargetMethod)) {
+            for (const mc of getMethodDataCommands(blueprint, validTargetMethod)) {
               if (mc.targetFileName === item.target.fileName) idsToEnable.push(mc.id);
             }
           }
           if (idsToEnable.length > 0) {
             updated = setEndpointsInScope(
               updated,
-              targetBp,
+              blueprint,
               targetVersionId,
               validTargetMethod,
               idsToEnable,
@@ -732,7 +944,7 @@ export function App() {
           if (item.target.sheetName && !updated.selectedSheetNames.has(item.target.sheetName)) {
             updated = toggleSheetInScope(
               updated,
-              targetBp,
+              blueprint,
               targetVersionId,
               validTargetMethod,
               item.target.sheetName,
@@ -749,7 +961,7 @@ export function App() {
 
     const destinationPage: PageId =
       item.category === 'api'
-        ? 'commands'
+        ? 'scope'
         : item.category === 'json'
           ? 'raw'
           : item.category === 'header'
@@ -781,17 +993,26 @@ export function App() {
 
   const activeDomain =
     DOMAINS.find((d) => d.id === selection.domainId) ?? DOMAINS[0];
-  const brandLabel = getBrandDisplayName(blueprint);
-  const modelLabel = getDeviceModelDisplay(blueprint, view.tier);
+  const activeTierSummary =
+    activeSummary.hardwareTiers.find((t) => t.id === selection.tierId) ??
+    activeSummary.hardwareTiers[0];
+  const activeVersionSummary =
+    activeSummary.versions.find((v) => v.id === selection.versionId) ??
+    activeSummary.versions[0];
+  const activeMethodSummary =
+    activeSummary.collectionMethods.find((m) => m.id === selection.method) ??
+    activeSummary.collectionMethods[0];
+  const brandLabel = getBrandDisplayName(activeSummary);
+  const modelLabel = getDeviceModelDisplay(activeSummary, activeTierSummary);
   const pathSegments: { step: number; label: string }[] = [
     { step: 1, label: activeDomain.shortLabel },
     { step: 2, label: brandLabel },
     { step: 3, label: modelLabel },
-    { step: 4, label: view.version.shortLabel },
-    { step: 5, label: view.methodMeta.shortLabel },
+    { step: 4, label: view?.version.shortLabel ?? activeVersionSummary?.shortLabel ?? '' },
+    { step: 5, label: view?.methodMeta.shortLabel ?? activeMethodSummary?.shortLabel ?? '' },
   ];
 
-  const isManualRunbook = view.methodMeta.scriptConfig.mode === 'manual-runbook';
+  const isManualRunbook = view ? view.methodMeta.scriptConfig.mode === 'manual-runbook' : false;
   const getPageLabel = (page: { id: PageId; label: string }) =>
     page.id === 'scripts' ? (isManualRunbook ? 'Runbook' : 'Scripts') : page.label;
 
@@ -851,7 +1072,7 @@ export function App() {
               className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-200/80 bg-emerald-50/80 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-emerald-700 transition-colors hover:bg-emerald-100/80 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-950 cursor-pointer"
             >
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              <span>{BLUEPRINTS.length} Live</span>
+              <span>{BLUEPRINT_SUMMARIES.length} Live</span>
             </button>
           </div>
 
@@ -994,29 +1215,19 @@ export function App() {
             {PAGES.map((page) => {
               const isActive = activePage === page.id;
               let badge: string | null = null;
-              if (page.id === 'scope') {
+              if (view && page.id === 'scope') {
                 badge = `${view.activePermissions.selectedCount}/${view.activePermissions.totalCount}`;
               }
               if (page.id === 'report') badge = modeBadgeLabel;
-              if (page.id === 'commands') {
-                badge = `${view.activePermissions.selectedCount}/${view.activePermissions.totalCount}`;
-              }
-              if (page.id === 'raw') badge = String(view.syntheticFiles.length);
-              if (page.id === 'scripts') badge = scriptsBadgeLabel;
-              if (page.id === 'validate' && validationBadge) {
-                badge = validationBadge.label;
+              if (view && page.id === 'raw') badge = String(view.syntheticFiles.length);
+              if (view && page.id === 'scripts') badge = scriptsBadgeLabel;
+              if (page.id === 'validate' && localValidateFiles.length > 0) {
+                badge = String(localValidateFiles.length);
               }
 
-              const badgeToneClass =
-                page.id === 'validate' && validationBadge
-                  ? validationBadge.tone === 'emerald'
-                    ? 'bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 dark:bg-emerald-950/70 dark:text-emerald-300 dark:ring-emerald-800/60'
-                    : validationBadge.tone === 'amber'
-                      ? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200/80 dark:bg-amber-950/70 dark:text-amber-300 dark:ring-amber-800/60'
-                      : 'bg-rose-50 text-rose-700 ring-1 ring-rose-200/80 dark:bg-rose-950/70 dark:text-rose-300 dark:ring-rose-800/60'
-                  : isActive
-                    ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/80 dark:bg-indigo-950/80 dark:text-indigo-300 dark:ring-indigo-800/70'
-                    : 'bg-slate-100/90 text-slate-500 dark:bg-slate-800/80 dark:text-slate-400';
+              const badgeToneClass = isActive
+                ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/80 dark:bg-indigo-950/80 dark:text-indigo-300 dark:ring-indigo-800/70'
+                : 'bg-slate-100/90 text-slate-500 dark:bg-slate-800/80 dark:text-slate-400';
 
               return (
                 <button
@@ -1055,36 +1266,47 @@ export function App() {
       {/* Stage 1: Guided 5-Step Wizard OR Stage 2: Blueprint Page OR Stage 3: Device Catalog OR Stage 4: Local Validate Workbench */}
       {stage === 'validate' ? (
         <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
-          <LocalValidateWorkbench
-            files={localValidateFiles}
-            onSetFiles={setLocalValidateFiles}
-            lintResult={localLintResult}
-            onSetLintResult={setLocalLintResult}
-            lintWorkbookBuffer={localLintWbBuffer}
-            onSetLintWorkbookBuffer={setLocalLintWbBuffer}
-            backLabel={prevStage === 'blueprint' ? 'Back to Blueprint' : 'Back to Wizard'}
-            onBack={handleBackFromValidateWorkbench}
-          />
+          <Suspense fallback={<PageLoadingFallback label="Loading Validate Workbench…" />}>
+            <ValidatePage
+              view={null}
+              backLabel={prevStage === 'blueprint' ? 'Back to Blueprint' : 'Back to Wizard'}
+              onBack={handleBackFromValidateWorkbench}
+              onOpenDeviceReport={handleOpenDeviceReportFromValidate}
+              localFiles={localValidateFiles}
+              onSetLocalFiles={setLocalValidateFiles}
+              localLintResult={localLintResult}
+              onSetLocalLintResult={setLocalLintResult}
+              localLintWbBuffer={localLintWbBuffer}
+              onSetLocalLintWbBuffer={setLocalLintWbBuffer}
+            />
+          </Suspense>
         </main>
       ) : stage === 'catalog' ? (
-        <DeviceCatalogPage
-          blueprints={BLUEPRINTS}
-          backLabel={prevStage === 'blueprint' ? 'Back to Blueprint' : 'Back to Wizard'}
-          requests={deviceRequests}
-          initialSearchQuery={catalogSearchQuery}
-          onConsumeInitialSearch={() => setCatalogSearchQuery(null)}
-          onBack={handleBackFromCatalog}
-          onOpenBlueprint={handleOpenBlueprintFromCatalog}
-          onUpsertRequest={handleUpsertDeviceRequest}
-          onDeleteRequest={handleDeleteDeviceRequest}
-          onClearRequests={handleClearDeviceRequests}
-        />
+        <Suspense
+          fallback={
+            <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
+              <PageLoadingFallback label="Loading Device Catalog…" />
+            </main>
+          }
+        >
+          <DeviceCatalogPage
+            backLabel={prevStage === 'blueprint' ? 'Back to Blueprint' : 'Back to Wizard'}
+            requests={deviceRequests}
+            initialSearchQuery={catalogSearchQuery}
+            onConsumeInitialSearch={() => setCatalogSearchQuery(null)}
+            onBack={handleBackFromCatalog}
+            onOpenBlueprint={handleOpenBlueprintFromCatalog}
+            onUpsertRequest={handleUpsertDeviceRequest}
+            onDeleteRequest={handleDeleteDeviceRequest}
+            onClearRequests={handleClearDeviceRequests}
+          />
+        </Suspense>
       ) : stage === 'wizard' ? (
         <WizardView
           step={wizardStep}
           selection={selection}
-          blueprint={blueprint}
-          allBlueprints={BLUEPRINTS}
+          blueprint={activeSummary}
+          allBlueprints={BLUEPRINT_SUMMARIES}
           allStepsUnlocked={wizardCompletedOnce}
           onStepChange={setWizardStep}
           onChangeSelection={handleSelectionChange}
@@ -1093,13 +1315,41 @@ export function App() {
           onOpenCatalog={handleOpenCatalog}
           onOpenQuickSearch={() => setPaletteOpen(true)}
         />
+      ) : !view ? (
+        <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
+          {blueprintLoadError ? (
+            <div className="wb-card flex flex-col items-center justify-center rounded-xl border border-rose-200 px-6 py-16 text-center space-y-3 dark:border-rose-900/70">
+              <AlertTriangle className="h-6 w-6 text-rose-500" />
+              <p className="text-sm font-semibold text-rose-700 dark:text-rose-300">
+                Could not load {brandLabel} {activeSummary.deviceFamily}
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {blueprintLoadError}
+              </p>
+              <button
+                type="button"
+                onClick={() => setBlueprintReloadNonce((n) => n + 1)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>Retry</span>
+              </button>
+            </div>
+          ) : (
+            <PageLoadingFallback
+              label={`Loading ${brandLabel} ${activeSummary.deviceFamily} blueprint…`}
+            />
+          )}
+        </main>
       ) : (
         <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
           {activePage === 'scope' && (
-            <ApiScopePage
+            <ScopeAndApisPage
               view={view}
               selection={selection}
               scopeState={scopeState}
+              highlightCommandId={deepLinkCommandId}
+              onConsumeHighlight={() => setDeepLinkCommandId(null)}
               onApplyPurpose={handleApplyPurpose}
               onToggleGoal={handleToggleGoal}
               onToggleStrictLeastPrivilege={handleToggleStrictLeastPrivilege}
@@ -1109,9 +1359,10 @@ export function App() {
               onSetEndpoints={handleSetEndpoints}
               onToggleIncludeExtendedFields={handleToggleIncludeExtendedFields}
               onResetToLeastPrivilege={handleResetToLeastPrivilege}
+              onSyncScopeToBaseline={handleSyncScopeToBaseline}
               onViewRequirements={() => navigateToPage('requirements')}
               onViewRawSample={handleJumpToRawSample}
-              onViewInReport={handleJumpToReportSheet}
+              onViewReportSheet={handleJumpToReportSheet}
             />
           )}
 
@@ -1128,90 +1379,83 @@ export function App() {
           )}
 
           {activePage === 'report' && (
-            <ReportPage
-              view={view}
-              selection={selection}
-              activeSheet={activeReportSheet}
-              customEnabledSheets={scopeState.selectedSheetNames}
-              customSelectedHeaderIds={scopeState.selectedHeaderIds}
-              includeExtendedFields={scopeState.includeExtendedFields}
-              highlightHeaderId={deepLinkHeaderId}
-              onConsumeHighlightHeader={() => setDeepLinkHeaderId(null)}
-              onSelectSheet={setActiveReportSheet}
-              onChangeReportMode={handleChangeReportMode}
-              onToggleCustomSheet={handleToggleCustomSheet}
-              onEnableSheetInScope={handleEnableSheetInScope}
-              onToggleCustomHeader={handleToggleCustomHeader}
-              onSetCustomSheetColumns={handleSetCustomSheetColumns}
-              onToggleIncludeExtendedFields={handleToggleIncludeExtendedFields}
-              onSyncScopeToBaseline={handleSyncScopeToBaseline}
-              onRemoveEndpoint={handleToggleEndpoint}
-              onResetToLeastPrivilege={handleResetToLeastPrivilege}
-              onViewRequirements={() => navigateToPage('requirements')}
-            />
-          )}
-
-          {activePage === 'commands' && (
-            <CommandsPage
-              view={view}
-              selection={selection}
-              highlightCommandId={deepLinkCommandId}
-              onConsumeHighlight={() => setDeepLinkCommandId(null)}
-              onSwitchMethod={(method) => handleSelectionChange({ method })}
-              onToggleEndpoint={handleToggleEndpoint}
-              onConfigureScope={() => navigateToPage('scope')}
-              onViewRawSample={handleJumpToRawSample}
-              onViewReportSheet={handleJumpToReportSheet}
-            />
+            <Suspense fallback={<PageLoadingFallback label="Loading Report & Excel Mapping…" />}>
+              <ReportPage
+                view={view}
+                selection={selection}
+                activeSheet={activeReportSheet}
+                customEnabledSheets={scopeState.selectedSheetNames}
+                customSelectedHeaderIds={scopeState.selectedHeaderIds}
+                includeExtendedFields={scopeState.includeExtendedFields}
+                highlightHeaderId={deepLinkHeaderId}
+                onConsumeHighlightHeader={() => setDeepLinkHeaderId(null)}
+                onSelectSheet={setActiveReportSheet}
+                onChangeReportMode={handleChangeReportMode}
+                onToggleCustomSheet={handleToggleCustomSheet}
+                onEnableSheetInScope={handleEnableSheetInScope}
+                onToggleCustomHeader={handleToggleCustomHeader}
+                onSetCustomSheetColumns={handleSetCustomSheetColumns}
+                onToggleIncludeExtendedFields={handleToggleIncludeExtendedFields}
+                onSyncScopeToBaseline={handleSyncScopeToBaseline}
+                onRemoveEndpoint={handleToggleEndpoint}
+                onResetToLeastPrivilege={handleResetToLeastPrivilege}
+                onViewRequirements={() => navigateToPage('requirements')}
+              />
+            </Suspense>
           )}
 
           {activePage === 'raw' && (
-            <RawOutputPage
-              view={view}
-              selection={selection}
-              activeScopeLabel={activeScopeLabel}
-              initialFileName={deepLinkRawFileName}
-              initialHighlightTerm={deepLinkRawHighlight}
-              onConsumeInitialFile={() => {
-                setDeepLinkRawFileName(null);
-                setDeepLinkRawHighlight(null);
-              }}
-            />
+            <Suspense fallback={<PageLoadingFallback label="Loading Raw Output samples…" />}>
+              <RawOutputPage
+                view={view}
+                selection={selection}
+                activeScopeLabel={activeScopeLabel}
+                initialFileName={deepLinkRawFileName}
+                initialHighlightTerm={deepLinkRawHighlight}
+                onConsumeInitialFile={() => {
+                  setDeepLinkRawFileName(null);
+                  setDeepLinkRawHighlight(null);
+                }}
+              />
+            </Suspense>
           )}
 
           {activePage === 'architecture' && (
-            <ArchitecturePage
-              view={view}
-              selection={selection}
-              onJumpToReportSheet={handleJumpToReportSheet}
-            />
+            <Suspense fallback={<PageLoadingFallback label="Loading Architecture diagrams…" />}>
+              <ArchitecturePage
+                view={view}
+                selection={selection}
+                onJumpToReportSheet={handleJumpToReportSheet}
+              />
+            </Suspense>
           )}
 
           {activePage === 'scripts' && (
-            <ScriptsPage
-              view={view}
-              selection={selection}
-              activeScopeLabel={activeScopeLabel}
-            />
+            <Suspense fallback={<PageLoadingFallback label="Loading Collector Scripts…" />}>
+              <ScriptsPage
+                view={view}
+                selection={selection}
+                activeScopeLabel={activeScopeLabel}
+              />
+            </Suspense>
           )}
 
           {activePage === 'validate' && (
-            <ValidatePage
-              view={view}
-              selection={selection}
-              activeScopeLabel={activeScopeLabel}
-              bundle={validationBundle}
-              reconcileMode={validationReconcileMode}
-              onSetBundle={setValidationBundle}
-              onChangeReconcileMode={setValidationReconcileMode}
-              onViewRequirements={() => navigateToPage('requirements')}
-              localFiles={localValidateFiles}
-              onSetLocalFiles={setLocalValidateFiles}
-              localLintResult={localLintResult}
-              onSetLocalLintResult={setLocalLintResult}
-              localLintWbBuffer={localLintWbBuffer}
-              onSetLocalLintWbBuffer={setLocalLintWbBuffer}
-            />
+            <Suspense fallback={<PageLoadingFallback label="Loading Validate Workspace…" />}>
+              <ValidatePage
+                view={view}
+                selection={selection}
+                onJumpToRawFile={handleJumpToRawSample}
+                onJumpToScopeCommand={handleJumpToScopeCommand}
+                onOpenDeviceReport={handleOpenDeviceReportFromValidate}
+                localFiles={localValidateFiles}
+                onSetLocalFiles={setLocalValidateFiles}
+                localLintResult={localLintResult}
+                onSetLocalLintResult={setLocalLintResult}
+                localLintWbBuffer={localLintWbBuffer}
+                onSetLocalLintWbBuffer={setLocalLintWbBuffer}
+              />
+            </Suspense>
           )}
 
           {/* Polished Footer Previous / Next Controls */}
@@ -1250,9 +1494,8 @@ export function App() {
       {/* Global Ctrl+K / Cmd+K Scoped Search Modal */}
       <GlobalSearchModal
         open={paletteOpen}
-        blueprints={BLUEPRINTS}
-        activeDeviceId={stage === 'blueprint' ? blueprint.id : undefined}
-        activeDeviceName={stage === 'blueprint' ? `${brandLabel} ${blueprint.deviceFamily}` : undefined}
+        activeDeviceId={stage === 'blueprint' ? activeSummary.id : undefined}
+        activeDeviceName={stage === 'blueprint' ? `${brandLabel} ${activeSummary.deviceFamily}` : undefined}
         onClose={() => setPaletteOpen(false)}
         onSelectResult={handleSelectGlobalSearchResult}
       />

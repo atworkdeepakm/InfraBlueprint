@@ -1,11 +1,11 @@
-import { DOMAINS, getBrandDisplayName } from '../data/registry';
-import { resolveCatalogDirectory } from '../data/deviceCatalogDirectory';
 import { METHOD_INFO } from './methodMeta';
 import type {
   CollectionMethodId,
   DeviceBlueprint,
   DomainId,
+  DomainMeta,
 } from '../types/blueprint';
+import type { ResolvedCatalogDevice } from '../data/deviceCatalogDirectory';
 
 export type SearchScope =
   | 'all'
@@ -48,6 +48,106 @@ export interface GlobalSearchItem {
   secondaryLower: string;
   leafKeyLower: string;
   haystackLower: string;
+  /** Optional trimmed extra keywords used only when serializing compact build-time index */
+  extraSearchTerms?: string;
+}
+
+/** Compact JSON representation written to public/search-index.json (deduplicates device metadata & omits derived lowercase fields). */
+export interface CompactSearchItem {
+  c: SearchResultCategory;
+  d: string;
+  m?: CollectionMethodId;
+  ml?: string;
+  t: string;
+  s: string;
+  bg?: string;
+  tg: SearchDeepLinkTarget;
+  x?: string;
+}
+
+export interface CompactSearchBundle {
+  /** Device lookup table: deviceId -> [deviceName, brand, domainLabel, isAvailable(0|1)] */
+  d: Record<string, [string, string, string, 0 | 1]>;
+  /** Compact search items */
+  i: CompactSearchItem[];
+}
+
+function cleanText(str: string | undefined, maxLen: number): string {
+  if (!str) return '';
+  const collapsed = str.replace(/\s+/g, ' ').trim();
+  return collapsed.length > maxLen ? `${collapsed.slice(0, maxLen - 1)}…` : collapsed;
+}
+
+export function compactSearchIndex(items: GlobalSearchItem[]): CompactSearchBundle {
+  const deviceTable: Record<string, [string, string, string, 0 | 1]> = {};
+  const compactItems: CompactSearchItem[] = [];
+
+  for (const item of items) {
+    if (!deviceTable[item.deviceId]) {
+      deviceTable[item.deviceId] = [
+        cleanText(item.deviceName, 80),
+        cleanText(item.brand, 50),
+        cleanText(item.domainLabel, 50),
+        item.isBlueprintAvailable ? 1 : 0,
+      ];
+    }
+    const title = cleanText(item.title, 120);
+    const snippet = cleanText(item.snippet, 100);
+    const out: CompactSearchItem = {
+      c: item.category,
+      d: item.deviceId,
+      t: title,
+      s: snippet,
+      tg: item.target,
+    };
+    if (item.methodId) out.m = item.methodId;
+    if (item.methodLabel) out.ml = cleanText(item.methodLabel, 32);
+    if (item.badge) out.bg = cleanText(item.badge, 28);
+    // Keep extra search terms concise and omit if already contained in title/snippet
+    const extra = cleanText(item.extraSearchTerms, 90);
+    if (extra && !snippet.toLowerCase().includes(extra.toLowerCase())) {
+      out.x = extra;
+    }
+    compactItems.push(out);
+  }
+
+  return { d: deviceTable, i: compactItems };
+}
+
+export function hydrateCompactSearchIndex(
+  bundle: CompactSearchBundle,
+): GlobalSearchItem[] {
+  const deviceTable = bundle.d ?? {};
+  const compact = bundle.i ?? [];
+  return compact.map((c, idx) => {
+    const dev = deviceTable[c.d] ?? [c.d, '', '', 0];
+    const [deviceName, brand, domainLabel, avail] = dev;
+    const titleLower = c.t.toLowerCase();
+    const secondaryLower =
+      `${deviceName} ${brand} ${c.s} ${c.ml ?? ''} ${c.bg ?? ''}`.toLowerCase();
+    const leafKeyLower = (c.tg?.leafKey ?? '').toLowerCase();
+    const haystackLower =
+      `${titleLower} ${secondaryLower} ${leafKeyLower} ${domainLabel.toLowerCase()} ${(c.x ?? '').toLowerCase()}`;
+    return {
+      id: `${c.c}::${c.d}::${idx}`,
+      category: c.c,
+      deviceId: c.d,
+      deviceName,
+      brand,
+      domainLabel,
+      isBlueprintAvailable: avail === 1,
+      methodId: c.m,
+      methodLabel: c.ml,
+      title: c.t,
+      snippet: c.s,
+      badge: c.bg,
+      target: c.tg ?? {},
+      titleLower,
+      secondaryLower,
+      leafKeyLower,
+      haystackLower,
+    };
+  });
 }
 
 export interface GlobalSearchQueryOptions {
@@ -192,6 +292,7 @@ function makeItem(
   const haystackLower = `${titleLower} ${secondaryLower} ${leafKeyLower} ${rest.domainLabel.toLowerCase()} ${(extraSearchTerms ?? '').toLowerCase()}`;
   return {
     ...rest,
+    extraSearchTerms,
     titleLower,
     secondaryLower,
     leafKeyLower,
@@ -201,15 +302,17 @@ function makeItem(
 
 export function buildGlobalSearchIndex(
   blueprints: DeviceBlueprint[],
+  domains: DomainMeta[],
+  resolvedCatalog: ResolvedCatalogDevice[],
+  getBrandDisplayNameFn: (bp: DeviceBlueprint) => string,
 ): GlobalSearchItem[] {
   const items: GlobalSearchItem[] = [];
   const domainMap = new Map<DomainId, string>();
-  for (const d of DOMAINS) {
+  for (const d of domains) {
     domainMap.set(d.id, d.label);
   }
 
   // 1. Index Devices (live blueprints + catalog directory)
-  const resolvedCatalog = resolveCatalogDirectory(blueprints);
   const indexedBlueprintDevices = new Set<string>();
 
   for (const entry of resolvedCatalog) {
@@ -248,7 +351,7 @@ export function buildGlobalSearchIndex(
 
   for (const bp of blueprints) {
     if (indexedBlueprintDevices.has(bp.id)) continue;
-    const brandDisplay = getBrandDisplayName(bp);
+    const brandDisplay = getBrandDisplayNameFn(bp);
     const domainLabel = domainMap.get(bp.domainId) ?? bp.domainId;
     items.push(
       makeItem({
@@ -276,7 +379,7 @@ export function buildGlobalSearchIndex(
 
   // 2–5. Index APIs/Commands, Raw JSON & Keys, Report Headers, Requirements & Traps
   for (const bp of blueprints) {
-    const brandDisplay = getBrandDisplayName(bp);
+    const brandDisplay = getBrandDisplayNameFn(bp);
     const deviceName = bp.deviceFamily.toLowerCase().includes(brandDisplay.toLowerCase())
       ? bp.deviceFamily
       : `${brandDisplay} ${bp.deviceFamily}`;

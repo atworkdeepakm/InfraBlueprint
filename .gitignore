@@ -45,3 +45,8 @@ docs/specs/references-excel/
 
 # Generated verification artifacts (.xlsx / .zip samples produced by the tool)
 artifacts/
+
+# Generated runtime indexes & lazy-load metadata (rebuilt via predev/prebuild/pretypecheck)
+src/data/generated/
+public/search-index.json
+public/field-lookup-index.json

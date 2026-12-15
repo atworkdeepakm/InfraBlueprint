@@ -1,4 +1,4 @@
-import { getBrandDisplayName, isUseCaseIncluded } from '../data/registry';
+import { getBrandDisplayName, isUseCaseIncluded } from '../data/generated/blueprintMeta';
 import {
   calculateActivePermissions,
   getBaselineMethodRole,
@@ -866,7 +866,12 @@ export function brandLabelsMatch(a: string, b: string): boolean {
  */
 export function isRoadmapStubShipped(
   stub: RoadmapDeviceStub,
-  blueprints: DeviceBlueprint[],
+  blueprints: Array<
+    Pick<
+      DeviceBlueprint,
+      'id' | 'domainId' | 'brand' | 'wizardBrandLabel' | 'deviceFamily'
+    >
+  >,
 ): boolean {
   const candidates = blueprints.filter((bp) => bp.domainId === stub.domainId);
   if (candidates.length === 0) return false;

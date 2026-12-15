@@ -28,12 +28,12 @@ import {
   ROADMAP_DEVICES,
   getBrandDisplayName,
   getDeviceModelDisplay,
-} from '../data/registry';
+  type BlueprintSummary,
+} from '../data/generated/blueprintMeta';
 import { METHOD_INFO } from '../utils/methodMeta';
 import { brandLabelsMatch, isRoadmapStubShipped } from '../utils/blueprintResolver';
 import type {
   CollectionMethodId,
-  DeviceBlueprint,
   DomainId,
   HardwareTier,
   SelectionState,
@@ -42,8 +42,8 @@ import type {
 interface WizardViewProps {
   step: number;
   selection: SelectionState;
-  blueprint: DeviceBlueprint;
-  allBlueprints: DeviceBlueprint[];
+  blueprint: BlueprintSummary;
+  allBlueprints: BlueprintSummary[];
   allStepsUnlocked?: boolean;
   onStepChange: (step: number) => void;
   onChangeSelection: (patch: Partial<SelectionState>) => void;
@@ -148,7 +148,7 @@ const SUPPORT_RANK: Record<'preferred' | 'supported' | 'fallback' | 'unsupported
   unsupported: 3,
 };
 
-function getDefaultTier(bp: DeviceBlueprint): HardwareTier {
+function getDefaultTier(bp: BlueprintSummary): HardwareTier {
   return (
     bp.hardwareTiers.find((t) => t.id === 'fa-x' || t.id === 'ps-gen2-t') ??
     bp.hardwareTiers[0]
@@ -156,7 +156,7 @@ function getDefaultTier(bp: DeviceBlueprint): HardwareTier {
 }
 
 function getPreferredMethodForVersion(
-  bp: DeviceBlueprint,
+  bp: BlueprintSummary,
   versionId: string,
 ): CollectionMethodId {
   const ver = bp.versions.find((v) => v.id === versionId) ?? bp.versions[0];
@@ -209,7 +209,7 @@ export function WizardView({
     blueprint.collectionMethods[0];
 
   const blueprintsByDomain = useMemo(() => {
-    const map = new Map<DomainId, DeviceBlueprint[]>();
+    const map = new Map<DomainId, BlueprintSummary[]>();
     for (const bp of allBlueprints) {
       const list = map.get(bp.domainId);
       if (list) list.push(bp);
@@ -251,7 +251,7 @@ export function WizardView({
 
   // Step 2: Unique Brands in selected Device Type (preserving registry order)
   const activeBrands = useMemo(() => {
-    const list: { brandName: string; blueprints: DeviceBlueprint[] }[] = [];
+    const list: { brandName: string; blueprints: BlueprintSummary[] }[] = [];
     const brandIndex = new Map<string, number>();
     for (const bpItem of domainBlueprints) {
       const brandName = getBrandDisplayName(bpItem);

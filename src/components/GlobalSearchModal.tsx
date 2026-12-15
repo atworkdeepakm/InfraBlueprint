@@ -1,20 +1,22 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
   Braces,
   CornerDownLeft,
   HardDrive,
+  Loader2,
+  RefreshCw,
   Search,
   ShieldAlert,
   Table2,
   Terminal,
   X,
 } from 'lucide-react';
-import type { DeviceBlueprint } from '../types/blueprint';
 import {
-  buildGlobalSearchIndex,
+  hydrateCompactSearchIndex,
   queryGlobalSearch,
+  type CompactSearchBundle,
   type GlobalSearchItem,
   type SearchResultCategory,
   type SearchScope,
@@ -22,17 +24,40 @@ import {
 
 interface GlobalSearchModalProps {
   open: boolean;
-  blueprints: DeviceBlueprint[];
   activeDeviceId?: string;
   activeDeviceName?: string;
   onClose: () => void;
   onSelectResult: (item: GlobalSearchItem) => void;
 }
 
+// Module-level session cache for lazily fetched public/search-index.json (cleared on error so retry works)
+let cachedSearchIndexPromise: Promise<GlobalSearchItem[]> | null = null;
+
+function fetchSearchIndexOnce(): Promise<GlobalSearchItem[]> {
+  if (cachedSearchIndexPromise) return cachedSearchIndexPromise;
+  const base =
+    (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ||
+    './';
+  const url = `${base.endsWith('/') ? base : `${base}/`}search-index.json`;
+  cachedSearchIndexPromise = fetch(url)
+    .then((res) => {
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status} loading search-index.json`);
+      }
+      return res.json() as Promise<CompactSearchBundle>;
+    })
+    .then((bundle) => hydrateCompactSearchIndex(bundle))
+    .catch((err) => {
+      cachedSearchIndexPromise = null;
+      throw err;
+    });
+  return cachedSearchIndexPromise;
+}
+
 const SCOPE_TABS: Array<{ id: SearchScope; label: string }> = [
   { id: 'all', label: 'All' },
   { id: 'device', label: 'Devices' },
-  { id: 'api', label: 'APIs / Commands' },
+  { id: 'api', label: 'Scope & APIs' },
   { id: 'json', label: 'Raw JSON & Keys' },
   { id: 'header', label: 'Report Headers' },
   { id: 'requirement', label: 'Auth & Traps' },
@@ -110,7 +135,6 @@ function HighlightedText({
 
 export function GlobalSearchModal({
   open,
-  blueprints,
   activeDeviceId,
   activeDeviceName,
   onClose,
@@ -121,22 +145,42 @@ export function GlobalSearchModal({
   const [scope, setScope] = useState<SearchScope>('all');
   const [currentDeviceOnly, setCurrentDeviceOnly] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [hasOpenedOnce, setHasOpenedOnce] = useState(false);
+  const [index, setIndex] = useState<GlobalSearchItem[]>([]);
+  const [indexLoading, setIndexLoading] = useState(false);
+  const [indexError, setIndexError] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLInputElement | null>(null);
   const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  useEffect(() => {
-    if (open && !hasOpenedOnce) {
-      setHasOpenedOnce(true);
-    }
-  }, [open, hasOpenedOnce]);
+  const loadIndex = useCallback(() => {
+    setIndexLoading(true);
+    setIndexError(null);
+    let cancelled = false;
+    fetchSearchIndexOnce()
+      .then((items) => {
+        if (!cancelled) {
+          setIndex(items);
+          setIndexLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setIndexError(
+            err instanceof Error ? err.message : 'Failed to load search index.',
+          );
+          setIndexLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  // Build search index lazily on first search open so initial page load stays instant
-  const index = useMemo<GlobalSearchItem[]>(() => {
-    if (!hasOpenedOnce) return [];
-    return buildGlobalSearchIndex(blueprints);
-  }, [hasOpenedOnce, blueprints]);
+  // Lazily fetch public/search-index.json on first modal open
+  useEffect(() => {
+    if (!open || index.length > 0 || indexLoading) return;
+    return loadIndex();
+  }, [open, index.length, indexLoading, loadIndex]);
 
   // 120ms debounce on search input
   useEffect(() => {
@@ -170,7 +214,7 @@ export function GlobalSearchModal({
   );
 
   const searchResponse = useMemo(() => {
-    if (!hasOpenedOnce) {
+    if (index.length === 0) {
       return {
         results: [],
         totalMatches: 0,
@@ -190,7 +234,7 @@ export function GlobalSearchModal({
       activeDeviceId,
       maxResults: 50,
     });
-  }, [hasOpenedOnce, index, debouncedQuery, scope, currentDeviceOnly, activeDeviceId]);
+  }, [index, debouncedQuery, scope, currentDeviceOnly, activeDeviceId]);
 
   const { results, totalMatches, countsByScope } = searchResponse;
 
@@ -357,7 +401,35 @@ export function GlobalSearchModal({
 
         {/* Results List */}
         <div className="max-h-[56vh] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
-          {results.length === 0 ? (
+          {indexLoading ? (
+            <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+              <Loader2 className="h-6 w-6 animate-spin text-indigo-500" />
+              <p className="mt-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Loading global search index…
+              </p>
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                Fetched once per session across all 99 devices.
+              </p>
+            </div>
+          ) : indexError ? (
+            <div className="flex flex-col items-center justify-center px-6 py-12 text-center space-y-2.5">
+              <AlertTriangle className="h-6 w-6 text-rose-500" />
+              <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+                Could not load search index
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {indexError}
+              </p>
+              <button
+                type="button"
+                onClick={() => loadIndex()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>Retry</span>
+              </button>
+            </div>
+          ) : results.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
               <AlertTriangle className="h-6 w-6 text-slate-300 dark:text-slate-600" />
               <p className="mt-2 text-xs font-semibold text-slate-700 dark:text-slate-300">

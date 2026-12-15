@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -19,6 +19,8 @@ interface PermissionStatusBarProps {
   onResetToLeastPrivilege: () => void;
   onViewRequirements: () => void;
 }
+
+const INLINE_ROLE_LIMIT = 4;
 
 function getTierStyles(tier: PermissionTier) {
   if (tier === 'elevated_optional') {
@@ -60,23 +62,49 @@ export function PermissionStatusBar({
   onViewRequirements,
 }: PermissionStatusBarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [overflowOpen, setOverflowOpen] = useState(false);
+  const overflowRef = useRef<HTMLDivElement | null>(null);
 
   const { highestTier, activeRoles, triggeredEndpointsCount } = permissions;
   const styles = getTierStyles(highestTier);
   const tierMeta = PERMISSION_TIER_META[highestTier];
 
+  const visibleRoles = activeRoles.slice(0, INLINE_ROLE_LIMIT);
+  const overflowRoles = activeRoles.slice(INLINE_ROLE_LIMIT);
   const elevatedRoles = activeRoles.filter((r) => r.tier !== 'least_readonly');
   const hasElevated = highestTier !== 'least_readonly' && elevatedRoles.length > 0;
+
+  useEffect(() => {
+    if (!overflowOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOverflowOpen(false);
+    };
+    const onMouseDown = (e: MouseEvent) => {
+      if (overflowRef.current && !overflowRef.current.contains(e.target as Node)) {
+        setOverflowOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mousedown', onMouseDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mousedown', onMouseDown);
+    };
+  }, [overflowOpen]);
+
+  useEffect(() => {
+    if (overflowRoles.length === 0 && overflowOpen) {
+      setOverflowOpen(false);
+    }
+  }, [overflowRoles.length, overflowOpen]);
 
   return (
     <div
       data-component="permission-status-bar"
       data-permission-tier={highestTier}
-      className={`rounded-xl border transition-colors ${styles.bar}`}
+      className={`relative rounded-xl border transition-colors ${styles.bar}`}
     >
-      {/* Slim 1-Row Primary Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2">
-        {/* Left: Tier Badge + Inline Required Role Pills */}
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold shrink-0 ${styles.badge}`}
@@ -92,7 +120,7 @@ export function PermissionStatusBar({
           </span>
 
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-            {activeRoles.map((role) => (
+            {visibleRoles.map((role) => (
               <span
                 key={role.roleOrScope}
                 title={role.summary}
@@ -103,10 +131,80 @@ export function PermissionStatusBar({
                 {role.tier !== 'least_readonly' ? `+ ${role.roleOrScope}` : role.roleOrScope}
               </span>
             ))}
+
+            {overflowRoles.length > 0 && (
+              <div ref={overflowRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setOverflowOpen((o) => !o)}
+                  aria-expanded={overflowOpen}
+                  aria-haspopup="true"
+                  className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-700 transition-colors hover:bg-indigo-50 dark:border-indigo-800 dark:bg-slate-900 dark:text-indigo-300 dark:hover:bg-indigo-950/60 cursor-pointer"
+                >
+                  <span>+{overflowRoles.length} scopes</span>
+                  {overflowOpen ? (
+                    <ChevronUp className="h-3 w-3" />
+                  ) : (
+                    <ChevronDown className="h-3 w-3" />
+                  )}
+                </button>
+
+                {overflowOpen && (
+                  <div
+                    role="dialog"
+                    aria-label="Additional required roles and scopes"
+                    className="absolute left-0 top-full z-40 mt-1.5 w-80 max-w-[90vw] rounded-xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-slate-900"
+                  >
+                    <div className="mb-2 flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5 dark:border-slate-800">
+                      <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                        Additional Required Scopes ({overflowRoles.length})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setOverflowOpen(false)}
+                        aria-label="Close scopes popover"
+                        className="rounded p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <div className="max-h-60 space-y-1.5 overflow-y-auto pr-0.5">
+                      {overflowRoles.map((role) => (
+                        <div
+                          key={role.roleOrScope}
+                          className="rounded-lg border border-slate-100 bg-slate-50/80 px-2.5 py-1.5 dark:border-slate-800 dark:bg-slate-950/60"
+                        >
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`rounded px-1.5 py-0.5 text-[9px] font-semibold ${
+                                role.tier === 'elevated_optional'
+                                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200'
+                                  : role.tier === 'multi_readonly'
+                                    ? 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-200'
+                                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200'
+                              }`}
+                            >
+                              {PERMISSION_TIER_META[role.tier].shortBadge}
+                            </span>
+                            <code className="break-all font-mono text-[11px] font-semibold text-slate-900 dark:text-slate-100">
+                              {role.roleOrScope}
+                            </code>
+                          </div>
+                          {role.summary && (
+                            <p className="mt-0.5 text-[10px] leading-snug text-slate-500 dark:text-slate-400">
+                              {role.summary}
+                            </p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
-        {/* Right: Trigger Drawer Toggle, Reset, Context Link */}
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {hasElevated && (
             <>
@@ -153,7 +251,6 @@ export function PermissionStatusBar({
         </div>
       </div>
 
-      {/* Expandable Trigger Attribution Drawer */}
       {hasElevated && drawerOpen && (
         <div className="border-t border-slate-200/80 bg-white/95 px-4 py-3 text-xs dark:border-slate-800 dark:bg-slate-900/95 rounded-b-xl space-y-2.5">
           {elevatedRoles.map((role) => (

@@ -8,9 +8,13 @@
     "node": ">=18.0.0"
   },
   "scripts": {
+    "generate:indexes": "node ./scripts/generateRuntimeIndexes.mjs",
+    "predev": "npm run generate:indexes",
     "dev": "node ./node_modules/vite/bin/vite.js --port 5173",
+    "pretypecheck": "npm run generate:indexes",
     "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit",
     "validate-blueprints": "node ./scripts/validate-blueprints.mjs",
+    "prebuild": "npm run generate:indexes",
     "build": "node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/vite/bin/vite.js build",
     "preview": "node ./node_modules/vite/bin/vite.js preview",
     "extract:m365": "python tools/extract_m365_openapi.py --profile core-m365 --out-dir docs/extracted/core-m365"

@@ -1,138 +1,153 @@
-import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+} from 'react';
 import {
   AlertTriangle,
+  Archive,
+  ArrowLeft,
   ArrowRight,
+  BookOpen,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  Copy,
+  Database,
   Download,
-  FileCheck2,
+  FileCode2,
   FileSpreadsheet,
-  FileUp,
-  FlaskConical,
+  FolderOpen,
+  HardDrive,
+  Loader2,
+  RefreshCw,
   Search,
   ShieldCheck,
+  Table2,
+  Terminal,
   Trash2,
   Upload,
+  X,
   XCircle,
 } from 'lucide-react';
 import type { ResolvedBlueprintView, SelectionState } from '../types/blueprint';
+import type { CollectionManifest } from '../types/manifest';
+import { getBrandDisplayName } from '../data/generated/blueprintMeta';
+import { downloadTextFile } from '../utils/exporters';
 import {
-  buildInMemoryTestBundle,
-  ingestDroppedFiles,
-  type IngestedBundle,
-} from '../utils/validation/bundleIngestor';
+  explainReportField,
+  hydrateCompactFieldIndex,
+  type CompactFieldLookupBundle,
+  type FieldLookupRecord,
+} from '../utils/plainEnglishFieldExplainer';
 import {
-  reconcileCaptureBundle,
-  type ReconcileVerdict,
-  type ReconciledItem,
-  type ReconciliationResult,
-} from '../utils/validation/captureReconciler';
+  buildPreflightCsv,
+  computePreflightSummary,
+  ingestLocalFilesInRam,
+  type LocalRawFile,
+  type PreflightSeverity,
+} from '../utils/validation/preflightChecker';
 import {
-  buildLocalMirror,
-  type LocalMirrorSheet,
-} from '../utils/validation/localMirrorEngine';
+  UNIT_CONVERSION_META,
+  buildMirrorSummaryMarkdown,
+  buildUniversalMirrorFromFile,
+  computeNumericStats,
+  formatValueWithUnit,
+  type UnitConversionMode,
+} from '../utils/validation/localMirror';
 import {
-  autoMatchReportSheet,
-  exportDiscrepancyAuditXlsx,
-  parseImportedReportFile,
-  parsePastedReportTable,
-  runRawVsReportDiff,
-  type DiscrepancyCategory,
-  type ParsedReportWorkbook,
-} from '../utils/validation/reportDiffEngine';
-import { LocalValidateWorkbench } from './LocalValidateWorkbench';
-import type { LocalRawFile } from '../utils/validation/preflightChecker';
-import type { HeaderLintResult } from '../utils/validation/headerLinter';
+  buildHeaderLintCsv,
+  lintHeaderWorkbook,
+  type HeaderLintResult,
+  type LintSeverity,
+} from '../utils/validation/headerLinter';
 
-interface ValidatePageProps {
-  view: ResolvedBlueprintView;
-  selection: SelectionState;
-  activeScopeLabel: string;
-  bundle: IngestedBundle | null;
-  reconcileMode: 'active_scope' | 'full_catalog';
-  onSetBundle: (bundle: IngestedBundle | null) => void;
-  onChangeReconcileMode: (mode: 'active_scope' | 'full_catalog') => void;
-  onViewRequirements: () => void;
-  localFiles?: LocalRawFile[];
-  onSetLocalFiles?: (files: LocalRawFile[]) => void;
-  localLintResult?: HeaderLintResult | null;
-  onSetLocalLintResult?: (result: HeaderLintResult | null) => void;
-  localLintWbBuffer?: { name: string; buffer: ArrayBuffer } | null;
-  onSetLocalLintWbBuffer?: (wb: { name: string; buffer: ArrayBuffer } | null) => void;
+export interface ValidatePageProps {
+  view?: ResolvedBlueprintView | null;
+  selection?: SelectionState;
+  backLabel?: string;
+  onBack?: () => void;
+  onJumpToRawFile?: (fileName: string) => void;
+  onJumpToScopeCommand?: (commandId: string) => void;
+  onOpenDeviceReport?: (deviceId: string, sheetName: string) => void;
+  localFiles: LocalRawFile[];
+  onSetLocalFiles: (files: LocalRawFile[]) => void;
+  localLintResult: HeaderLintResult | null;
+  onSetLocalLintResult: (result: HeaderLintResult | null) => void;
+  localLintWbBuffer: { name: string; buffer: ArrayBuffer } | null;
+  onSetLocalLintWbBuffer: (
+    wb: { name: string; buffer: ArrayBuffer } | null,
+  ) => void;
 }
 
-type ValidateSubMode = 'capture_health' | 'local_mirror' | 'report_diff';
-type HealthFilter = 'all' | 'pass' | 'warn' | 'fail' | 'rbac';
+type MainValidateTab = 'field_lookup' | 'raw_log_check';
+type RawToolSubTab = 'preflight' | 'mirror' | 'linter';
+type PreflightFilter = 'all' | PreflightSeverity;
+type LintFilter = 'all' | LintSeverity | 'missing_path';
 
-const VERDICT_STYLE: Record<
-  ReconcileVerdict,
-  { label: string; cls: string; dot: string }
-> = {
-  pass: {
-    label: 'PASS',
-    cls: 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300',
-    dot: 'bg-emerald-500',
-  },
-  pass_empty: {
-    label: 'PASS — Valid Empty',
-    cls: 'border-teal-200 bg-teal-50 text-teal-800 dark:border-teal-800/70 dark:bg-teal-950/60 dark:text-teal-300',
-    dot: 'bg-teal-500',
-  },
-  warn_unsupported: {
-    label: 'WARN — Unsupported',
-    cls: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-300',
-    dot: 'bg-amber-500',
-  },
-  fail_rbac: {
-    label: 'FAIL — RBAC Blocker',
-    cls: 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800/80 dark:bg-rose-950/60 dark:text-rose-300',
-    dot: 'bg-rose-500',
-  },
-  fail_execution: {
-    label: 'FAIL — Execution Error',
-    cls: 'border-red-300 bg-red-50 text-red-800 dark:border-red-800/80 dark:bg-red-950/60 dark:text-red-300',
-    dot: 'bg-red-500',
-  },
-  fail_not_attempted: {
-    label: 'FAIL — Not Attempted',
-    cls: 'border-red-300 bg-red-50 text-red-800 dark:border-red-800/80 dark:bg-red-950/60 dark:text-red-300',
-    dot: 'bg-red-500',
-  },
-  fail_corrupted: {
-    label: 'FAIL — Corrupted / Truncated',
-    cls: 'border-red-300 bg-red-50 text-red-800 dark:border-red-800/80 dark:bg-red-950/60 dark:text-red-300',
-    dot: 'bg-red-500',
-  },
-};
+const UNIT_MODES: UnitConversionMode[] = ['raw', 'gib', 'mib', 'gb', 'mb'];
+const FIELD_LIST_PAGE_SIZE = 60;
 
-const DIFF_TYPE_BADGE: Record<DiscrepancyCategory, string> = {
-  'Type A':
-    'border-slate-300 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200',
-  'Type B':
-    'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300',
-  'Type C':
-    'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
-  'Type D':
-    'border-indigo-300 bg-indigo-50 text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300',
-};
+// Module-level session cache for lazily fetched public/field-lookup-index.json (cleared on error so retry works)
+let cachedFieldIndexPromise: Promise<FieldLookupRecord[]> | null = null;
 
-function formatBytes(bytes: number): string {
-  if (!bytes) return '0 B';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KiB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MiB`;
+function fetchFieldLookupIndexOnce(): Promise<FieldLookupRecord[]> {
+  if (cachedFieldIndexPromise) return cachedFieldIndexPromise;
+  const base =
+    (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ||
+    './';
+  const url = `${base.endsWith('/') ? base : `${base}/`}field-lookup-index.json`;
+  cachedFieldIndexPromise = fetch(url)
+    .then((res) => {
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status} loading field-lookup-index.json`);
+      }
+      return res.json() as Promise<CompactFieldLookupBundle>;
+    })
+    .then((bundle) => hydrateCompactFieldIndex(bundle))
+    .catch((err) => {
+      cachedFieldIndexPromise = null;
+      throw err;
+    });
+  return cachedFieldIndexPromise;
+}
+
+function detectManifestInFiles(files: LocalRawFile[]): CollectionManifest | null {
+  for (const f of files) {
+    if (
+      f.baseName.toLowerCase() === 'collection_manifest.json' ||
+      f.baseName.toLowerCase() === 'summary.json'
+    ) {
+      try {
+        const parsed = JSON.parse(f.text) as Partial<CollectionManifest>;
+        if (
+          parsed &&
+          parsed.schemaVersion === '1.0.0' &&
+          typeof parsed.deviceName === 'string' &&
+          parsed.totals
+        ) {
+          return parsed as CollectionManifest;
+        }
+      } catch {
+        // ignore invalid manifest JSON
+      }
+    }
+  }
+  return null;
 }
 
 export function ValidatePage({
-  view,
-  selection,
-  activeScopeLabel,
-  bundle,
-  reconcileMode,
-  onSetBundle,
-  onChangeReconcileMode,
-  onViewRequirements,
+  view = null,
+  backLabel,
+  onBack,
+  onJumpToRawFile,
+  onJumpToScopeCommand,
+  onOpenDeviceReport,
   localFiles,
   onSetLocalFiles,
   localLintResult,
@@ -140,1231 +155,1620 @@ export function ValidatePage({
   localLintWbBuffer,
   onSetLocalLintWbBuffer,
 }: ValidatePageProps) {
-  const [workbenchMode, setWorkbenchMode] = useState<'local' | 'blueprint'>('local');
-  const [fallbackLocalFiles, setFallbackLocalFiles] = useState<LocalRawFile[]>([]);
-  const [fallbackLintResult, setFallbackLintResult] = useState<HeaderLintResult | null>(null);
-  const [fallbackLintWbBuffer, setFallbackLintWbBuffer] = useState<{
-    name: string;
-    buffer: ArrayBuffer;
-  } | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const reportFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [mainTab, setMainTab] = useState<MainValidateTab>('field_lookup');
 
-  const [subMode, setSubMode] = useState<ValidateSubMode>('capture_health');
-  const [dragOver, setDragOver] = useState(false);
-  const [ingestError, setIngestError] = useState<string | null>(null);
-  const [healthFilter, setHealthFilter] = useState<HealthFilter>('all');
-  const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
-  const [showExtraFiles, setShowExtraFiles] = useState(false);
-
-  // Mode 2 state
-  const [activeMirrorTab, setActiveMirrorTab] = useState<string>(
-    view.reportTabs[0]?.spec.reportName ?? '',
+  // Sub-Tab 1: Field & Column Lookup state (Guard #1: default to 'all' when standalone with no active device)
+  const [lookupScope, setLookupScope] = useState<'current' | 'all'>(() =>
+    view ? 'current' : 'all',
   );
-  const [mirrorSearch, setMirrorSearch] = useState('');
-  const [showByteUnits, setShowByteUnits] = useState(true);
+  const [lookupInput, setLookupInput] = useState('');
+  const [lookupQuery, setLookupQuery] = useState('');
+  const [selectedSheetFilter, setSelectedSheetFilter] = useState<string>('all');
+  const [selectedFieldId, setSelectedFieldId] = useState<string>('');
+  const [fieldVisibleLimit, setFieldVisibleLimit] = useState<number>(FIELD_LIST_PAGE_SIZE);
 
-  // Mode 3 state
-  const [importedWorkbook, setImportedWorkbook] = useState<ParsedReportWorkbook | null>(null);
-  const [showPasteBox, setShowPasteBox] = useState(false);
-  const [pastedText, setPastedText] = useState('');
-  const [selectedBlueprintSheet, setSelectedBlueprintSheet] = useState<string>(
-    view.reportTabs[0]?.spec.reportName ?? '',
-  );
-  const [selectedImportedSheet, setSelectedImportedSheet] = useState<string>('');
-  const [joinKeyCol, setJoinKeyCol] = useState<string>('');
-  const [normalizeWwnMac, setNormalizeWwnMac] = useState(true);
-  const [shortHostname, setShortHostname] = useState(false);
-  const [mismatchesOnly, setMismatchesOnly] = useState(true);
-  const [diffError, setDiffError] = useState<string | null>(null);
+  // Lazy-loaded global field index
+  const [globalFields, setGlobalFields] = useState<FieldLookupRecord[]>([]);
+  const [globalLoading, setGlobalLoading] = useState(false);
+  const [globalError, setGlobalError] = useState<string | null>(null);
 
-  const reconciliation: ReconciliationResult | null = useMemo(() => {
-    if (!bundle) return null;
-    return reconcileCaptureBundle(bundle, view, reconcileMode);
-  }, [bundle, view, reconcileMode]);
-
-  const localMirror = useMemo(() => {
-    if (!bundle || !reconciliation) return null;
-    return buildLocalMirror(bundle, view, reconciliation);
-  }, [bundle, view, reconciliation]);
-
+  // Sync lookupScope cleanly if view appears/disappears
   useEffect(() => {
-    const firstSheet = view.reportTabs[0]?.spec.reportName ?? '';
-    setActiveMirrorTab(firstSheet);
-    setSelectedBlueprintSheet(firstSheet);
-    setExpandedItemId(null);
-    setIngestError(null);
-    setDiffError(null);
-    setImportedWorkbook(null);
-  }, [view.blueprint.id, view.methodMeta.id, view.version.id]);
-
-  const activeMirrorSheet: LocalMirrorSheet | null = useMemo(() => {
-    if (!localMirror || localMirror.sheets.length === 0) return null;
-    return (
-      localMirror.sheets.find((s) => s.reportName === activeMirrorTab) ??
-      localMirror.sheets[0]
-    );
-  }, [localMirror, activeMirrorTab]);
-
-  const diffBlueprintMirrorSheet: LocalMirrorSheet | null = useMemo(() => {
-    if (!localMirror || localMirror.sheets.length === 0) return null;
-    return (
-      localMirror.sheets.find((s) => s.reportName === selectedBlueprintSheet) ??
-      localMirror.sheets[0]
-    );
-  }, [localMirror, selectedBlueprintSheet]);
-
-  useEffect(() => {
-    if (!diffBlueprintMirrorSheet) return;
-    const bpTab = view.reportTabs.find(
-      (t) => t.spec.reportName === diffBlueprintMirrorSheet.reportName,
-    );
-    const defaultJoin =
-      bpTab?.spec.keyColumn ??
-      diffBlueprintMirrorSheet.columns[0]?.effectiveColumnName ??
-      '';
-    setJoinKeyCol(defaultJoin);
-    if (importedWorkbook) {
-      setSelectedImportedSheet(
-        autoMatchReportSheet(diffBlueprintMirrorSheet.reportName, importedWorkbook),
-      );
+    if (!view && lookupScope === 'current') {
+      setLookupScope('all');
     }
-  }, [diffBlueprintMirrorSheet, view.reportTabs, importedWorkbook]);
+  }, [view, lookupScope]);
 
-  const activeImportedSheet = useMemo(() => {
-    if (!importedWorkbook || importedWorkbook.sheets.length === 0) return null;
-    return (
-      importedWorkbook.sheets.find((s) => s.sheetName === selectedImportedSheet) ??
-      importedWorkbook.sheets[0]
-    );
-  }, [importedWorkbook, selectedImportedSheet]);
+  useEffect(() => {
+    setSelectedSheetFilter('all');
+    setFieldVisibleLimit(FIELD_LIST_PAGE_SIZE);
+  }, [view?.blueprint.id, lookupScope]);
 
-  const diffResult = useMemo(() => {
-    if (!diffBlueprintMirrorSheet || !activeImportedSheet) return null;
-    return runRawVsReportDiff({
-      mirrorSheet: diffBlueprintMirrorSheet,
-      importedSheet: activeImportedSheet,
-      joinKeyColumn: joinKeyCol,
-      reconciliation,
-      normalizeWwnMac,
-      shortHostname,
+  // 100ms debounce on field search
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      setLookupQuery(lookupInput);
+      setFieldVisibleLimit(FIELD_LIST_PAGE_SIZE);
+    }, 100);
+    return () => window.clearTimeout(t);
+  }, [lookupInput]);
+
+  const loadGlobalFieldIndex = useCallback(() => {
+    setGlobalLoading(true);
+    setGlobalError(null);
+    let cancelled = false;
+    fetchFieldLookupIndexOnce()
+      .then((records) => {
+        if (!cancelled) {
+          setGlobalFields(records);
+          setGlobalLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setGlobalError(
+            err instanceof Error ? err.message : 'Failed to load field lookup index.',
+          );
+          setGlobalLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (
+      mainTab === 'field_lookup' &&
+      lookupScope === 'all' &&
+      globalFields.length === 0 &&
+      !globalLoading &&
+      !globalError
+    ) {
+      return loadGlobalFieldIndex();
+    }
+  }, [mainTab, lookupScope, globalFields.length, globalLoading, globalError, loadGlobalFieldIndex]);
+
+  // Current device field records derived live from active ResolvedBlueprintView
+  const currentDeviceFields = useMemo<FieldLookupRecord[]>(() => {
+    if (!view) return [];
+    const bp = view.blueprint;
+    const brandDisplay = getBrandDisplayName(bp);
+    const deviceName = bp.deviceFamily.toLowerCase().includes(brandDisplay.toLowerCase())
+      ? bp.deviceFamily
+      : `${brandDisplay} ${bp.deviceFamily}`;
+
+    const seen = new Set<string>();
+    const out: FieldLookupRecord[] = [];
+    for (const h of view.allResolvedHeaders) {
+      const key = `${h.reportName}::${h.effectiveColumnName}`.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({
+        id: `cur::${bp.id}::${h.id}`,
+        deviceId: bp.id,
+        deviceName,
+        brand: brandDisplay,
+        domainLabel: bp.domainId,
+        reportName: h.reportName,
+        mainColumnName: h.effectiveMainColumnName || h.mainColumnName,
+        columnName: h.effectiveColumnName || h.columnName,
+        rawFieldPath: h.effectiveRawFieldPath || h.rawFieldPath,
+        fileName: h.effectiveFileName || h.fileName,
+        commandOrEndpoint: h.effectiveCommandOrEndpoint || h.baselineCommandOrEndpoint || '',
+        metricUnitType: h.metricUnitType,
+        logicsIfAny: h.effectiveLogicsIfAny || h.logicsIfAny,
+        sourceType: h.sourceType,
+      });
+    }
+    return out;
+  }, [view]);
+
+  const currentDeviceSheets = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const f of currentDeviceFields) {
+      counts.set(f.reportName, (counts.get(f.reportName) ?? 0) + 1);
+    }
+    return Array.from(counts.entries()).map(([name, count]) => ({ name, count }));
+  }, [currentDeviceFields]);
+
+  const activeFieldPool =
+    lookupScope === 'current' && view ? currentDeviceFields : globalFields;
+
+  const filteredFields = useMemo(() => {
+    const tokens = lookupQuery
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean);
+    return activeFieldPool.filter((rec) => {
+      if (
+        lookupScope === 'current' &&
+        selectedSheetFilter !== 'all' &&
+        rec.reportName !== selectedSheetFilter
+      ) {
+        return false;
+      }
+      if (tokens.length === 0) return true;
+      const hay =
+        `${rec.columnName} ${rec.mainColumnName} ${rec.reportName} ${rec.rawFieldPath} ${rec.fileName} ${rec.deviceName} ${rec.brand} ${rec.commandOrEndpoint}`.toLowerCase();
+      return tokens.every((tok) => hay.includes(tok));
     });
-  }, [
-    diffBlueprintMirrorSheet,
-    activeImportedSheet,
-    joinKeyCol,
-    reconciliation,
-    normalizeWwnMac,
-    shortHostname,
-  ]);
+  }, [activeFieldPool, lookupScope, selectedSheetFilter, lookupQuery]);
 
-  const handleLoadFiles = async (files: FileList | File[]) => {
-    const arr = Array.from(files);
-    if (arr.length === 0) return;
+  const visibleFields = useMemo(
+    () => filteredFields.slice(0, fieldVisibleLimit),
+    [filteredFields, fieldVisibleLimit],
+  );
+
+  const selectedRecord = useMemo(() => {
+    if (filteredFields.length === 0) return null;
+    return (
+      filteredFields.find((f) => f.id === selectedFieldId) ?? filteredFields[0]
+    );
+  }, [filteredFields, selectedFieldId]);
+
+  const selectedExplanation = useMemo(
+    () => (selectedRecord ? explainReportField(selectedRecord) : null),
+    [selectedRecord],
+  );
+
+  const matchingCommandIdForSelected = useMemo(() => {
+    if (!view || !selectedRecord || selectedRecord.deviceId !== view.blueprint.id) {
+      return null;
+    }
+    const rawLower = selectedRecord.fileName.toLowerCase();
+    const match = view.allMethodDataCommands.find(
+      (c) =>
+        c.targetFileName.toLowerCase() === rawLower ||
+        (c.cliOutputFileName && c.cliOutputFileName.toLowerCase() === rawLower),
+    );
+    return match?.id ?? null;
+  }, [view, selectedRecord]);
+
+  // =========================================================================
+  // Sub-Tab 2: Raw Log Check (Local Only — strictly in browser RAM)
+  // =========================================================================
+  const [rawToolTab, setRawToolTab] = useState<RawToolSubTab>('preflight');
+  const [draggingRaw, setDraggingRaw] = useState(false);
+  const [busyIngest, setBusyIngest] = useState(false);
+  const [ingestError, setIngestError] = useState<string | null>(null);
+  const [clearedToast, setClearedToast] = useState(false);
+
+  const [preflightFilter, setPreflightFilter] = useState<PreflightFilter>('all');
+  const [preflightSearch, setPreflightSearch] = useState('');
+  const [expandedFileId, setExpandedFileId] = useState<string | null>(null);
+
+  const [selectedMirrorFileId, setSelectedMirrorFileId] = useState<string>('');
+  const [mirrorColSearch, setMirrorColSearch] = useState('');
+  const [mirrorRowSearch, setMirrorRowSearch] = useState('');
+  const [selectedNumericCol, setSelectedNumericCol] = useState<string>('');
+  const [unitMode, setUnitMode] = useState<UnitConversionMode>('raw');
+  const [copiedSummary, setCopiedSummary] = useState(false);
+
+  const [draggingXlsx, setDraggingXlsx] = useState(false);
+  const [lintFilter, setLintFilter] = useState<LintFilter>('all');
+  const [lintSearch, setLintSearch] = useState('');
+  const [lintError, setLintError] = useState<string | null>(null);
+
+  const filesInputRef = useRef<HTMLInputElement | null>(null);
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
+  const zipInputRef = useRef<HTMLInputElement | null>(null);
+  const xlsxInputRef = useRef<HTMLInputElement | null>(null);
+
+  const summary = useMemo(() => computePreflightSummary(localFiles), [localFiles]);
+  const detectedManifest = useMemo(
+    () => detectManifestInFiles(localFiles),
+    [localFiles],
+  );
+  const jsonFilesLoadedCount = useMemo(
+    () => localFiles.filter((f) => f.ext === 'json' && f.status !== 'fail').length,
+    [localFiles],
+  );
+
+  const handleIngestRaw = async (fileList: FileList | File[] | null) => {
+    if (!fileList || fileList.length === 0) return;
+    setBusyIngest(true);
     setIngestError(null);
     try {
-      const next = await ingestDroppedFiles(arr, view.blueprint.id);
-      onSetBundle(next);
-    } catch (err) {
-      setIngestError(
-        err instanceof Error ? err.message : 'Unable to parse dropped files.',
-      );
-    }
-  };
+      const incoming = await ingestLocalFilesInRam(fileList);
+      if (incoming.length === 0) {
+        setIngestError('No supported .json, .csv, .txt, .xml, or .log files found.');
+        return;
+      }
+      const byPath = new Map<string, LocalRawFile>();
+      for (const existing of localFiles) byPath.set(existing.relativePath, existing);
+      for (const next of incoming) byPath.set(next.relativePath, next);
+      const merged = Array.from(byPath.values());
+      onSetLocalFiles(merged);
 
-  const handleDropBundle = async (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    setDragOver(false);
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-      await handleLoadFiles(e.dataTransfer.files);
-    }
-  };
-
-  const handleLoadSyntheticTest = () => {
-    setIngestError(null);
-    const testBundle = buildInMemoryTestBundle(view, selection, activeScopeLabel);
-    onSetBundle(testBundle);
-  };
-
-  const handleLoadReportFile = async (files: FileList | null) => {
-    const f = files?.[0];
-    if (!f) return;
-    setDiffError(null);
-    try {
-      const parsed = await parseImportedReportFile(f);
-      setImportedWorkbook(parsed);
-      if (diffBlueprintMirrorSheet) {
-        setSelectedImportedSheet(
-          autoMatchReportSheet(diffBlueprintMirrorSheet.reportName, parsed),
+      if (localLintWbBuffer) {
+        onSetLocalLintResult(
+          lintHeaderWorkbook(
+            localLintWbBuffer.buffer,
+            localLintWbBuffer.name,
+            merged,
+          ),
         );
       }
-      setShowPasteBox(false);
     } catch (err) {
-      setDiffError(
-        err instanceof Error ? err.message : 'Failed to parse report workbook.',
+      setIngestError(
+        `Failed to parse dropped files: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    } finally {
+      setBusyIngest(false);
+    }
+  };
+
+  const handleIngestXlsx = async (fileList: FileList | File[] | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const file = Array.from(fileList)[0];
+    if (!file) return;
+    setLintError(null);
+    try {
+      const buffer = await file.arrayBuffer();
+      const result = lintHeaderWorkbook(buffer, file.name, localFiles);
+      onSetLocalLintWbBuffer({ name: file.name, buffer });
+      onSetLocalLintResult(result);
+    } catch (err) {
+      setLintError(
+        `Failed to read Excel workbook: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
   };
 
-  const handleApplyPastedReport = () => {
-    setDiffError(null);
-    const parsed = parsePastedReportTable(pastedText);
-    if ((parsed.sheets[0]?.headers.length ?? 0) === 0) {
-      setDiffError('Paste a header row and at least one data row (TSV or CSV).');
-      return;
-    }
-    setImportedWorkbook(parsed);
-    setSelectedImportedSheet(parsed.sheets[0].sheetName);
+  const handleClearSession = () => {
+    onSetLocalFiles([]);
+    onSetLocalLintResult(null);
+    onSetLocalLintWbBuffer(null);
+    setExpandedFileId(null);
+    setSelectedMirrorFileId('');
+    setSelectedNumericCol('');
+    setPreflightSearch('');
+    setMirrorColSearch('');
+    setMirrorRowSearch('');
+    setLintSearch('');
+    setIngestError(null);
+    setLintError(null);
+    setClearedToast(true);
+    window.setTimeout(() => setClearedToast(false), 2000);
   };
 
-  const filteredHealthItems: ReconciledItem[] = useMemo(() => {
-    if (!reconciliation) return [];
-    return reconciliation.items.filter((it) => {
-      if (healthFilter === 'all') return true;
-      if (healthFilter === 'pass') {
-        return it.verdict === 'pass' || it.verdict === 'pass_empty';
-      }
-      if (healthFilter === 'warn') return it.verdict === 'warn_unsupported';
-      if (healthFilter === 'rbac') return it.verdict === 'fail_rbac';
+  const filteredPreflightFiles = useMemo(() => {
+    const q = preflightSearch.trim().toLowerCase();
+    return localFiles.filter((f) => {
+      if (preflightFilter !== 'all' && f.status !== preflightFilter) return false;
+      if (!q) return true;
       return (
-        it.verdict === 'fail_rbac' ||
-        it.verdict === 'fail_execution' ||
-        it.verdict === 'fail_not_attempted' ||
-        it.verdict === 'fail_corrupted'
+        f.relativePath.toLowerCase().includes(q) ||
+        f.baseName.toLowerCase().includes(q) ||
+        f.issues.some((i) => i.message.toLowerCase().includes(q))
       );
     });
-  }, [reconciliation, healthFilter]);
+  }, [localFiles, preflightFilter, preflightSearch]);
 
-  const filteredMirrorRows = useMemo(() => {
-    if (!activeMirrorSheet) return [];
-    const q = mirrorSearch.trim().toLowerCase();
-    if (!q) return activeMirrorSheet.rows;
-    return activeMirrorSheet.rows.filter(
-      (r) =>
-        r.joinKeyValue.toLowerCase().includes(q) ||
-        Object.values(r.cells).some((c) =>
-          c.displayValue.toLowerCase().includes(q),
-        ),
+  const mirrorableFiles = useMemo(
+    () => localFiles.filter((f) => (f.ext === 'json' || f.ext === 'csv') && f.bytes > 0),
+    [localFiles],
+  );
+
+  const activeMirrorFile = useMemo(() => {
+    if (mirrorableFiles.length === 0) return null;
+    return (
+      mirrorableFiles.find((f) => f.id === selectedMirrorFileId) ??
+      mirrorableFiles[0]
     );
-  }, [activeMirrorSheet, mirrorSearch]);
+  }, [mirrorableFiles, selectedMirrorFileId]);
 
-  const visibleDiffItems = useMemo(() => {
-    if (!diffResult) return [];
-    if (!mismatchesOnly) return diffResult.items;
-    return diffResult.items.filter((i) => i.status !== 'match');
-  }, [diffResult, mismatchesOnly]);
+  const mirrorTable = useMemo(() => {
+    if (!activeMirrorFile) return null;
+    return buildUniversalMirrorFromFile(activeMirrorFile);
+  }, [activeMirrorFile]);
 
-  const passTotal = reconciliation
-    ? reconciliation.counts.pass + reconciliation.counts.pass_empty
-    : 0;
-  const warnTotal = reconciliation ? reconciliation.counts.warn_unsupported : 0;
-  const failTotal = reconciliation
-    ? reconciliation.counts.fail_rbac +
-      reconciliation.counts.fail_execution +
-      reconciliation.counts.fail_not_attempted +
-      reconciliation.counts.fail_corrupted
-    : 0;
+  const effectiveNumericCol = useMemo(() => {
+    if (!mirrorTable || mirrorTable.numericColumns.length === 0) return '';
+    if (mirrorTable.numericColumns.includes(selectedNumericCol)) {
+      return selectedNumericCol;
+    }
+    return mirrorTable.numericColumns[0];
+  }, [mirrorTable, selectedNumericCol]);
+
+  const numericStats = useMemo(() => {
+    if (!mirrorTable || !effectiveNumericCol) return null;
+    return computeNumericStats(mirrorTable.rows, effectiveNumericCol);
+  }, [mirrorTable, effectiveNumericCol]);
+
+  const visibleMirrorColumns = useMemo(() => {
+    if (!mirrorTable) return [];
+    const q = mirrorColSearch.trim().toLowerCase();
+    if (!q) return mirrorTable.columns;
+    return mirrorTable.columns.filter((c) => c.toLowerCase().includes(q));
+  }, [mirrorTable, mirrorColSearch]);
+
+  const visibleMirrorRows = useMemo(() => {
+    if (!mirrorTable) return [];
+    const q = mirrorRowSearch.trim().toLowerCase();
+    if (!q) return mirrorTable.rows.slice(0, 500);
+    return mirrorTable.rows
+      .filter((row) =>
+        Object.values(row).some(
+          (v) => v !== null && v !== undefined && String(v).toLowerCase().includes(q),
+        ),
+      )
+      .slice(0, 500);
+  }, [mirrorTable, mirrorRowSearch]);
+
+  const numericColSet = useMemo(
+    () => new Set(mirrorTable?.numericColumns ?? []),
+    [mirrorTable],
+  );
+
+  const filteredLintIssues = useMemo(() => {
+    if (!localLintResult) return [];
+    const q = lintSearch.trim().toLowerCase();
+    return localLintResult.issues.filter((issue) => {
+      if (lintFilter === 'error' && issue.severity !== 'error') return false;
+      if (lintFilter === 'warning' && issue.severity !== 'warning') return false;
+      if (lintFilter === 'missing_path' && issue.rule !== 'Missing Raw JSON Path') {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        issue.sheet.toLowerCase().includes(q) ||
+        issue.column.toLowerCase().includes(q) ||
+        issue.rule.toLowerCase().includes(q) ||
+        issue.details.toLowerCase().includes(q)
+      );
+    });
+  }, [localLintResult, lintFilter, lintSearch]);
+
+  const handleDropRaw = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDraggingRaw(false);
+    void handleIngestRaw(e.dataTransfer.files);
+  };
+
+  const handleDropXlsx = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDraggingXlsx(false);
+    void handleIngestXlsx(e.dataTransfer.files);
+  };
+
+  const handleCopyMirrorMarkdown = async () => {
+    if (!mirrorTable) return;
+    const md = buildMirrorSummaryMarkdown(
+      mirrorTable,
+      effectiveNumericCol || mirrorTable.numericColumns[0] || '',
+      unitMode,
+    );
+    try {
+      await navigator.clipboard.writeText(md);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = md;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setCopiedSummary(true);
+    window.setTimeout(() => setCopiedSummary(false), 1800);
+  };
 
   return (
-    <div className="space-y-4">
-      {/* Mode Switcher: Universal Local Workbench vs Blueprint Contract Mode */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex items-center rounded-xl border border-slate-200/90 bg-slate-100/80 p-1 text-xs dark:border-slate-800 dark:bg-slate-900">
-          <button
-            type="button"
-            onClick={() => setWorkbenchMode('local')}
-            className={`rounded-lg px-3 py-1.5 font-semibold transition-colors cursor-pointer ${
-              workbenchMode === 'local'
-                ? 'bg-white text-indigo-700 shadow-xs dark:bg-[#111827] dark:text-indigo-300'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-            }`}
-          >
-            Local Workbench (Preflight · Mirror · .xlsx Linter)
-          </button>
-          <button
-            type="button"
-            onClick={() => setWorkbenchMode('blueprint')}
-            className={`rounded-lg px-3 py-1.5 font-semibold transition-colors cursor-pointer ${
-              workbenchMode === 'blueprint'
-                ? 'bg-white text-indigo-700 shadow-xs dark:bg-[#111827] dark:text-indigo-300'
-                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-            }`}
-          >
-            Blueprint Contract Mode ({view.blueprint.brand})
-          </button>
-        </div>
-      </div>
-
-      {workbenchMode === 'local' ? (
-        <LocalValidateWorkbench
-          files={localFiles ?? fallbackLocalFiles}
-          onSetFiles={onSetLocalFiles ?? setFallbackLocalFiles}
-          lintResult={localLintResult !== undefined ? localLintResult : fallbackLintResult}
-          onSetLintResult={onSetLocalLintResult ?? setFallbackLintResult}
-          lintWorkbookBuffer={
-            localLintWbBuffer !== undefined ? localLintWbBuffer : fallbackLintWbBuffer
-          }
-          onSetLintWorkbookBuffer={onSetLocalLintWbBuffer ?? setFallbackLintWbBuffer}
-        />
-      ) : (
-        <>
-      {/* 1. Slim Privacy & Context Banner */}
+    <div className="space-y-4" data-page="validate">
+      {/* Top Bar: Title, Privacy Badge & 2-Tab Switcher */}
       <div className="wb-card flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 px-4 py-3 dark:border-slate-800/90">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              100% Local In-Browser Validator
-            </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              Files stay strictly in local browser memory — zero uploads
-            </span>
-          </div>
-          <div className="text-xs font-medium text-slate-700 dark:text-slate-300">
-            {view.blueprint.brand} {view.blueprint.deviceFamily} • {view.version.shortLabel} •{' '}
-            {view.methodMeta.shortLabel} • Active Scope{' '}
-            <span className="font-mono font-semibold text-indigo-600 dark:text-indigo-400">
-              {view.activePermissions.selectedCount}/{view.activePermissions.totalCount}
-            </span>{' '}
-            ({selection.reportMode.toUpperCase()})
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleLoadSyntheticTest}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60 cursor-pointer"
-          >
-            <FlaskConical className="h-3.5 w-3.5" />
-            Load Synthetic Test Bundle
-          </button>
-
-          {bundle && (
-            <>
-              <button
-                type="button"
-                onClick={() => onSetBundle(null)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Clear Files
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  exportDiscrepancyAuditXlsx({
-                    view,
-                    selection,
-                    bundle,
-                    reconciliation,
-                    mirror: localMirror,
-                    diffResult,
-                  })
-                }
-                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 cursor-pointer"
-              >
-                <Download className="h-3.5 w-3.5" />
-                Export Audit .xlsx
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* 2. Compact Drop Zone / Collapsible Intake Summary Bar */}
-      <input
-        ref={fileInputRef}
-        type="file"
-        multiple
-        accept=".zip,.json,.csv,.txt,.log"
-        className="hidden"
-        onChange={(e) => {
-          if (e.target.files) void handleLoadFiles(e.target.files);
-          e.target.value = '';
-        }}
-      />
-
-      {!bundle ? (
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragOver(true);
-          }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={(e) => void handleDropBundle(e)}
-          className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors ${
-            dragOver
-              ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/30'
-              : 'border-slate-300/90 bg-white dark:border-slate-700/80 dark:bg-[#111827]/80'
-          }`}
-        >
-          <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-            <Upload className="h-5 w-5" />
-          </div>
-          <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-            Drop a collected <code className="font-mono">.zip</code> bundle or loose{' '}
-            <code className="font-mono">.json / .csv / .txt / .log</code> files
-          </p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Auto-detects <code className="font-mono">collection_manifest.json</code> and{' '}
-            <code className="font-mono">errors.log</code>, or click{' '}
-            <span className="font-semibold text-indigo-600 dark:text-indigo-400">
-              Load Synthetic Test Bundle
-            </span>{' '}
-            above for a 1-click closed-loop audit.
-          </p>
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
-          >
-            <FileUp className="h-3.5 w-3.5" />
-            Browse Local Files
-          </button>
-          {ingestError && (
-            <p className="mt-2 text-xs font-medium text-rose-600 dark:text-rose-400">
-              {ingestError}
-            </p>
-          )}
-        </div>
-      ) : (
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragOver(true);
-          }}
-          onDragLeave={() => setDragOver(false)}
-          onDrop={(e) => void handleDropBundle(e)}
-          className="wb-card flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 px-4 py-2.5 text-xs dark:border-slate-800/90"
-        >
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-slate-800 dark:text-slate-100">
-              {bundle.sourceLabel}
-            </span>
-            <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-              Manifest:{' '}
-              {bundle.manifest ? (
-                <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                  Detected ({bundle.manifest.schemaVersion})
-                </span>
-              ) : (
-                <span className="text-amber-700 dark:text-amber-400">Absent</span>
-              )}
-            </span>
-            <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-              Error Log:{' '}
-              {bundle.errorLogs.length > 0 ? (
-                <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                  Detected ({bundle.errorLogs.length})
-                </span>
-              ) : (
-                <span className="text-slate-500">Absent</span>
-              )}
-            </span>
-            <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-              Raw Files: {bundle.rawFiles.length}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-              <CheckCircle2 className="h-3 w-3" /> {passTotal} Pass
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-              <AlertTriangle className="h-3 w-3" /> {warnTotal} Warn
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 font-semibold text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
-              <XCircle className="h-3 w-3" /> {failTotal} Fail
-            </span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {onBack && (
             <button
               type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="ml-1 rounded-md border border-slate-200 px-2 py-0.5 font-medium text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+              onClick={onBack}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
             >
-              Replace Files
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>{backLabel ?? 'Back'}</span>
             </button>
+          )}
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-50">
+              Validate
+            </h1>
           </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200/90 bg-emerald-50/80 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            100% Local Browser Memory — Zero Uploads
+          </span>
         </div>
-      )}
 
-      {/* 3. 3-Mode Segmented Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Clean 2-Tab Workspace Switcher */}
         <div
           role="tablist"
-          aria-label="Validation Modes"
-          className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900"
+          aria-label="Validation workspace tabs"
+          className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 dark:border-slate-700 dark:bg-slate-800"
         >
-          {(
-            [
-              { id: 'capture_health', label: '1. Capture Health' },
-              { id: 'local_mirror', label: '2. Local Mirror & 4-Point Audit' },
-              { id: 'report_diff', label: '3. Raw vs. Report Diff' },
-            ] as const
-          ).map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              role="tab"
-              aria-selected={subMode === m.id}
-              onClick={() => setSubMode(m.id)}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                subMode === m.id
-                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-slate-100'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-              }`}
-            >
-              {m.label}
-            </button>
-          ))}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mainTab === 'field_lookup'}
+            onClick={() => setMainTab('field_lookup')}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+              mainTab === 'field_lookup'
+                ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-900 dark:text-indigo-300'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+            }`}
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            <span>Field &amp; Column Lookup</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mainTab === 'raw_log_check'}
+            onClick={() => setMainTab('raw_log_check')}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+              mainTab === 'raw_log_check'
+                ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-900 dark:text-indigo-300'
+                : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+            }`}
+          >
+            <Upload className="h-3.5 w-3.5" />
+            <span>Raw Log Check (Local Only)</span>
+            {localFiles.length > 0 && (
+              <span className="rounded-full bg-emerald-600 px-1.5 py-0.2 font-mono text-[10px] font-bold text-white">
+                {localFiles.length}
+              </span>
+            )}
+          </button>
         </div>
       </div>
 
-      {!bundle || !reconciliation ? (
-        <div className="wb-card rounded-xl border border-slate-200/90 px-5 py-10 text-center text-xs text-slate-500 dark:border-slate-800/90 dark:text-slate-400">
-          Load a local capture bundle or click <strong className="text-slate-700 dark:text-slate-200">Load Synthetic Test Bundle</strong> to inspect 3-way capture health, run the 4-point Local Mirror audit, or diff against an exported Excel/CSV report.
-        </div>
-      ) : (
-        <>
-          {/* MODE 1: CAPTURE HEALTH */}
-          {subMode === 'capture_health' && (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(
-                    [
-                      { id: 'all', label: `All (${reconciliation.items.length})` },
-                      { id: 'pass', label: `Pass (${passTotal})` },
-                      { id: 'warn', label: `Warnings (${warnTotal})` },
-                      { id: 'fail', label: `Failures (${failTotal})` },
-                      {
-                        id: 'rbac',
-                        label: `RBAC Blockers (${reconciliation.counts.fail_rbac})`,
-                      },
-                    ] as const
-                  ).map((pill) => (
-                    <button
-                      key={pill.id}
-                      type="button"
-                      onClick={() => setHealthFilter(pill.id)}
-                      className={`rounded-full border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
-                        healthFilter === pill.id
-                          ? 'border-indigo-600 bg-indigo-600 text-white dark:border-indigo-500 dark:bg-indigo-500'
-                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
-                      }`}
-                    >
-                      {pill.label}
-                    </button>
-                  ))}
+      {/* =================================================================== */}
+      {/* SUB-TAB 1 (DEFAULT): FIELD & COLUMN LOOKUP (PLAIN-ENGLISH)          */}
+      {/* =================================================================== */}
+      {mainTab === 'field_lookup' && (
+        <div className="space-y-3" data-section="field-column-lookup">
+          {/* Search Bar + Scope Toggle (Current Device | All 99 Devices) */}
+          <div className="wb-card space-y-2.5 rounded-xl border border-slate-200/90 p-3.5 dark:border-slate-800/90">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="relative flex-1 min-w-[260px]">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={lookupInput}
+                  onChange={(e) => setLookupInput(e.target.value)}
+                  placeholder="Type any report column name, raw field, sheet name, or device (e.g. Unassigned Licenses, Data Reduction, Serial Number)..."
+                  aria-label="Search report columns and raw fields"
+                  className="w-full rounded-lg border border-slate-200/90 bg-slate-50/80 py-2 pl-9 pr-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-[#0b101c] dark:text-slate-100"
+                />
+                {lookupInput && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLookupInput('');
+                      setLookupQuery('');
+                    }}
+                    aria-label="Clear field search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div
+                role="group"
+                aria-label="Field lookup scope"
+                className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 dark:border-slate-700 dark:bg-slate-800"
+              >
+                <button
+                  type="button"
+                  disabled={!view}
+                  onClick={() => view && setLookupScope('current')}
+                  title={!view ? 'Open a device blueprint to filter to Current Device' : undefined}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                    lookupScope === 'current' && view
+                      ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-900 dark:text-indigo-300 cursor-pointer'
+                      : !view
+                        ? 'text-slate-400 cursor-not-allowed dark:text-slate-600'
+                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer'
+                  }`}
+                >
+                  Current Device{view ? ` (${currentDeviceFields.length})` : ''}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLookupScope('all')}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    lookupScope === 'all' || !view
+                      ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-900 dark:text-indigo-300'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                  }`}
+                >
+                  All 99 Devices{globalFields.length > 0 ? ` (${globalFields.length})` : ''}
+                </button>
+              </div>
+            </div>
+
+            {/* Optional Sheet Filter Pills (when scoped to Current Device) */}
+            {lookupScope === 'current' && view && currentDeviceSheets.length > 1 && (
+              <div className="wb-no-scrollbar flex items-center gap-1.5 overflow-x-auto pt-0.5">
+                <span className="shrink-0 text-[11px] font-semibold text-slate-400">
+                  Sheet:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedSheetFilter('all')}
+                  className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                    selectedSheetFilter === 'all'
+                      ? 'border-indigo-600 bg-indigo-600 text-white'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                  }`}
+                >
+                  All Sheets ({currentDeviceFields.length})
+                </button>
+                {currentDeviceSheets.map((sh) => (
+                  <button
+                    key={sh.name}
+                    type="button"
+                    onClick={() => setSelectedSheetFilter(sh.name)}
+                    className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                      selectedSheetFilter === sh.name
+                        ? 'border-indigo-600 bg-indigo-600 text-white'
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                    }`}
+                  >
+                    {sh.name} ({sh.count})
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Loading / Error State for Lazy field-lookup-index.json */}
+          {lookupScope === 'all' && globalLoading ? (
+            <div className="wb-card flex flex-col items-center justify-center rounded-xl border border-slate-200/90 px-6 py-16 text-center dark:border-slate-800/90">
+              <Loader2 className="h-6 w-6 animate-spin text-indigo-500" />
+              <p className="mt-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                Loading plain-English field index across all 99 devices…
+              </p>
+            </div>
+          ) : lookupScope === 'all' && globalError ? (
+            <div className="wb-card flex flex-col items-center justify-center rounded-xl border border-rose-200 px-6 py-14 text-center space-y-2.5 dark:border-rose-900/70">
+              <AlertTriangle className="h-6 w-6 text-rose-500" />
+              <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+                Could not load field lookup index
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {globalError}
+              </p>
+              <button
+                type="button"
+                onClick={() => loadGlobalFieldIndex()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>Retry</span>
+              </button>
+            </div>
+          ) : (
+            /* 2-Pane Master-Detail: Matching Fields List + 5-Block Plain-English Explanation Card */
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+              {/* Left Pane: Matching Report Columns */}
+              <div className="lg:col-span-5 wb-card overflow-hidden rounded-xl border border-slate-200/90 dark:border-slate-800/90">
+                <div className="flex items-center justify-between border-b border-slate-200/80 bg-slate-50 px-3.5 py-2 text-[11px] font-semibold text-slate-500 dark:border-slate-800 dark:bg-[#0d1424] dark:text-slate-400">
+                  <span>Matching Report Columns</span>
+                  <span className="font-mono tabular-nums">
+                    {filteredFields.length.toLocaleString()}
+                  </span>
                 </div>
 
-                <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 text-xs dark:border-slate-800 dark:bg-slate-900">
-                  <button
-                    type="button"
-                    onClick={() => onChangeReconcileMode('active_scope')}
-                    className={`rounded-md px-2.5 py-1 font-semibold cursor-pointer ${
-                      reconcileMode === 'active_scope'
-                        ? 'bg-slate-900 text-white dark:bg-indigo-600'
-                        : 'text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
-                    Active Scope Only
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onChangeReconcileMode('full_catalog')}
-                    className={`rounded-md px-2.5 py-1 font-semibold cursor-pointer ${
-                      reconcileMode === 'full_catalog'
-                        ? 'bg-slate-900 text-white dark:bg-indigo-600'
-                        : 'text-slate-600 dark:text-slate-400'
-                    }`}
-                  >
-                    Full Catalog ({view.allMethodDataCommands.length})
-                  </button>
+                <div className="max-h-[64vh] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {visibleFields.length === 0 ? (
+                    <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                      No report columns match &ldquo;{lookupQuery}&rdquo;.
+                    </div>
+                  ) : (
+                    visibleFields.map((rec) => {
+                      const isActive = selectedRecord?.id === rec.id;
+                      const isExt = rec.sourceType === 'external_db';
+                      return (
+                        <button
+                          key={rec.id}
+                          type="button"
+                          onClick={() => setSelectedFieldId(rec.id)}
+                          className={`flex w-full flex-col items-start gap-1 px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
+                            isActive
+                              ? 'bg-indigo-50/90 border-l-2 border-indigo-600 dark:bg-indigo-950/50 dark:border-indigo-400'
+                              : 'hover:bg-slate-50 dark:hover:bg-slate-800/40'
+                          }`}
+                        >
+                          <div className="flex w-full items-center justify-between gap-2">
+                            <span className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+                              {rec.columnName}
+                            </span>
+                            {isExt && (
+                              <span className="shrink-0 rounded bg-amber-100 px-1.5 py-0.2 text-[9px] font-semibold text-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
+                                External
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+                            {lookupScope === 'all' && (
+                              <span className="font-semibold text-indigo-700 dark:text-indigo-300">
+                                {rec.deviceName}
+                              </span>
+                            )}
+                            <span className="rounded bg-slate-100 px-1.5 py-0.2 font-medium dark:bg-slate-800">
+                              {rec.reportName}
+                            </span>
+                            {rec.fileName && (
+                              <span className="truncate font-mono text-slate-400 dark:text-slate-500 max-w-[180px]">
+                                {rec.fileName}
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
+
+                  {filteredFields.length > visibleFields.length && (
+                    <div className="p-3 text-center">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFieldVisibleLimit((n) => n + FIELD_LIST_PAGE_SIZE)
+                        }
+                        className="rounded-md border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 cursor-pointer"
+                      >
+                        Show {Math.min(FIELD_LIST_PAGE_SIZE, filteredFields.length - visibleFields.length)} more
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              <div className="wb-card max-h-[62vh] overflow-auto rounded-xl border border-slate-200/90 dark:border-slate-800/90">
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur-xs shadow-[inset_0_-1px_0_rgba(226,232,240,0.9)] dark:bg-[#0d1424]/95 dark:shadow-[inset_0_-1px_0_rgba(30,41,59,0.9)]">
-                    <tr className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                      <th className="px-3 py-2.5">Status Verdict</th>
-                      <th className="px-3 py-2.5">Output File</th>
-                      <th className="px-3 py-2.5">Endpoint / Command</th>
-                      <th className="px-3 py-2.5">Format Check</th>
-                      <th className="px-3 py-2.5">Size / Rows</th>
-                      <th className="px-3 py-2.5">Manifest / Error Evidence</th>
-                      <th className="px-3 py-2.5 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                    {filteredHealthItems.map((item) => {
-                      const vStyle = VERDICT_STYLE[item.verdict];
-                      const isOpen = expandedItemId === item.id;
-                      return (
-                        <Fragment key={item.id}>
-                          <tr
-                            className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
-                          >
-                            <td className="px-3 py-2.5 whitespace-nowrap">
-                              <span
-                                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${vStyle.cls}`}
-                              >
-                                <span className={`h-1.5 w-1.5 rounded-full ${vStyle.dot}`} />
-                                {vStyle.label}
+              {/* Right Pane: 5-Block Plain-English Explanation Card */}
+              <div className="lg:col-span-7">
+                {selectedRecord && selectedExplanation ? (
+                  <div className="wb-card rounded-xl border border-slate-200/90 p-5 space-y-4 dark:border-slate-800/90">
+                    {/* Card Header */}
+                    <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3.5 dark:border-slate-800">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h2 className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-50">
+                            {selectedRecord.columnName}
+                          </h2>
+                          <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200/80 dark:bg-indigo-950/60 dark:text-indigo-300 dark:ring-indigo-800/70">
+                            Sheet: {selectedRecord.reportName}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                          <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
+                            <HardDrive className="h-3.5 w-3.5 text-slate-400" />
+                            {selectedRecord.deviceName}
+                          </span>
+                          {selectedRecord.mainColumnName &&
+                            selectedRecord.mainColumnName !== selectedRecord.columnName && (
+                              <span>· Section: {selectedRecord.mainColumnName}</span>
+                            )}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Block 1: What this field is */}
+                    <div className="space-y-1">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        1. What this field is
+                      </div>
+                      <p className="text-xs leading-relaxed text-slate-800 dark:text-slate-200">
+                        {selectedExplanation.whatItIs}
+                      </p>
+                    </div>
+
+                    {/* Block 2: Why it is presented on the report */}
+                    <div className="space-y-1">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        2. Why it is presented on the report
+                      </div>
+                      <p className="text-xs leading-relaxed text-slate-800 dark:text-slate-200">
+                        {selectedExplanation.whyPresented}
+                      </p>
+                    </div>
+
+                    {/* Block 3: Where it comes from */}
+                    <div className="space-y-1.5">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        3. Where it comes from
+                      </div>
+                      {selectedExplanation.whereItComesFrom.isExternalReference ? (
+                        <div className="inline-flex items-center gap-2 rounded-lg border border-amber-300/80 bg-amber-50/90 px-3 py-2 text-xs font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+                          <Database className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                          <span>
+                            {selectedExplanation.whereItComesFrom.externalBadgeLabel}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/80 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-950/60">
+                          {selectedExplanation.whereItComesFrom.commandOrEndpoint && (
+                            <>
+                              <span className="inline-flex items-center gap-1 rounded bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700">
+                                <Terminal className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                                {selectedExplanation.whereItComesFrom.commandOrEndpoint}
                               </span>
-                            </td>
-                            <td className="px-3 py-2.5 font-mono text-[11px] text-slate-800 dark:text-slate-200">
-                              <div>{item.outputFile}</div>
-                              {item.matchLayer !== 'exact' && item.matchLayer !== 'none' && (
-                                <span className="text-[10px] text-indigo-600 dark:text-indigo-400">
-                                  matched via {item.matchLayer}
-                                </span>
-                              )}
-                            </td>
-                            <td className="px-3 py-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-300 max-w-[260px] truncate">
-                              {item.endpointOrCommand}
-                            </td>
-                            <td className="px-3 py-2.5 whitespace-nowrap">
-                              <span
-                                className={`text-[11px] font-medium ${
-                                  item.formatCheck.valid
-                                    ? 'text-emerald-700 dark:text-emerald-400'
-                                    : 'text-rose-700 dark:text-rose-400'
-                                }`}
+                              <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                            </>
+                          )}
+                          <span className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200/80 dark:bg-indigo-950/60 dark:text-indigo-300 dark:ring-indigo-800/70">
+                            <FileCode2 className="h-3 w-3" />
+                            {selectedExplanation.whereItComesFrom.rawFileName || 'Raw Output File'}
+                          </span>
+                          <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                          <code className="rounded bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-sky-700 ring-1 ring-sky-200/80 dark:bg-slate-900 dark:text-sky-300 dark:ring-sky-800/70">
+                            {selectedExplanation.whereItComesFrom.rawFieldName ||
+                              selectedRecord.columnName}
+                          </code>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Block 4: Simple English Rule (NO SQL, NO MATH FORMULAS) */}
+                    <div className="space-y-1">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        4. Simple English Rule
+                      </div>
+                      <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/50 px-3.5 py-2.5 text-xs leading-relaxed text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-100">
+                        {selectedExplanation.simpleEnglishRule}
+                      </div>
+                    </div>
+
+                    {/* Block 5: Quick Manual Check + Jump Buttons */}
+                    <div className="space-y-2">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        5. Quick Manual Check
+                      </div>
+                      <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                        {selectedExplanation.quickManualCheck}
+                      </p>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        {view &&
+                        selectedRecord.deviceId === view.blueprint.id &&
+                        !selectedExplanation.whereItComesFrom.isExternalReference ? (
+                          <>
+                            {onJumpToRawFile && selectedRecord.fileName && (
+                              <button
+                                type="button"
+                                onClick={() => onJumpToRawFile(selectedRecord.fileName)}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 cursor-pointer"
                               >
-                                {item.formatCheck.format.toUpperCase()}{' '}
-                                {item.formatCheck.valid ? 'OK' : 'Issue'}
-                              </span>
-                              {item.formatCheck.concealedPrivacyHashes && (
-                                <div className="text-[10px] text-amber-700 dark:text-amber-400">
-                                  Concealed UPN Hashes
-                                </div>
-                              )}
-                            </td>
-                            <td className="px-3 py-2.5 font-mono text-[11px] whitespace-nowrap text-slate-600 dark:text-slate-300">
-                              {formatBytes(item.matchedFile?.bytes ?? 0)}
-                              {item.formatCheck.rowCount !== null
-                                ? ` / ${item.formatCheck.rowCount} rows`
-                                : ''}
-                            </td>
-                            <td className="px-3 py-2.5 text-[11px] text-slate-600 dark:text-slate-300 max-w-[300px]">
-                              <div>{item.evidenceSummary}</div>
-                              {item.verdict === 'fail_rbac' &&
-                                item.requiredPermissions.length > 0 && (
-                                  <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                                    <span className="rounded bg-rose-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-rose-800 dark:bg-rose-950 dark:text-rose-300">
-                                      Role ({item.permissionTier}):{' '}
-                                      {item.requiredPermissions.join(', ')}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={onViewRequirements}
-                                      className="inline-flex items-center gap-0.5 font-semibold text-indigo-600 hover:underline dark:text-indigo-400 cursor-pointer"
-                                    >
-                                      View Setup in Requirements
-                                      <ArrowRight className="h-3 w-3" />
-                                    </button>
-                                  </div>
-                                )}
-                            </td>
-                            <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                                <FileCode2 className="h-3.5 w-3.5" />
+                                <span>Open in Raw Output</span>
+                              </button>
+                            )}
+                            {onJumpToScopeCommand && matchingCommandIdForSelected && (
                               <button
                                 type="button"
                                 onClick={() =>
-                                  setExpandedItemId(isOpen ? null : item.id)
+                                  onJumpToScopeCommand(matchingCommandIdForSelected)
                                 }
-                                className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
                               >
-                                {isOpen ? (
-                                  <ChevronDown className="h-3 w-3" />
-                                ) : (
-                                  <ChevronRight className="h-3 w-3" />
-                                )}
-                                Inspect
+                                <Terminal className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                                <span>Open in Scope &amp; APIs</span>
                               </button>
-                            </td>
-                          </tr>
-                          {isOpen && (
-                            <tr
-                              className="bg-slate-50/80 dark:bg-slate-950/60"
+                            )}
+                          </>
+                        ) : (
+                          onOpenDeviceReport && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onOpenDeviceReport(
+                                  selectedRecord.deviceId,
+                                  selectedRecord.reportName,
+                                )
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 cursor-pointer"
                             >
-                              <td colSpan={7} className="px-4 py-3">
-                                <div className="grid gap-3 md:grid-cols-2">
-                                  <div>
-                                    <div className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                                      Raw Payload Preview (first 40 lines)
-                                    </div>
-                                    <pre className="max-h-56 overflow-auto rounded-lg border border-slate-200 bg-white p-2.5 font-mono text-[11px] text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
-                                      {item.matchedFile
-                                        ? item.matchedFile.text
-                                            .split(/\r\n|\r|\n/)
-                                            .slice(0, 40)
-                                            .join('\n')
-                                        : '(File absent from bundle)'}
-                                    </pre>
-                                  </div>
-                                  <div className="space-y-2">
-                                    <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                                      Manifest & Error Log Evidence
-                                    </div>
-                                    <div className="rounded-lg border border-slate-200 bg-white p-2.5 font-mono text-[11px] text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                                      <div>Discrepancy Class: {item.discrepancyClass}</div>
-                                      <div>Permission Tier: {item.permissionTier}</div>
-                                      {item.permissionNote && (
-                                        <div className="mt-1 text-slate-500">
-                                          Note: {item.permissionNote}
-                                        </div>
-                                      )}
-                                      {item.errorLogSnippets.length > 0 && (
-                                        <div className="mt-2 border-t border-slate-100 pt-2 text-rose-700 dark:border-slate-800 dark:text-rose-300">
-                                          {item.errorLogSnippets.map((line, i) => (
-                                            <div key={i}>{line}</div>
-                                          ))}
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-                                </div>
-                              </td>
-                            </tr>
-                          )}
-                        </Fragment>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {reconciliation.extraFiles.length > 0 && (
-                <div className="rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-                  <button
-                    type="button"
-                    onClick={() => setShowExtraFiles((s) => !s)}
-                    className="flex w-full items-center justify-between px-4 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-                  >
-                    <span>
-                      Extra / Unrecognized Files ({reconciliation.extraFiles.length})
-                    </span>
-                    {showExtraFiles ? (
-                      <ChevronDown className="h-4 w-4" />
-                    ) : (
-                      <ChevronRight className="h-4 w-4" />
-                    )}
-                  </button>
-                  {showExtraFiles && (
-                    <div className="border-t border-slate-100 px-4 py-2.5 text-xs dark:border-slate-800">
-                      <div className="flex flex-wrap gap-2">
-                        {reconciliation.extraFiles.map((ef) => (
-                          <span
-                            key={ef.id}
-                            className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                          >
-                            {ef.relativePath} ({formatBytes(ef.bytes)})
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* MODE 2: LOCAL MIRROR & 4-POINT AUDIT */}
-          {subMode === 'local_mirror' && localMirror && (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {localMirror.sheets.map((sh) => (
-                    <button
-                      key={sh.reportName}
-                      type="button"
-                      onClick={() => setActiveMirrorTab(sh.reportName)}
-                      className={`rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer ${
-                        activeMirrorSheet?.reportName === sh.reportName
-                          ? 'border-indigo-600 bg-indigo-50 text-indigo-700 dark:border-indigo-500 dark:bg-indigo-950/60 dark:text-indigo-300'
-                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
-                      }`}
-                    >
-                      {sh.reportName}{' '}
-                      <span className="ml-1 font-mono text-[10px] opacity-75">
-                        ({sh.rows.length})
-                      </span>
-                    </button>
-                  ))}
-                </div>
-                <span className="rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold uppercase text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                  Mode: {selection.reportMode}
-                </span>
-              </div>
-
-              {activeMirrorSheet && (
-                <>
-                  {/* 4-Point Targeted Architect Audit Strip */}
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <div className="wb-card rounded-xl border border-slate-200/90 p-3 dark:border-slate-800/90">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                        1. Rows & PK Integrity
-                      </div>
-                      <div className="mt-1 text-base font-bold text-slate-900 dark:text-slate-100">
-                        {activeMirrorSheet.audit.rowAndKeyIntegrity.totalRows} rows •{' '}
-                        {activeMirrorSheet.audit.rowAndKeyIntegrity.distinctPkCount} unique
-                      </div>
-                      <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                        PK: {activeMirrorSheet.audit.rowAndKeyIntegrity.pkColumn}
-                        {activeMirrorSheet.audit.rowAndKeyIntegrity.duplicatePkCount > 0 && (
-                          <span className="ml-1 font-semibold text-rose-600 dark:text-rose-400">
-                            ({activeMirrorSheet.audit.rowAndKeyIntegrity.duplicatePkCount} dup)
-                          </span>
+                              <Table2 className="h-3.5 w-3.5" />
+                              <span>Open {selectedRecord.deviceName} Report</span>
+                              <ArrowRight className="h-3.5 w-3.5" />
+                            </button>
+                          )
                         )}
                       </div>
                     </div>
+                  </div>
+                ) : (
+                  <div className="wb-card rounded-xl border border-dashed border-slate-300 p-12 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                    Select any report column on the left to see its plain-English explanation and manual check steps.
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
-                    <div className="wb-card rounded-xl border border-slate-200/90 p-3 dark:border-slate-800/90">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                        2. Min / Max Extremes
-                      </div>
-                      {activeMirrorSheet.audit.numericExtremes.length > 0 ? (
-                        <div className="mt-1 space-y-0.5 text-[11px] font-mono text-slate-700 dark:text-slate-300">
-                          {activeMirrorSheet.audit.numericExtremes.slice(0, 2).map((ex) => (
-                            <div key={ex.columnName} className="truncate">
-                              <span className="font-sans font-medium">{ex.columnName}:</span>{' '}
-                              {ex.min.toLocaleString()} – {ex.max.toLocaleString()}
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="mt-1 text-xs text-slate-500">No numeric columns</div>
-                      )}
-                    </div>
+      {/* =================================================================== */}
+      {/* SUB-TAB 2 (SECONDARY): RAW LOG CHECK (100% LOCAL IN BROWSER RAM)    */}
+      {/* =================================================================== */}
+      {mainTab === 'raw_log_check' && (
+        <div className="space-y-4" data-section="raw-log-check">
+          {/* Shared Dropzone + Clear Session */}
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDraggingRaw(true);
+            }}
+            onDragLeave={() => setDraggingRaw(false)}
+            onDrop={handleDropRaw}
+            className={`wb-card rounded-xl border-2 border-dashed p-4 transition-colors ${
+              draggingRaw
+                ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/30'
+                : 'border-slate-300/90 dark:border-slate-700/80'
+            }`}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/70 dark:text-indigo-300">
+                  <Upload className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                    {busyIngest
+                      ? 'Extracting & analyzing files locally in RAM…'
+                      : localFiles.length > 0
+                        ? `${localFiles.length} file${localFiles.length === 1 ? '' : 's'} loaded in browser RAM (${summary.totalKb} KB)`
+                        : 'Drop client capture files (.json, .csv, .txt, .xml), a folder, or a .zip bundle'}
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    Shared across Preflight Health, Raw File Table Viewer, and Header .xlsx Linter — zero network uploads, zero localStorage.
+                  </p>
+                </div>
+              </div>
 
-                    <div className="wb-card rounded-xl border border-slate-200/90 p-3 dark:border-slate-800/90">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                        3. Binary GiB vs Decimal GB
-                      </div>
-                      {activeMirrorSheet.audit.unitSpotCheck ? (
-                        <div className="mt-1 text-[11px] text-slate-700 dark:text-slate-300">
-                          <div className="truncate font-semibold">
-                            {activeMirrorSheet.audit.unitSpotCheck.rowKey} (
-                            {activeMirrorSheet.audit.unitSpotCheck.columnName})
-                          </div>
-                          <div className="font-mono">
-                            {activeMirrorSheet.audit.unitSpotCheck.rawBytes.toLocaleString()} B →{' '}
-                            <span className="font-semibold text-indigo-600 dark:text-indigo-400">
-                              {activeMirrorSheet.audit.unitSpotCheck.gib.toFixed(2)} GiB
-                            </span>{' '}
-                            / {activeMirrorSheet.audit.unitSpotCheck.gb.toFixed(2)} GB
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="mt-1 text-xs text-slate-500">
-                          No Byte-unit capacity field on sheet
-                        </div>
-                      )}
-                    </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <input
+                  ref={filesInputRef}
+                  type="file"
+                  multiple
+                  accept=".json,.csv,.txt,.xml,.log,.zip"
+                  className="hidden"
+                  onChange={(e) => {
+                    void handleIngestRaw(e.target.files);
+                    e.target.value = '';
+                  }}
+                />
+                <input
+                  ref={folderInputRef}
+                  type="file"
+                  multiple
+                  // @ts-expect-error webkitdirectory is supported in Chromium/Edge/Firefox
+                  webkitdirectory=""
+                  className="hidden"
+                  onChange={(e) => {
+                    void handleIngestRaw(e.target.files);
+                    e.target.value = '';
+                  }}
+                />
+                <input
+                  ref={zipInputRef}
+                  type="file"
+                  accept=".zip"
+                  className="hidden"
+                  onChange={(e) => {
+                    void handleIngestRaw(e.target.files);
+                    e.target.value = '';
+                  }}
+                />
 
-                    <div className="wb-card rounded-xl border border-slate-200/90 p-3 dark:border-slate-800/90">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-                        4. Completeness %
-                      </div>
-                      <div className="mt-1 text-base font-bold text-slate-900 dark:text-slate-100">
-                        {activeMirrorSheet.audit.completeness.overallPct}%{' '}
-                        <span className="text-xs font-normal text-slate-500">
-                          ({activeMirrorSheet.audit.completeness.populatedCells}/
-                          {activeMirrorSheet.audit.completeness.totalCells} cells)
+                <button
+                  type="button"
+                  onClick={() => filesInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <Upload className="h-3.5 w-3.5 text-indigo-500" />
+                  <span>Files</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => folderInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <FolderOpen className="h-3.5 w-3.5 text-indigo-500" />
+                  <span>Folder</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => zipInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  <Archive className="h-3.5 w-3.5 text-indigo-500" />
+                  <span>.zip</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={localFiles.length === 0 && !localLintResult}
+                  onClick={handleClearSession}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-40 dark:border-rose-900/70 dark:bg-rose-950/50 dark:text-rose-300 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span>{clearedToast ? 'Cleared!' : 'Clear Session'}</span>
+                </button>
+              </div>
+            </div>
+
+            {ingestError && (
+              <div className="mt-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
+                {ingestError}
+              </div>
+            )}
+          </div>
+
+          {/* Auto-Detected collection_manifest.json Banner */}
+          {detectedManifest && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200/90 bg-emerald-50/70 px-4 py-2.5 text-xs text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/35 dark:text-emerald-200">
+              <div className="flex flex-wrap items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span className="font-semibold">
+                  Manifest Detected: {detectedManifest.deviceName}
+                </span>
+                <span className="rounded bg-white/80 px-2 py-0.5 font-mono text-[11px] dark:bg-slate-900/80">
+                  {detectedManifest.osVersion} · {detectedManifest.collectionMethod}
+                </span>
+              </div>
+              <span className="font-mono text-[11px]">
+                {detectedManifest.totals.ok + detectedManifest.totals.emptyOk} /{' '}
+                {detectedManifest.totals.expected} OK
+                {detectedManifest.totals.accessDenied > 0
+                  ? ` · ${detectedManifest.totals.accessDenied} RBAC Denied`
+                  : ''}
+              </span>
+            </div>
+          )}
+
+          {/* Inner Tool Switcher: Preflight | Raw File Table Viewer | Header .xlsx Linter */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: 'preflight', label: `Preflight Health (${localFiles.length})` },
+                { id: 'mirror', label: `Raw File Table Viewer (${mirrorableFiles.length})` },
+                {
+                  id: 'linter',
+                  label: localLintResult
+                    ? `Header .xlsx Linter (${localLintResult.errorCount}E / ${localLintResult.warningCount}W)`
+                    : 'Header .xlsx Linter',
+                },
+              ] as Array<{ id: RawToolSubTab; label: string }>
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setRawToolTab(tab.id)}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                  rawToolTab === tab.id
+                    ? 'border-indigo-600 bg-indigo-600 text-white'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Tool 1: Preflight Health Check */}
+          {rawToolTab === 'preflight' && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                <div className="rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 dark:border-slate-800 dark:bg-[#111827]">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Total Files
+                  </div>
+                  <div className="mt-0.5 font-mono text-lg font-bold tabular-nums text-slate-900 dark:text-slate-100">
+                    {summary.totalFiles}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 px-3.5 py-2.5 dark:border-emerald-900/60 dark:bg-emerald-950/20">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                    Pass
+                  </div>
+                  <div className="mt-0.5 font-mono text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
+                    {summary.pass}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 px-3.5 py-2.5 dark:border-amber-900/60 dark:bg-amber-950/20">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                    Warn
+                  </div>
+                  <div className="mt-0.5 font-mono text-lg font-bold tabular-nums text-amber-800 dark:text-amber-300">
+                    {summary.warn}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-rose-200/80 bg-rose-50/50 px-3.5 py-2.5 dark:border-rose-900/60 dark:bg-rose-950/20">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-rose-700 dark:text-rose-400">
+                    Fail
+                  </div>
+                  <div className="mt-0.5 font-mono text-lg font-bold tabular-nums text-rose-700 dark:text-rose-300">
+                    {summary.fail}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 dark:border-slate-800 dark:bg-[#111827]">
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Total Records
+                  </div>
+                  <div className="mt-0.5 font-mono text-lg font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
+                    {summary.totalRecords.toLocaleString()}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(['all', 'pass', 'warn', 'fail'] as PreflightFilter[]).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      onClick={() => setPreflightFilter(f)}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize cursor-pointer ${
+                        preflightFilter === f
+                          ? 'bg-indigo-600 text-white'
+                          : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700'
+                      }`}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                  <div className="relative ml-1">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      value={preflightSearch}
+                      onChange={(e) => setPreflightSearch(e.target.value)}
+                      placeholder="Filter files or errors..."
+                      className="w-52 rounded-lg border border-slate-200 bg-white py-1 pl-8 pr-2.5 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={localFiles.length === 0}
+                  onClick={() =>
+                    downloadTextFile(
+                      'infrablueprint_preflight_report.csv',
+                      buildPreflightCsv(localFiles),
+                      'text/csv;charset=utf-8',
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-45 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5 text-indigo-500" />
+                  <span>Export Preflight CSV</span>
+                </button>
+              </div>
+
+              <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-[#111827]">
+                {filteredPreflightFiles.length === 0 ? (
+                  <div className="p-10 text-center text-xs text-slate-500 dark:text-slate-400">
+                    {localFiles.length === 0
+                      ? 'Drop raw capture files, a folder, or a .zip archive above to run deterministic preflight checks.'
+                      : 'No files match the current filter.'}
+                  </div>
+                ) : (
+                  <div className="max-h-[60vh] overflow-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 shadow-[inset_0_-1px_0_rgba(226,232,240,0.9)] dark:border-slate-800 dark:bg-[#0d1424] dark:text-slate-400 dark:shadow-[inset_0_-1px_0_rgba(30,41,59,0.9)]">
+                        <tr>
+                          <th className="w-8 px-2.5 py-2.5" />
+                          <th className="px-3 py-2.5">Status</th>
+                          <th className="px-3 py-2.5">File Name</th>
+                          <th className="px-3 py-2.5">Format</th>
+                          <th className="px-3 py-2.5 text-right">Size (KB)</th>
+                          <th className="px-3 py-2.5 text-right">Records</th>
+                          <th className="px-3 py-2.5">Preflight Findings</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                        {filteredPreflightFiles.map((file) => {
+                          const isExpanded = expandedFileId === file.id;
+                          const canExpand = Boolean(file.errorSnippet || file.issues.length > 0);
+                          return (
+                            <Fragment key={file.id}>
+                              <tr
+                                onClick={() =>
+                                  canExpand &&
+                                  setExpandedFileId(isExpanded ? null : file.id)
+                                }
+                                className={`${
+                                  canExpand ? 'cursor-pointer' : ''
+                                } hover:bg-slate-50/80 dark:hover:bg-slate-800/40`}
+                              >
+                                <td className="px-2.5 py-2 text-slate-400">
+                                  {canExpand &&
+                                    (isExpanded ? (
+                                      <ChevronDown className="h-3.5 w-3.5" />
+                                    ) : (
+                                      <ChevronRight className="h-3.5 w-3.5" />
+                                    ))}
+                                </td>
+                                <td className="px-3 py-2 whitespace-nowrap">
+                                  {file.status === 'pass' ? (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-800">
+                                      <CheckCircle2 className="h-3 w-3" />
+                                      PASS
+                                    </span>
+                                  ) : file.status === 'warn' ? (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800 ring-1 ring-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-800">
+                                      <AlertTriangle className="h-3 w-3" />
+                                      WARN
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 ring-1 ring-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:ring-rose-800">
+                                      <XCircle className="h-3 w-3" />
+                                      FAIL
+                                    </span>
+                                  )}
+                                </td>
+                                <td className="px-3 py-2 font-mono text-[11px] font-semibold text-slate-900 dark:text-slate-100">
+                                  {file.relativePath}
+                                </td>
+                                <td className="px-3 py-2 font-mono text-[10px] uppercase text-slate-500">
+                                  {file.ext}
+                                </td>
+                                <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                                  {file.sizeKb.toFixed(1)}
+                                </td>
+                                <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
+                                  {file.recordLabel}
+                                </td>
+                                <td className="px-3 py-2 text-[11px] text-slate-600 dark:text-slate-300">
+                                  {file.issues.length === 0
+                                    ? 'Clean'
+                                    : file.issues.map((i) => i.message).join(' · ')}
+                                </td>
+                              </tr>
+                              {isExpanded && file.errorSnippet && (
+                                <tr className="bg-slate-50/80 dark:bg-slate-950/60">
+                                  <td colSpan={7} className="px-4 py-3">
+                                    <pre className="max-h-48 overflow-auto rounded-lg border border-slate-200 bg-white p-3 font-mono text-[11px] text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200">
+                                      {file.errorSnippet}
+                                    </pre>
+                                  </td>
+                                </tr>
+                              )}
+                            </Fragment>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Tool 2: Raw File Table Viewer (Single Consolidated Mirror Engine) */}
+          {rawToolTab === 'mirror' && (
+            <div className="space-y-3">
+              {mirrorableFiles.length === 0 ? (
+                <div className="wb-card rounded-xl border border-dashed border-slate-300 p-10 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                  Drop one or more non-empty `.json` or `.csv` files above to inspect them in the Raw File Table Viewer.
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={activeMirrorFile?.id ?? ''}
+                        onChange={(e) => setSelectedMirrorFileId(e.target.value)}
+                        aria-label="Select raw file to inspect"
+                        className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      >
+                        {mirrorableFiles.map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.baseName} ({f.recordLabel})
+                          </option>
+                        ))}
+                      </select>
+                      {mirrorTable && (
+                        <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                          root: {mirrorTable.detectedArrayRoot}
                         </span>
-                      </div>
-                      {activeMirrorSheet.audit.completeness.fullyNullColumns.length > 0 && (
-                        <div className="mt-0.5 truncate text-[11px] text-amber-700 dark:text-amber-400">
-                          100% null:{' '}
-                          {activeMirrorSheet.audit.completeness.fullyNullColumns.join(', ')}
-                        </div>
                       )}
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={handleCopyMirrorMarkdown}
+                      disabled={!mirrorTable || Boolean(mirrorTable.parseError)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 cursor-pointer"
+                    >
+                      {copiedSummary ? (
+                        <Check className="h-3.5 w-3.5" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      <span>
+                        {copiedSummary ? 'Copied Markdown' : 'Copy Summary Markdown'}
+                      </span>
+                    </button>
                   </div>
 
-                  {/* Math Invariant & Trap Alerts */}
-                  {(activeMirrorSheet.mathInvariants.length > 0 ||
-                    activeMirrorSheet.relatedTraps.length > 0) && (
-                    <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/30 dark:text-amber-200">
-                      {activeMirrorSheet.mathInvariants.map((m, idx) => (
-                        <div key={`math-${idx}`} className="flex items-start gap-1.5">
-                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                          <span>{m.message}</span>
-                        </div>
-                      ))}
-                      {activeMirrorSheet.relatedTraps.slice(0, 3).map((t) => (
-                        <div key={`trap-${t.number}`} className="flex items-start gap-1.5">
-                          <FileCheck2 className="mt-0.5 h-3.5 w-3.5 shrink-0 opacity-80" />
-                          <span>
-                            <strong>Trap #{t.number} ({t.title}):</strong> {t.detail}
-                          </span>
-                        </div>
-                      ))}
+                  {mirrorTable?.parseError ? (
+                    <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
+                      {mirrorTable.parseError}
                     </div>
-                  )}
-
-                  {activeMirrorSheet.mode === 'cli_text_preview' ? (
-                    <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-                      <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-                        CLI Text Preview (Raw Inspection Mode)
-                      </div>
-                      {activeMirrorSheet.cliPreviewFiles.map((cf) => (
-                        <div key={cf.fileName}>
-                          <div className="mb-1 font-mono text-[11px] text-slate-500">
-                            {cf.fileName} ({cf.totalLines} lines)
+                  ) : mirrorTable ? (
+                    <>
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+                        <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 dark:border-slate-800 dark:bg-[#111827]">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                            1. Row Count
                           </div>
-                          <pre className="max-h-64 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] text-slate-800 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-200">
-                            {cf.previewText}
-                          </pre>
+                          <div className="mt-1 font-mono text-xl font-bold tabular-nums text-slate-900 dark:text-slate-50">
+                            {mirrorTable.rowCount.toLocaleString()}
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                            {mirrorTable.columns.length} flattened columns
+                          </div>
                         </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="relative w-full max-w-xs">
-                          <Search className="pointer-events-none absolute top-2 left-2.5 h-3.5 w-3.5 text-slate-400" />
+
+                        <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 dark:border-slate-800 dark:bg-[#111827]">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                            2. Null / Blank Alerts (0 ≠ null)
+                          </div>
+                          <div className="mt-1 font-mono text-xl font-bold tabular-nums text-amber-700 dark:text-amber-300">
+                            {mirrorTable.nullAlertColumns.length} cols
+                          </div>
+                          <div className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                            {mirrorTable.nullAlertColumns.length === 0
+                              ? 'Zero null/blank cells detected'
+                              : mirrorTable.nullAlertColumns
+                                  .slice(0, 3)
+                                  .map((c) => `${c.column} (${c.nullOrBlankCount})`)
+                                  .join(', ')}
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 dark:border-slate-800 dark:bg-[#111827]">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                              3. Min / Max / Sum
+                            </span>
+                            {mirrorTable.numericColumns.length > 0 && (
+                              <select
+                                value={effectiveNumericCol}
+                                onChange={(e) => setSelectedNumericCol(e.target.value)}
+                                aria-label="Select numeric column"
+                                className="max-w-[140px] rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                              >
+                                {mirrorTable.numericColumns.map((col) => (
+                                  <option key={col} value={col}>
+                                    {col}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </div>
+                          {numericStats ? (
+                            <div className="mt-1.5 space-y-0.5 font-mono text-[11px] tabular-nums text-slate-800 dark:text-slate-200">
+                              <div>
+                                Min: <strong>{formatValueWithUnit(numericStats.min, true, unitMode)}</strong> · Max:{' '}
+                                <strong>{formatValueWithUnit(numericStats.max, true, unitMode)}</strong>
+                              </div>
+                              <div>
+                                Sum:{' '}
+                                <strong className="text-indigo-600 dark:text-indigo-400">
+                                  {formatValueWithUnit(numericStats.sum, true, unitMode)}
+                                </strong>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="mt-2 text-[11px] text-slate-400">
+                              No numeric columns in this file
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 dark:border-slate-800 dark:bg-[#111827]">
+                          <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                            4. Unit Converter (Numeric Cols)
+                          </div>
+                          <div className="mt-2 flex flex-wrap gap-1">
+                            {UNIT_MODES.map((m) => (
+                              <button
+                                key={m}
+                                type="button"
+                                onClick={() => setUnitMode(m)}
+                                className={`rounded-md px-2 py-1 font-mono text-[10px] font-semibold cursor-pointer ${
+                                  unitMode === m
+                                    ? 'bg-indigo-600 text-white'
+                                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                                }`}
+                              >
+                                {UNIT_CONVERSION_META[m].label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <div className="relative">
+                          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                           <input
                             type="text"
-                            value={mirrorSearch}
-                            onChange={(e) => setMirrorSearch(e.target.value)}
-                            placeholder="Filter extracted rows..."
-                            className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pr-3 pl-8 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
+                            value={mirrorColSearch}
+                            onChange={(e) => setMirrorColSearch(e.target.value)}
+                            placeholder="Filter column names..."
+                            className="w-52 rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-2.5 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                           />
                         </div>
-                        <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+                        <div className="relative">
+                          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                           <input
-                            type="checkbox"
-                            checked={showByteUnits}
-                            onChange={(e) => setShowByteUnits(e.target.checked)}
-                            className="rounded border-slate-300 text-indigo-600"
+                            type="text"
+                            value={mirrorRowSearch}
+                            onChange={(e) => setMirrorRowSearch(e.target.value)}
+                            placeholder="Search cell values..."
+                            className="w-56 rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-2.5 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                           />
-                          Show Raw Bytes vs GiB / GB
-                        </label>
+                        </div>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Showing {visibleMirrorRows.length} of {mirrorTable.rowCount} rows ·{' '}
+                          {visibleMirrorColumns.length} cols
+                        </span>
                       </div>
 
-                      <div className="wb-card max-h-[460px] overflow-auto rounded-xl border border-slate-200/90 dark:border-slate-800/90">
-                        <table className="w-full border-collapse text-left text-xs">
-                          <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur-xs shadow-[inset_0_-1px_0_rgba(226,232,240,0.9)] dark:bg-[#0d1424]/95 dark:shadow-[inset_0_-1px_0_rgba(30,41,59,0.9)]">
-                            <tr className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                              <th className="px-3 py-2">#</th>
-                              {activeMirrorSheet.columns.map((col) => (
-                                <th key={col.id} className="px-3 py-2 whitespace-nowrap">
-                                  {col.effectiveColumnName || col.columnName}
+                      <div className="max-h-[58vh] overflow-auto rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-[#111827]">
+                        <table className="w-full border-collapse text-left font-mono text-[11px]">
+                          <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[10px] text-slate-600 shadow-[inset_0_-1px_0_rgba(226,232,240,0.9)] dark:border-slate-800 dark:bg-[#0d1424] dark:text-slate-300 dark:shadow-[inset_0_-1px_0_rgba(30,41,59,0.9)]">
+                            <tr>
+                              <th className="w-10 border-r border-slate-200/70 px-2.5 py-2 text-right text-slate-400 dark:border-slate-800">
+                                #
+                              </th>
+                              {visibleMirrorColumns.map((col) => (
+                                <th key={col} className="whitespace-nowrap px-3 py-2 font-semibold">
+                                  {col}
                                 </th>
                               ))}
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                            {filteredMirrorRows.length === 0 ? (
-                              <tr>
-                                <td
-                                  colSpan={activeMirrorSheet.columns.length + 1}
-                                  className="px-4 py-6 text-center text-slate-500"
-                                >
-                                  No extracted rows match this sheet in the loaded bundle.
+                            {visibleMirrorRows.map((row, idx) => (
+                              <tr
+                                key={idx}
+                                className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                              >
+                                <td className="border-r border-slate-200/60 px-2.5 py-1.5 text-right text-slate-400 dark:border-slate-800">
+                                  {idx + 1}
                                 </td>
-                              </tr>
-                            ) : (
-                              filteredMirrorRows.map((row) => (
-                                <tr
-                                  key={row.rowIndex}
-                                  className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
-                                >
-                                  <td className="px-3 py-2 font-mono text-[11px] text-slate-400">
-                                    {row.rowIndex + 1}
-                                  </td>
-                                  {activeMirrorSheet.columns.map((col) => {
-                                    const cell = row.cells[col.id];
-                                    return (
-                                      <td
-                                        key={col.id}
-                                        className="px-3 py-2 font-mono text-[11px] text-slate-800 dark:text-slate-200"
-                                      >
-                                        <span
-                                          className={
-                                            cell?.state === 'missing_key'
-                                              ? 'text-amber-600 dark:text-amber-400'
-                                              : cell?.state === 'explicit_null'
-                                                ? 'italic text-slate-400'
-                                                : ''
-                                          }
-                                        >
-                                          {cell?.displayValue ?? '—'}
+                                {visibleMirrorColumns.map((col) => {
+                                  const val = row[col];
+                                  const isNullOrBlank =
+                                    val === null || val === undefined || val === '';
+                                  return (
+                                    <td
+                                      key={col}
+                                      className="whitespace-nowrap px-3 py-1.5 text-slate-800 dark:text-slate-200"
+                                    >
+                                      {isNullOrBlank ? (
+                                        <span className="italic text-amber-600 dark:text-amber-400">
+                                          null
                                         </span>
-                                        {showByteUnits &&
-                                          cell?.gibValue !== undefined &&
-                                          cell?.gbValue !== undefined && (
-                                            <div className="text-[10px] text-indigo-600 dark:text-indigo-400">
-                                              {cell.gibValue.toFixed(2)} GiB /{' '}
-                                              {cell.gbValue.toFixed(2)} GB
-                                            </div>
-                                          )}
-                                      </td>
-                                    );
-                                  })}
-                                </tr>
-                              ))
-                            )}
+                                      ) : (
+                                        formatValueWithUnit(
+                                          val,
+                                          numericColSet.has(col),
+                                          unitMode,
+                                        )
+                                      )}
+                                    </td>
+                                  );
+                                })}
+                              </tr>
+                            ))}
                           </tbody>
                         </table>
                       </div>
-                    </div>
-                  )}
+                    </>
+                  ) : null}
                 </>
               )}
             </div>
           )}
 
-          {/* MODE 3: RAW VS REPORT DIFF */}
-          {subMode === 'report_diff' && localMirror && (
+          {/* Tool 3: Header .xlsx Linter */}
+          {rawToolTab === 'linter' && (
             <div className="space-y-3">
-              <input
-                ref={reportFileInputRef}
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                className="hidden"
-                onChange={(e) => {
-                  void handleLoadReportFile(e.target.files);
-                  e.target.value = '';
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDraggingXlsx(true);
                 }}
-              />
-
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
-                <div className="text-xs">
-                  <div className="font-semibold text-slate-800 dark:text-slate-100">
-                    Compare Extracted Raw Logs vs. Final Report Workbook (.xlsx / .csv / Paste)
+                onDragLeave={() => setDraggingXlsx(false)}
+                onDrop={handleDropXlsx}
+                className={`rounded-xl border-2 border-dashed p-4 transition-colors ${
+                  draggingXlsx
+                    ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/30'
+                    : 'border-slate-300 bg-white dark:border-slate-700 dark:bg-[#111827]'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <FileSpreadsheet className="h-5 w-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <div>
+                      <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                        {localLintResult
+                          ? `Linted: ${localLintResult.workbookName}`
+                          : 'Drop any 8-column Report Header .xlsx workbook'}
+                      </div>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Checks Row 1 headers, blank rows, placeholders, duplicates, Clickable targets, and verifies Raw JSON paths against {jsonFilesLoadedCount} loaded JSON file{jsonFilesLoadedCount === 1 ? '' : 's'}.
+                      </p>
+                    </div>
                   </div>
-                  <div className="text-slate-500 dark:text-slate-400">
-                    {importedWorkbook
-                      ? `Loaded: ${importedWorkbook.sourceName} (${importedWorkbook.sheets.length} sheet${importedWorkbook.sheets.length === 1 ? '' : 's'})`
-                      : 'Upload your exported .xlsx/.csv report or paste tab/comma-separated rows for locked portal checks.'}
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => reportFileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
-                  >
-                    <FileSpreadsheet className="h-3.5 w-3.5" />
-                    Upload .xlsx / .csv
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowPasteBox((s) => !s)}
-                    className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 cursor-pointer"
-                  >
-                    {showPasteBox ? 'Hide Paste Table' : 'Paste Table / OCR Text'}
-                  </button>
-                </div>
-              </div>
-
-              {showPasteBox && (
-                <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                  <textarea
-                    value={pastedText}
-                    onChange={(e) => setPastedText(e.target.value)}
-                    rows={5}
-                    placeholder="Paste CSV or Tab-separated report headers + rows here..."
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 p-2.5 font-mono text-xs text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
-                  />
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-slate-500">
-                      Supports comma-separated CSV or Excel tab-separated pastes directly in memory.
-                    </span>
+                  <div>
+                    <input
+                      ref={xlsxInputRef}
+                      type="file"
+                      accept=".xlsx,.xls"
+                      className="hidden"
+                      onChange={(e) => {
+                        void handleIngestXlsx(e.target.files);
+                        e.target.value = '';
+                      }}
+                    />
                     <button
                       type="button"
-                      onClick={handleApplyPastedReport}
-                      className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 cursor-pointer"
+                      onClick={() => xlsxInputRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
                     >
-                      Run Diff
+                      <FileSpreadsheet className="h-3.5 w-3.5" />
+                      <span>Choose .xlsx</span>
                     </button>
                   </div>
                 </div>
-              )}
+                {lintError && (
+                  <div className="mt-2.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200">
+                    {lintError}
+                  </div>
+                )}
+              </div>
 
-              {diffError && (
-                <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
-                  {diffError}
-                </div>
-              )}
-
-              {diffResult && (
+              {localLintResult && (
                 <>
-                  <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-900">
-                    <label className="flex items-center gap-1.5">
-                      <span className="font-semibold text-slate-600 dark:text-slate-400">
-                        Blueprint Sheet:
-                      </span>
-                      <select
-                        value={diffBlueprintMirrorSheet?.reportName ?? ''}
-                        onChange={(e) => setSelectedBlueprintSheet(e.target.value)}
-                        className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800"
-                      >
-                        {localMirror.sheets.map((s) => (
-                          <option key={s.reportName} value={s.reportName}>
-                            {s.reportName}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(
+                        [
+                          { id: 'all', label: `All (${localLintResult.issues.length})` },
+                          { id: 'error', label: `Errors (${localLintResult.errorCount})` },
+                          { id: 'warning', label: `Warnings (${localLintResult.warningCount})` },
+                          {
+                            id: 'missing_path',
+                            label: `Missing Raw Paths (${localLintResult.missingRawPathCount})`,
+                          },
+                        ] as Array<{ id: LintFilter; label: string }>
+                      ).map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setLintFilter(f.id)}
+                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold cursor-pointer ${
+                            lintFilter === f.id
+                              ? 'bg-indigo-600 text-white'
+                              : 'bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:ring-slate-700'
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                      <div className="relative ml-1">
+                        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                        <input
+                          type="text"
+                          value={lintSearch}
+                          onChange={(e) => setLintSearch(e.target.value)}
+                          placeholder="Filter sheet, rule, details..."
+                          className="w-52 rounded-lg border border-slate-200 bg-white py-1 pl-8 pr-2.5 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                        />
+                      </div>
+                    </div>
 
-                    <label className="flex items-center gap-1.5">
-                      <span className="font-semibold text-slate-600 dark:text-slate-400">
-                        Report Sheet:
-                      </span>
-                      <select
-                        value={activeImportedSheet?.sheetName ?? ''}
-                        onChange={(e) => setSelectedImportedSheet(e.target.value)}
-                        className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800"
-                      >
-                        {importedWorkbook?.sheets.map((s) => (
-                          <option key={s.sheetName} value={s.sheetName}>
-                            {s.sheetName}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <label className="flex items-center gap-1.5">
-                      <span className="font-semibold text-slate-600 dark:text-slate-400">
-                        Join Key:
-                      </span>
-                      <select
-                        value={joinKeyCol}
-                        onChange={(e) => setJoinKeyCol(e.target.value)}
-                        className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs dark:border-slate-700 dark:bg-slate-800"
-                      >
-                        {(diffBlueprintMirrorSheet?.columns ?? []).map((c) => {
-                          const label = c.effectiveColumnName || c.columnName;
-                          return (
-                            <option key={c.id} value={label}>
-                              {label}
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </label>
-
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={normalizeWwnMac}
-                        onChange={(e) => setNormalizeWwnMac(e.target.checked)}
-                      />
-                      Normalize WWN/MAC
-                    </label>
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={shortHostname}
-                        onChange={(e) => setShortHostname(e.target.checked)}
-                      />
-                      Match Short Hostname
-                    </label>
-                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={mismatchesOnly}
-                        onChange={(e) => setMismatchesOnly(e.target.checked)}
-                      />
-                      Mismatches Only
-                    </label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadTextFile(
+                          'infrablueprint_header_lint_report.csv',
+                          buildHeaderLintCsv(localLintResult),
+                          'text/csv;charset=utf-8',
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+                    >
+                      <Download className="h-3.5 w-3.5 text-indigo-500" />
+                      <span>Export Lint Report (.csv)</span>
+                    </button>
                   </div>
 
-                  {/* Discrepancy Type A/B/C/D Summary */}
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                      Matches: {diffResult.counts.matches}
-                    </span>
-                    <span className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 font-semibold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                      Type A (Not Collected): {diffResult.counts.typeA}
-                    </span>
-                    <span className="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 font-semibold text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
-                      Type B (Missing in Raw): {diffResult.counts.typeB}
-                    </span>
-                    <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                      Type C (Missing in Report): {diffResult.counts.typeC}
-                    </span>
-                    <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-semibold text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
-                      Type D (Value Mismatch): {diffResult.counts.typeD}
-                    </span>
-                  </div>
-
-                  <div className="wb-card max-h-[58vh] overflow-auto rounded-xl border border-slate-200/90 dark:border-slate-800/90">
-                    <table className="w-full border-collapse text-left text-xs">
-                      <thead className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur-xs shadow-[inset_0_-1px_0_rgba(226,232,240,0.9)] dark:bg-[#0d1424]/95 dark:shadow-[inset_0_-1px_0_rgba(30,41,59,0.9)]">
-                        <tr className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                          <th className="px-3 py-2.5">Join Key</th>
-                          <th className="px-3 py-2.5">Column</th>
-                          <th className="px-3 py-2.5">Raw Value</th>
-                          <th className="px-3 py-2.5">Report Value</th>
-                          <th className="px-3 py-2.5">Discrepancy Type</th>
-                          <th className="px-3 py-2.5">Automated Root-Cause Hint</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                        {visibleDiffItems.length === 0 ? (
-                          <tr>
-                            <td
-                              colSpan={6}
-                              className="px-4 py-6 text-center text-slate-500"
-                            >
-                              {mismatchesOnly
-                                ? 'Zero discrepancies detected between Raw capture and imported Report!'
-                                : 'No comparable rows found.'}
-                            </td>
-                          </tr>
-                        ) : (
-                          visibleDiffItems.map((row) => (
-                            <tr
-                              key={row.id}
-                              className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
-                            >
-                              <td className="px-3 py-2 font-mono text-[11px] font-semibold text-slate-800 dark:text-slate-200">
-                                {row.joinKey}
-                              </td>
-                              <td className="px-3 py-2 text-slate-700 dark:text-slate-300">
-                                {row.columnName}
-                              </td>
-                              <td className="px-3 py-2 font-mono text-[11px] text-slate-700 dark:text-slate-300">
-                                {row.rawValue}
-                              </td>
-                              <td className="px-3 py-2 font-mono text-[11px] text-slate-700 dark:text-slate-300">
-                                {row.reportValue}
-                              </td>
-                              <td className="px-3 py-2 whitespace-nowrap">
-                                {row.status === 'match' ? (
-                                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                                    Match
-                                  </span>
-                                ) : (
-                                  <span
-                                    className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${DIFF_TYPE_BADGE[row.status]}`}
-                                  >
-                                    {row.status}
-                                  </span>
-                                )}
-                              </td>
-                              <td className="px-3 py-2 text-[11px] text-slate-600 dark:text-slate-300">
-                                {row.rootCauseHint}
-                              </td>
+                  <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-[#111827]">
+                    {filteredLintIssues.length === 0 ? (
+                      <div className="flex flex-col items-center justify-center p-10 text-center">
+                        <CheckCircle2 className="h-7 w-7 text-emerald-500" />
+                        <p className="mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                          {localLintResult.issues.length === 0
+                            ? 'Zero issues found — workbook passed all header & path checks!'
+                            : 'No issues match the current filter.'}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="max-h-[60vh] overflow-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 shadow-[inset_0_-1px_0_rgba(226,232,240,0.9)] dark:border-slate-800 dark:bg-[#0d1424] dark:text-slate-400 dark:shadow-[inset_0_-1px_0_rgba(30,41,59,0.9)]">
+                            <tr>
+                              <th className="px-3 py-2.5">Sheet</th>
+                              <th className="px-3 py-2.5 text-right">Row</th>
+                              <th className="px-3 py-2.5">Column</th>
+                              <th className="px-3 py-2.5">Severity</th>
+                              <th className="px-3 py-2.5">Rule</th>
+                              <th className="px-3 py-2.5">Details</th>
                             </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                            {filteredLintIssues.map((issue) => (
+                              <tr
+                                key={issue.id}
+                                className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                              >
+                                <td className="px-3 py-2 font-semibold text-slate-900 dark:text-slate-100">
+                                  {issue.sheet}
+                                </td>
+                                <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-500">
+                                  {issue.row}
+                                </td>
+                                <td className="px-3 py-2 font-mono text-[11px] text-slate-700 dark:text-slate-300">
+                                  {issue.column}
+                                </td>
+                                <td className="px-3 py-2 whitespace-nowrap">
+                                  <span
+                                    className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                                      issue.severity === 'error'
+                                        ? 'bg-rose-50 text-rose-700 ring-1 ring-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:ring-rose-800'
+                                        : 'bg-amber-50 text-amber-800 ring-1 ring-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-800'
+                                    }`}
+                                  >
+                                    {issue.severity}
+                                  </span>
+                                </td>
+                                <td className="px-3 py-2 font-semibold text-slate-800 dark:text-slate-200">
+                                  {issue.rule}
+                                </td>
+                                <td className="px-3 py-2 text-[11px] text-slate-600 dark:text-slate-300">
+                                  {issue.details}
+                                  {issue.suggestion && (
+                                    <span className="ml-1.5 font-mono text-indigo-600 dark:text-indigo-400">
+                                      (Did you mean: {issue.suggestion}?)
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
                   </div>
                 </>
               )}
             </div>
           )}
-        </>
-      )}
-        </>
+        </div>
       )}
     </div>
   );
