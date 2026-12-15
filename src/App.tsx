@@ -1160,6 +1160,8 @@ export function App() {
               onSwitchMethod={(method) => handleSelectionChange({ method })}
               onToggleEndpoint={handleToggleEndpoint}
               onConfigureScope={() => navigateToPage('scope')}
+              onViewRawSample={handleJumpToRawSample}
+              onViewReportSheet={handleJumpToReportSheet}
             />
           )}
 
