@@ -35,12 +35,25 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import type { ResolvedBlueprintView, SelectionState } from '../types/blueprint';
+import type {
+  DeviceBlueprint,
+  ResolvedBlueprintView,
+  SelectionState,
+} from '../types/blueprint';
 import type { CollectionManifest } from '../types/manifest';
-import { getBrandDisplayName } from '../data/generated/blueprintMeta';
+import {
+  BLUEPRINT_SUMMARIES,
+  getBrandDisplayName,
+} from '../data/generated/blueprintMeta';
+import {
+  getCachedBlueprintById,
+  loadBlueprintById,
+} from '../data/generated/blueprintLoaders';
 import { downloadTextFile } from '../utils/exporters';
 import {
   explainReportField,
+  extractRawSourceSnippet,
+  extractReportPositionContext,
   hydrateCompactFieldIndex,
   type CompactFieldLookupBundle,
   type FieldLookupRecord,
@@ -67,14 +80,23 @@ import {
   type LintSeverity,
 } from '../utils/validation/headerLinter';
 
+export interface ExactReportRowTarget {
+  deviceId: string;
+  sheetName: string;
+  headerId?: string;
+  columnName: string;
+}
+
 export interface ValidatePageProps {
   view?: ResolvedBlueprintView | null;
   selection?: SelectionState;
   backLabel?: string;
   onBack?: () => void;
-  onJumpToRawFile?: (fileName: string) => void;
-  onJumpToScopeCommand?: (commandId: string) => void;
-  onOpenDeviceReport?: (deviceId: string, sheetName: string) => void;
+  recentDevices?: string[];
+  onRecordRecentDevice?: (deviceId: string) => void;
+  onOpenExactReportRow?: (target: ExactReportRowTarget) => void;
+  onJumpToRawFile?: (deviceId: string, fileName: string, rawFieldPath?: string) => void;
+  onJumpToScopeCommand?: (deviceId: string, commandId?: string, fileName?: string) => void;
   localFiles: LocalRawFile[];
   onSetLocalFiles: (files: LocalRawFile[]) => void;
   localLintResult: HeaderLintResult | null;
@@ -91,7 +113,61 @@ type PreflightFilter = 'all' | PreflightSeverity;
 type LintFilter = 'all' | LintSeverity | 'missing_path';
 
 const UNIT_MODES: UnitConversionMode[] = ['raw', 'gib', 'mib', 'gb', 'mb'];
-const FIELD_LIST_PAGE_SIZE = 60;
+const FIELD_LIST_PAGE_SIZE = 40;
+const STARTER_QUICK_PICK_IDS = [
+  'microsoft-365-tenant',
+  'pure-flasharray',
+  'dell-networker',
+  'dell-powerstore',
+];
+
+function buildFieldRecordsFromBlueprint(bp: DeviceBlueprint): FieldLookupRecord[] {
+  const brandDisplay = getBrandDisplayName(bp);
+  const deviceName = bp.deviceFamily.toLowerCase().includes(brandDisplay.toLowerCase())
+    ? bp.deviceFamily
+    : `${brandDisplay} ${bp.deviceFamily}`;
+
+  const cmdByFile = new Map<string, string>();
+  for (const c of bp.commands) {
+    const label = c.httpMethod ? `${c.httpMethod} ${c.commandOrPath}` : c.commandOrPath;
+    if (c.targetFileName && !cmdByFile.has(c.targetFileName.toLowerCase())) {
+      cmdByFile.set(c.targetFileName.toLowerCase(), label);
+    }
+    if (c.cliOutputFileName && !cmdByFile.has(c.cliOutputFileName.toLowerCase())) {
+      cmdByFile.set(c.cliOutputFileName.toLowerCase(), label);
+    }
+  }
+
+  const seen = new Set<string>();
+  const out: FieldLookupRecord[] = [];
+  for (const h of bp.reportHeaders) {
+    const key = `${h.reportName}::${h.columnName}`.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const fileName = h.fileName || h.cliFileName || '';
+    const cmd =
+      h.baselineCommandOrEndpoint ||
+      (fileName ? cmdByFile.get(fileName.toLowerCase()) ?? '' : '');
+    out.push({
+      id: `dev::${bp.id}::${h.id}`,
+      headerId: h.id,
+      deviceId: bp.id,
+      deviceName,
+      brand: brandDisplay,
+      domainLabel: bp.domainId,
+      reportName: h.reportName,
+      mainColumnName: h.mainColumnName || h.columnName,
+      columnName: h.columnName,
+      rawFieldPath: h.rawFieldPath || h.cliFieldPath || '',
+      fileName,
+      commandOrEndpoint: cmd,
+      metricUnitType: h.metricUnitType || 'String',
+      logicsIfAny: h.logicsIfAny || '',
+      sourceType: h.sourceType || 'on_device',
+    });
+  }
+  return out;
+}
 
 // Module-level session cache for lazily fetched public/field-lookup-index.json (cleared on error so retry works)
 let cachedFieldIndexPromise: Promise<FieldLookupRecord[]> | null = null;
@@ -145,9 +221,11 @@ export function ValidatePage({
   view = null,
   backLabel,
   onBack,
+  recentDevices = [],
+  onRecordRecentDevice,
+  onOpenExactReportRow,
   onJumpToRawFile,
   onJumpToScopeCommand,
-  onOpenDeviceReport,
   localFiles,
   onSetLocalFiles,
   localLintResult,
@@ -157,39 +235,123 @@ export function ValidatePage({
 }: ValidatePageProps) {
   const [mainTab, setMainTab] = useState<MainValidateTab>('field_lookup');
 
-  // Sub-Tab 1: Field & Column Lookup state (Guard #1: default to 'all' when standalone with no active device)
-  const [lookupScope, setLookupScope] = useState<'current' | 'all'>(() =>
-    view ? 'current' : 'all',
+  // Sub-Tab 1: Device-First Field & Column Lookup (NEVER auto-fetches field-lookup-index.json)
+  const [lookupScope, setLookupScope] = useState<'device' | 'all'>('device');
+  const [pickedDeviceId, setPickedDeviceId] = useState<string>(
+    () => view?.blueprint.id ?? '',
   );
+  const [devicePickerOpen, setDevicePickerOpen] = useState(false);
+  const [devicePickerQuery, setDevicePickerQuery] = useState('');
+  const [standaloneBlueprint, setStandaloneBlueprint] =
+    useState<DeviceBlueprint | null>(() =>
+      view?.blueprint ??
+      (pickedDeviceId ? getCachedBlueprintById(pickedDeviceId) ?? null : null),
+    );
+  const [deviceLoading, setDeviceLoading] = useState(false);
+  const [deviceLoadError, setDeviceLoadError] = useState<string | null>(null);
+  const deviceLoadSeqRef = useRef(0);
+
   const [lookupInput, setLookupInput] = useState('');
   const [lookupQuery, setLookupQuery] = useState('');
   const [selectedSheetFilter, setSelectedSheetFilter] = useState<string>('all');
   const [selectedFieldId, setSelectedFieldId] = useState<string>('');
   const [fieldVisibleLimit, setFieldVisibleLimit] = useState<number>(FIELD_LIST_PAGE_SIZE);
+  const [rawSnippetExpanded, setRawSnippetExpanded] = useState(true);
 
-  // Lazy-loaded global field index
+  // Lazy-loaded global field index (fetched ONLY when user explicitly switches to 'all')
   const [globalFields, setGlobalFields] = useState<FieldLookupRecord[]>([]);
   const [globalLoading, setGlobalLoading] = useState(false);
   const [globalError, setGlobalError] = useState<string | null>(null);
 
-  // Sync lookupScope cleanly if view appears/disappears
+  // Guard #2: Lazy single-device context blueprint for selected field in 'all' mode
+  const [allModeContextBp, setAllModeContextBp] = useState<DeviceBlueprint | null>(null);
+  const [allModeContextLoading, setAllModeContextLoading] = useState(false);
+  const contextLoadSeqRef = useRef(0);
+  const devicePickerRef = useRef<HTMLDivElement | null>(null);
+
+  // Keep pickedDeviceId synced when an active blueprint view is provided
   useEffect(() => {
-    if (!view && lookupScope === 'current') {
-      setLookupScope('all');
+    if (view?.blueprint.id) {
+      setPickedDeviceId(view.blueprint.id);
+      setStandaloneBlueprint(view.blueprint);
+      setDeviceLoadError(null);
+      setDeviceLoading(false);
     }
-  }, [view, lookupScope]);
+  }, [view]);
+
+  // Close searchable device dropdown on outside click
+  useEffect(() => {
+    if (!devicePickerOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (
+        devicePickerRef.current &&
+        !devicePickerRef.current.contains(e.target as Node)
+      ) {
+        setDevicePickerOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onDown);
+    return () => window.removeEventListener('mousedown', onDown);
+  }, [devicePickerOpen]);
+
+  // Lazily load ONLY the single selected device chunk in standalone 'device' mode
+  const handleSelectValidationDevice = useCallback(
+    (deviceId: string) => {
+      setPickedDeviceId(deviceId);
+      setLookupScope('device');
+      setDevicePickerOpen(false);
+      setDevicePickerQuery('');
+      setSelectedSheetFilter('all');
+      setSelectedFieldId('');
+      setFieldVisibleLimit(FIELD_LIST_PAGE_SIZE);
+      onRecordRecentDevice?.(deviceId);
+
+      if (view && view.blueprint.id === deviceId) {
+        setStandaloneBlueprint(view.blueprint);
+        setDeviceLoading(false);
+        setDeviceLoadError(null);
+        return;
+      }
+
+      const cached = getCachedBlueprintById(deviceId);
+      if (cached) {
+        setStandaloneBlueprint(cached);
+        setDeviceLoading(false);
+        setDeviceLoadError(null);
+        return;
+      }
+
+      const seq = ++deviceLoadSeqRef.current;
+      setDeviceLoading(true);
+      setDeviceLoadError(null);
+      loadBlueprintById(deviceId)
+        .then((bp) => {
+          if (deviceLoadSeqRef.current !== seq) return;
+          setStandaloneBlueprint(bp);
+          setDeviceLoading(false);
+        })
+        .catch((err) => {
+          if (deviceLoadSeqRef.current !== seq) return;
+          setDeviceLoadError(
+            err instanceof Error ? err.message : 'Failed to load device blueprint.',
+          );
+          setDeviceLoading(false);
+        });
+    },
+    [view, onRecordRecentDevice],
+  );
 
   useEffect(() => {
     setSelectedSheetFilter('all');
     setFieldVisibleLimit(FIELD_LIST_PAGE_SIZE);
-  }, [view?.blueprint.id, lookupScope]);
+  }, [pickedDeviceId, lookupScope]);
 
-  // 100ms debounce on field search
+  // 120ms debounce on field search
   useEffect(() => {
     const t = window.setTimeout(() => {
       setLookupQuery(lookupInput);
       setFieldVisibleLimit(FIELD_LIST_PAGE_SIZE);
-    }, 100);
+    }, 120);
     return () => window.clearTimeout(t);
   }, [lookupInput]);
 
@@ -217,6 +379,7 @@ export function ValidatePage({
     };
   }, []);
 
+  // ONLY fetch field-lookup-index.json when user explicitly selects 'all' mode
   useEffect(() => {
     if (
       mainTab === 'field_lookup' &&
@@ -229,40 +392,56 @@ export function ValidatePage({
     }
   }, [mainTab, lookupScope, globalFields.length, globalLoading, globalError, loadGlobalFieldIndex]);
 
-  // Current device field records derived live from active ResolvedBlueprintView
-  const currentDeviceFields = useMemo<FieldLookupRecord[]>(() => {
-    if (!view) return [];
-    const bp = view.blueprint;
-    const brandDisplay = getBrandDisplayName(bp);
-    const deviceName = bp.deviceFamily.toLowerCase().includes(brandDisplay.toLowerCase())
-      ? bp.deviceFamily
-      : `${brandDisplay} ${bp.deviceFamily}`;
-
-    const seen = new Set<string>();
-    const out: FieldLookupRecord[] = [];
-    for (const h of view.allResolvedHeaders) {
-      const key = `${h.reportName}::${h.effectiveColumnName}`.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push({
-        id: `cur::${bp.id}::${h.id}`,
-        deviceId: bp.id,
-        deviceName,
-        brand: brandDisplay,
-        domainLabel: bp.domainId,
-        reportName: h.reportName,
-        mainColumnName: h.effectiveMainColumnName || h.mainColumnName,
-        columnName: h.effectiveColumnName || h.columnName,
-        rawFieldPath: h.effectiveRawFieldPath || h.rawFieldPath,
-        fileName: h.effectiveFileName || h.fileName,
-        commandOrEndpoint: h.effectiveCommandOrEndpoint || h.baselineCommandOrEndpoint || '',
-        metricUnitType: h.metricUnitType,
-        logicsIfAny: h.effectiveLogicsIfAny || h.logicsIfAny,
-        sourceType: h.sourceType,
-      });
+  const activeDeviceBlueprint: DeviceBlueprint | null = useMemo(() => {
+    if (view && (!pickedDeviceId || pickedDeviceId === view.blueprint.id)) {
+      return view.blueprint;
     }
-    return out;
-  }, [view]);
+    if (standaloneBlueprint && standaloneBlueprint.id === pickedDeviceId) {
+      return standaloneBlueprint;
+    }
+    return null;
+  }, [view, standaloneBlueprint, pickedDeviceId]);
+
+  // Current device field records derived live from active view or lazily loaded single blueprint
+  const currentDeviceFields = useMemo<FieldLookupRecord[]>(() => {
+    if (view && activeDeviceBlueprint?.id === view.blueprint.id) {
+      const bp = view.blueprint;
+      const brandDisplay = getBrandDisplayName(bp);
+      const deviceName = bp.deviceFamily.toLowerCase().includes(brandDisplay.toLowerCase())
+        ? bp.deviceFamily
+        : `${brandDisplay} ${bp.deviceFamily}`;
+
+      const seen = new Set<string>();
+      const out: FieldLookupRecord[] = [];
+      for (const h of view.allResolvedHeaders) {
+        const key = `${h.reportName}::${h.effectiveColumnName}`.toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({
+          id: `cur::${bp.id}::${h.id}`,
+          headerId: h.id,
+          deviceId: bp.id,
+          deviceName,
+          brand: brandDisplay,
+          domainLabel: bp.domainId,
+          reportName: h.reportName,
+          mainColumnName: h.effectiveMainColumnName || h.mainColumnName,
+          columnName: h.effectiveColumnName || h.columnName,
+          rawFieldPath: h.effectiveRawFieldPath || h.rawFieldPath,
+          fileName: h.effectiveFileName || h.fileName,
+          commandOrEndpoint: h.effectiveCommandOrEndpoint || h.baselineCommandOrEndpoint || '',
+          metricUnitType: h.metricUnitType,
+          logicsIfAny: h.effectiveLogicsIfAny || h.logicsIfAny,
+          sourceType: h.sourceType,
+        });
+      }
+      return out;
+    }
+    if (activeDeviceBlueprint) {
+      return buildFieldRecordsFromBlueprint(activeDeviceBlueprint);
+    }
+    return [];
+  }, [view, activeDeviceBlueprint]);
 
   const currentDeviceSheets = useMemo(() => {
     const counts = new Map<string, number>();
@@ -273,7 +452,7 @@ export function ValidatePage({
   }, [currentDeviceFields]);
 
   const activeFieldPool =
-    lookupScope === 'current' && view ? currentDeviceFields : globalFields;
+    lookupScope === 'device' ? currentDeviceFields : globalFields;
 
   const filteredFields = useMemo(() => {
     const tokens = lookupQuery
@@ -283,7 +462,7 @@ export function ValidatePage({
       .filter(Boolean);
     return activeFieldPool.filter((rec) => {
       if (
-        lookupScope === 'current' &&
+        lookupScope === 'device' &&
         selectedSheetFilter !== 'all' &&
         rec.reportName !== selectedSheetFilter
       ) {
@@ -308,23 +487,122 @@ export function ValidatePage({
     );
   }, [filteredFields, selectedFieldId]);
 
+  // Guard #2: In 'all' mode, lazily load the selected record's single blueprint for inline Report Strip & Raw Snippet
+  useEffect(() => {
+    if (lookupScope !== 'all' || !selectedRecord) {
+      setAllModeContextLoading(false);
+      return;
+    }
+    const targetId = selectedRecord.deviceId;
+    if (activeDeviceBlueprint?.id === targetId) {
+      setAllModeContextBp(activeDeviceBlueprint);
+      setAllModeContextLoading(false);
+      return;
+    }
+    const cached = getCachedBlueprintById(targetId);
+    if (cached) {
+      setAllModeContextBp(cached);
+      setAllModeContextLoading(false);
+      return;
+    }
+    const seq = ++contextLoadSeqRef.current;
+    setAllModeContextLoading(true);
+    loadBlueprintById(targetId)
+      .then((bp) => {
+        if (contextLoadSeqRef.current !== seq) return;
+        setAllModeContextBp(bp);
+        setAllModeContextLoading(false);
+      })
+      .catch(() => {
+        if (contextLoadSeqRef.current !== seq) return;
+        setAllModeContextBp(null);
+        setAllModeContextLoading(false);
+      });
+  }, [lookupScope, selectedRecord, activeDeviceBlueprint]);
+
+  const contextBlueprint: DeviceBlueprint | null = useMemo(() => {
+    if (!selectedRecord) return null;
+    if (activeDeviceBlueprint?.id === selectedRecord.deviceId) {
+      return activeDeviceBlueprint;
+    }
+    if (allModeContextBp?.id === selectedRecord.deviceId) {
+      return allModeContextBp;
+    }
+    return getCachedBlueprintById(selectedRecord.deviceId) ?? null;
+  }, [selectedRecord, activeDeviceBlueprint, allModeContextBp]);
+
   const selectedExplanation = useMemo(
-    () => (selectedRecord ? explainReportField(selectedRecord) : null),
-    [selectedRecord],
+    () =>
+      selectedRecord
+        ? explainReportField(selectedRecord, contextBlueprint?.traps)
+        : null,
+    [selectedRecord, contextBlueprint],
   );
 
-  const matchingCommandIdForSelected = useMemo(() => {
-    if (!view || !selectedRecord || selectedRecord.deviceId !== view.blueprint.id) {
+  const reportPositionContext = useMemo(() => {
+    if (!selectedRecord || !contextBlueprint) return null;
+    return extractReportPositionContext(
+      contextBlueprint,
+      selectedRecord.reportName,
+      selectedRecord.columnName,
+      selectedRecord.headerId,
+    );
+  }, [selectedRecord, contextBlueprint]);
+
+  const rawSourceSnippet = useMemo(() => {
+    if (
+      !selectedRecord ||
+      !contextBlueprint ||
+      selectedExplanation?.whereItComesFrom.isExternalReference
+    ) {
       return null;
     }
+    return extractRawSourceSnippet(
+      contextBlueprint,
+      selectedRecord.fileName,
+      selectedRecord.rawFieldPath,
+    );
+  }, [selectedRecord, contextBlueprint, selectedExplanation]);
+
+  const matchingCommandIdForSelected = useMemo(() => {
+    if (!selectedRecord || !contextBlueprint) return undefined;
     const rawLower = selectedRecord.fileName.toLowerCase();
-    const match = view.allMethodDataCommands.find(
+    const cmds =
+      view && view.blueprint.id === contextBlueprint.id
+        ? view.allMethodDataCommands
+        : contextBlueprint.commands;
+    const match = cmds.find(
       (c) =>
-        c.targetFileName.toLowerCase() === rawLower ||
+        (c.targetFileName && c.targetFileName.toLowerCase() === rawLower) ||
         (c.cliOutputFileName && c.cliOutputFileName.toLowerCase() === rawLower),
     );
-    return match?.id ?? null;
-  }, [view, selectedRecord]);
+    return match?.id;
+  }, [view, selectedRecord, contextBlueprint]);
+
+  // Lightweight searchable device options from BLUEPRINT_SUMMARIES (zero blueprint imports)
+  const filteredDeviceOptions = useMemo(() => {
+    const q = devicePickerQuery.trim().toLowerCase();
+    return BLUEPRINT_SUMMARIES.filter((bp) => {
+      if (!q) return true;
+      const brand = getBrandDisplayName(bp);
+      const hay = `${brand} ${bp.deviceFamily} ${bp.domainId} ${bp.id}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [devicePickerQuery]);
+
+  const quickPickSummaries = useMemo(() => {
+    const byId = new Map(BLUEPRINT_SUMMARIES.map((b) => [b.id, b]));
+    const sourceIds =
+      recentDevices.length > 0 ? recentDevices : STARTER_QUICK_PICK_IDS;
+    return sourceIds
+      .map((id) => byId.get(id))
+      .filter((b): b is (typeof BLUEPRINT_SUMMARIES)[number] => Boolean(b));
+  }, [recentDevices]);
+
+  const pickedDeviceSummary = useMemo(
+    () => BLUEPRINT_SUMMARIES.find((b) => b.id === pickedDeviceId) ?? null,
+    [pickedDeviceId],
+  );
 
   // =========================================================================
   // Sub-Tab 2: Raw Log Check (Local Only — strictly in browser RAM)
@@ -629,16 +907,171 @@ export function ValidatePage({
       {/* =================================================================== */}
       {mainTab === 'field_lookup' && (
         <div className="space-y-3" data-section="field-column-lookup">
-          {/* Search Bar + Scope Toggle (Current Device | All 99 Devices) */}
+          {/* Device-First Selector + Search Bar + Explicit "All 99 Devices" Toggle */}
           <div className="wb-card space-y-2.5 rounded-xl border border-slate-200/90 p-3.5 dark:border-slate-800/90">
+            {/* Row 1: Device-First Picker + Mode Switcher */}
             <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="relative flex-1 min-w-[260px]">
+              <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+                <div ref={devicePickerRef} className="relative min-w-[250px] max-w-sm flex-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLookupScope('device');
+                      setDevicePickerOpen((o) => !o);
+                    }}
+                    aria-expanded={devicePickerOpen}
+                    aria-label="Select a device to validate"
+                    className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200/90 bg-white px-3 py-1.5 text-left text-xs font-semibold text-slate-800 shadow-2xs transition-colors hover:border-indigo-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-indigo-700 cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2 truncate">
+                      <HardDrive className="h-3.5 w-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                      <span className="truncate">
+                        {pickedDeviceSummary
+                          ? (() => {
+                              const b = getBrandDisplayName(pickedDeviceSummary);
+                              return pickedDeviceSummary.deviceFamily
+                                .toLowerCase()
+                                .includes(b.toLowerCase())
+                                ? pickedDeviceSummary.deviceFamily
+                                : `${b} ${pickedDeviceSummary.deviceFamily}`;
+                            })()
+                          : 'Select a Device to Validate…'}
+                      </span>
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  </button>
+
+                  {devicePickerOpen && (
+                    <div className="absolute left-0 right-0 z-40 mt-1.5 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-700 dark:bg-[#0f1624]">
+                      <div className="border-b border-slate-100 p-2 dark:border-slate-800">
+                        <div className="relative">
+                          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                          <input
+                            type="text"
+                            autoFocus
+                            value={devicePickerQuery}
+                            onChange={(e) => setDevicePickerQuery(e.target.value)}
+                            placeholder="Filter 99 devices by brand or model…"
+                            className="w-full rounded-md border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                          />
+                        </div>
+                      </div>
+                      <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
+                        {filteredDeviceOptions.length === 0 ? (
+                          <div className="p-4 text-center text-xs text-slate-500">
+                            No devices match &ldquo;{devicePickerQuery}&rdquo;.
+                          </div>
+                        ) : (
+                          filteredDeviceOptions.map((bp) => {
+                            const brand = getBrandDisplayName(bp);
+                            const label = bp.deviceFamily
+                              .toLowerCase()
+                              .includes(brand.toLowerCase())
+                              ? bp.deviceFamily
+                              : `${brand} ${bp.deviceFamily}`;
+                            const isSelected = bp.id === pickedDeviceId;
+                            return (
+                              <button
+                                key={bp.id}
+                                type="button"
+                                onClick={() => handleSelectValidationDevice(bp.id)}
+                                className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
+                                  isSelected
+                                    ? 'bg-indigo-50 font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
+                                    : 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/60'
+                                }`}
+                              >
+                                <span className="truncate">{label}</span>
+                                <span className="shrink-0 font-mono text-[10px] text-slate-400">
+                                  {bp.reportTabNames.length} tabs
+                                </span>
+                              </button>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* 1-Click Recent Devices / Quick Pick Chips */}
+                {quickPickSummaries.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-semibold text-slate-400">
+                      {recentDevices.length > 0 ? 'Recent:' : 'Quick Pick:'}
+                    </span>
+                    {quickPickSummaries.map((bp) => {
+                      const brand = getBrandDisplayName(bp);
+                      const label = bp.deviceFamily
+                        .toLowerCase()
+                        .includes(brand.toLowerCase())
+                        ? bp.deviceFamily
+                        : `${brand} ${bp.deviceFamily}`;
+                      const isActive = lookupScope === 'device' && pickedDeviceId === bp.id;
+                      return (
+                        <button
+                          key={bp.id}
+                          type="button"
+                          onClick={() => handleSelectValidationDevice(bp.id)}
+                          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                            isActive
+                              ? 'border-indigo-600 bg-indigo-600 text-white'
+                              : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-indigo-300 hover:bg-indigo-50/70 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-700 dark:hover:text-indigo-300'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Explicit Secondary Toggle: Single Device vs Search Across All 99 Devices */}
+              <div
+                role="group"
+                aria-label="Field lookup scope"
+                className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 dark:border-slate-700 dark:bg-slate-800 shrink-0"
+              >
+                <button
+                  type="button"
+                  onClick={() => setLookupScope('device')}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    lookupScope === 'device'
+                      ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-900 dark:text-indigo-300'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                  }`}
+                >
+                  Single Device{activeDeviceBlueprint ? ` (${currentDeviceFields.length})` : ''}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLookupScope('all')}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                    lookupScope === 'all'
+                      ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-900 dark:text-indigo-300'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                  }`}
+                >
+                  Search Across All 99 Devices
+                  {globalFields.length > 0 ? ` (${globalFields.length})` : ''}
+                </button>
+              </div>
+            </div>
+
+            {/* Row 2: Instant Column / Field Search Input */}
+            {(lookupScope === 'all' || activeDeviceBlueprint) && (
+              <div className="relative">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   value={lookupInput}
                   onChange={(e) => setLookupInput(e.target.value)}
-                  placeholder="Type any report column name, raw field, sheet name, or device (e.g. Unassigned Licenses, Data Reduction, Serial Number)..."
+                  placeholder={
+                    lookupScope === 'device' && activeDeviceBlueprint
+                      ? `Filter ${currentDeviceFields.length} columns on ${activeDeviceBlueprint.deviceFamily} (column name, raw field, or sheet)...`
+                      : 'Search across all 99 devices (e.g. Unassigned Licenses, Data Reduction, Serial Number)...'
+                  }
                   aria-label="Search report columns and raw fields"
                   className="w-full rounded-lg border border-slate-200/90 bg-slate-50/80 py-2 pl-9 pr-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-[#0b101c] dark:text-slate-100"
                 />
@@ -656,43 +1089,10 @@ export function ValidatePage({
                   </button>
                 )}
               </div>
+            )}
 
-              <div
-                role="group"
-                aria-label="Field lookup scope"
-                className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100/80 p-0.5 dark:border-slate-700 dark:bg-slate-800"
-              >
-                <button
-                  type="button"
-                  disabled={!view}
-                  onClick={() => view && setLookupScope('current')}
-                  title={!view ? 'Open a device blueprint to filter to Current Device' : undefined}
-                  className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-                    lookupScope === 'current' && view
-                      ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-900 dark:text-indigo-300 cursor-pointer'
-                      : !view
-                        ? 'text-slate-400 cursor-not-allowed dark:text-slate-600'
-                        : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer'
-                  }`}
-                >
-                  Current Device{view ? ` (${currentDeviceFields.length})` : ''}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLookupScope('all')}
-                  className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                    lookupScope === 'all' || !view
-                      ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-900 dark:text-indigo-300'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
-                  }`}
-                >
-                  All 99 Devices{globalFields.length > 0 ? ` (${globalFields.length})` : ''}
-                </button>
-              </div>
-            </div>
-
-            {/* Optional Sheet Filter Pills (when scoped to Current Device) */}
-            {lookupScope === 'current' && view && currentDeviceSheets.length > 1 && (
+            {/* Sheet Filter Pills (Single Device mode with exact column counts) */}
+            {lookupScope === 'device' && activeDeviceBlueprint && currentDeviceSheets.length > 1 && (
               <div className="wb-no-scrollbar flex items-center gap-1.5 overflow-x-auto pt-0.5">
                 <span className="shrink-0 text-[11px] font-semibold text-slate-400">
                   Sheet:
@@ -726,8 +1126,57 @@ export function ValidatePage({
             )}
           </div>
 
-          {/* Loading / Error State for Lazy field-lookup-index.json */}
-          {lookupScope === 'all' && globalLoading ? (
+          {/* Standalone Empty Prompt / Device Loading / Global Index Loading / Error States */}
+          {lookupScope === 'device' && deviceLoading ? (
+            <div className="wb-card flex flex-col items-center justify-center rounded-xl border border-slate-200/90 px-6 py-16 text-center dark:border-slate-800/90">
+              <Loader2 className="h-6 w-6 animate-spin text-indigo-500" />
+              <p className="mt-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                Loading selected device blueprint…
+              </p>
+            </div>
+          ) : lookupScope === 'device' && deviceLoadError ? (
+            <div className="wb-card flex flex-col items-center justify-center rounded-xl border border-rose-200 px-6 py-14 text-center space-y-2.5 dark:border-rose-900/70">
+              <AlertTriangle className="h-6 w-6 text-rose-500" />
+              <p className="text-xs font-semibold text-rose-700 dark:text-rose-300">
+                Could not load device blueprint
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {deviceLoadError}
+              </p>
+              {pickedDeviceId && (
+                <button
+                  type="button"
+                  onClick={() => handleSelectValidationDevice(pickedDeviceId)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 cursor-pointer"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>Retry</span>
+                </button>
+              )}
+            </div>
+          ) : lookupScope === 'device' && !activeDeviceBlueprint ? (
+            <div className="wb-card flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 px-6 py-14 text-center space-y-3 dark:border-slate-700">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/70 dark:text-indigo-400">
+                <HardDrive className="h-5 w-5" />
+              </div>
+              <div className="space-y-1 max-w-md">
+                <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  Pick a Device to Validate Instantly
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Choose any device above (or a Recent chip) to load only that single device&apos;s report columns, inline sample strip, and raw source snippets—with zero 99-device index download.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLookupScope('all')}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer"
+              >
+                <Search className="h-3.5 w-3.5" />
+                <span>Or Search Across All 99 Devices</span>
+              </button>
+            </div>
+          ) : lookupScope === 'all' && globalLoading ? (
             <div className="wb-card flex flex-col items-center justify-center rounded-xl border border-slate-200/90 px-6 py-16 text-center dark:border-slate-800/90">
               <Loader2 className="h-6 w-6 animate-spin text-indigo-500" />
               <p className="mt-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -753,7 +1202,7 @@ export function ValidatePage({
               </button>
             </div>
           ) : (
-            /* 2-Pane Master-Detail: Matching Fields List + 5-Block Plain-English Explanation Card */
+            /* 2-Pane Master-Detail: Matching Fields List + Enriched Plain-English Validation Card */
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
               {/* Left Pane: Matching Report Columns */}
               <div className="lg:col-span-5 wb-card overflow-hidden rounded-xl border border-slate-200/90 dark:border-slate-800/90">
@@ -764,7 +1213,7 @@ export function ValidatePage({
                   </span>
                 </div>
 
-                <div className="max-h-[64vh] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
+                <div className="max-h-[68vh] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
                   {visibleFields.length === 0 ? (
                     <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
                       No report columns match &ldquo;{lookupQuery}&rdquo;.
@@ -830,7 +1279,7 @@ export function ValidatePage({
                 </div>
               </div>
 
-              {/* Right Pane: 5-Block Plain-English Explanation Card */}
+              {/* Right Pane: Enriched Plain-English Validation Card */}
               <div className="lg:col-span-7">
                 {selectedRecord && selectedExplanation ? (
                   <div className="wb-card rounded-xl border border-slate-200/90 p-5 space-y-4 dark:border-slate-800/90">
@@ -856,7 +1305,82 @@ export function ValidatePage({
                             )}
                         </div>
                       </div>
+                      {allModeContextLoading && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                          Loading inline preview…
+                        </span>
+                      )}
                     </div>
+
+                    {/* Inline Report Sheet Position Preview ("Where This Appears in the Report") */}
+                    {reportPositionContext && (
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            Where This Appears in the Report
+                          </span>
+                          <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                            Column {reportPositionContext.colIndex} of {reportPositionContext.totalCols} on &ldquo;{reportPositionContext.sheetName}&rdquo;
+                          </span>
+                        </div>
+                        <div className="overflow-x-auto rounded-lg border border-slate-200/90 dark:border-slate-800">
+                          <table className="w-full border-collapse text-left text-[11px]">
+                            <thead>
+                              <tr className="border-b border-slate-200/80 bg-slate-50 dark:border-slate-800 dark:bg-[#0d1424]">
+                                {reportPositionContext.neighbors.map((col) => (
+                                  <th
+                                    key={col.headerId}
+                                    className={`px-2.5 py-1.5 whitespace-nowrap font-semibold ${
+                                      col.isTarget
+                                        ? 'bg-indigo-100/90 text-indigo-900 ring-1 ring-inset ring-indigo-300 dark:bg-indigo-950/80 dark:text-indigo-200 dark:ring-indigo-700'
+                                        : 'text-slate-500 dark:text-slate-400'
+                                    }`}
+                                  >
+                                    {col.columnName}
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                              {reportPositionContext.sampleRowCount > 0 ? (
+                                Array.from({ length: reportPositionContext.sampleRowCount }).map((_, rIdx) => (
+                                  <tr key={rIdx}>
+                                    {reportPositionContext.neighbors.map((col) => (
+                                      <td
+                                        key={col.headerId}
+                                        className={`px-2.5 py-1.5 font-mono text-[11px] whitespace-nowrap ${
+                                          col.isTarget
+                                            ? 'bg-indigo-50/70 font-semibold text-indigo-950 dark:bg-indigo-950/40 dark:text-indigo-100'
+                                            : 'text-slate-600 dark:text-slate-400'
+                                        }`}
+                                      >
+                                        {col.samples[rIdx] ?? '—'}
+                                      </td>
+                                    ))}
+                                  </tr>
+                                ))
+                              ) : (
+                                <tr>
+                                  {reportPositionContext.neighbors.map((col) => (
+                                    <td
+                                      key={col.headerId}
+                                      className={`px-2.5 py-1.5 text-[10px] italic ${
+                                        col.isTarget
+                                          ? 'bg-indigo-50/70 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300'
+                                          : 'text-slate-400'
+                                      }`}
+                                    >
+                                      {col.isTarget ? 'Selected column' : 'Neighbor'}
+                                    </td>
+                                  ))}
+                                </tr>
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Block 1: What this field is */}
                     <div className="space-y-1">
@@ -878,8 +1402,8 @@ export function ValidatePage({
                       </p>
                     </div>
 
-                    {/* Block 3: Where it comes from */}
-                    <div className="space-y-1.5">
+                    {/* Block 3: Where it comes from + Inline Raw Source Snippet */}
+                    <div className="space-y-2">
                       <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                         3. Where it comes from
                       </div>
@@ -891,26 +1415,75 @@ export function ValidatePage({
                           </span>
                         </div>
                       ) : (
-                        <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/80 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-950/60">
-                          {selectedExplanation.whereItComesFrom.commandOrEndpoint && (
-                            <>
-                              <span className="inline-flex items-center gap-1 rounded bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700">
-                                <Terminal className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                                {selectedExplanation.whereItComesFrom.commandOrEndpoint}
-                              </span>
-                              <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
-                            </>
+                        <>
+                          <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/80 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-950/60">
+                            {selectedExplanation.whereItComesFrom.commandOrEndpoint && (
+                              <>
+                                <span className="inline-flex items-center gap-1 rounded bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700">
+                                  <Terminal className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                                  {selectedExplanation.whereItComesFrom.commandOrEndpoint}
+                                </span>
+                                <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                              </>
+                            )}
+                            <span className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200/80 dark:bg-indigo-950/60 dark:text-indigo-300 dark:ring-indigo-800/70">
+                              <FileCode2 className="h-3 w-3" />
+                              {selectedExplanation.whereItComesFrom.rawFileName || 'Raw Output File'}
+                            </span>
+                            <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                            <code className="rounded bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-sky-700 ring-1 ring-sky-200/80 dark:bg-slate-900 dark:text-sky-300 dark:ring-sky-800/70">
+                              {selectedExplanation.whereItComesFrom.rawFieldName ||
+                                selectedRecord.columnName}
+                            </code>
+                          </div>
+
+                          {/* Inline Raw Source Snippet (5-8 lines centered on matched key) */}
+                          {rawSourceSnippet && (
+                            <div className="overflow-hidden rounded-lg border border-slate-200/90 bg-slate-950 text-slate-200 dark:border-slate-800">
+                              <button
+                                type="button"
+                                onClick={() => setRawSnippetExpanded((v) => !v)}
+                                className="flex w-full items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/90 px-3 py-1.5 text-[11px] font-semibold text-slate-300 hover:bg-slate-900 cursor-pointer"
+                              >
+                                <span className="inline-flex items-center gap-1.5 truncate">
+                                  {rawSnippetExpanded ? (
+                                    <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                                  ) : (
+                                    <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                                  )}
+                                  <span>Raw Sample Preview:</span>
+                                  <span className="font-mono text-indigo-300">
+                                    {rawSourceSnippet.fileName}
+                                  </span>
+                                </span>
+                                {rawSourceSnippet.leafKey && (
+                                  <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-amber-300">
+                                    key: {rawSourceSnippet.leafKey}
+                                  </span>
+                                )}
+                              </button>
+                              {rawSnippetExpanded && (
+                                <pre className="overflow-x-auto p-2.5 font-mono text-[11px] leading-relaxed">
+                                  {rawSourceSnippet.lines.map((ln) => (
+                                    <div
+                                      key={ln.lineNum}
+                                      className={`flex gap-3 px-1.5 rounded-xs ${
+                                        ln.isMatch
+                                          ? 'bg-amber-500/20 text-amber-100 ring-1 ring-inset ring-amber-400/50'
+                                          : 'text-slate-300'
+                                      }`}
+                                    >
+                                      <span className="w-7 shrink-0 select-none text-right text-slate-500 tabular-nums">
+                                        {ln.lineNum}
+                                      </span>
+                                      <span className="whitespace-pre">{ln.text}</span>
+                                    </div>
+                                  ))}
+                                </pre>
+                              )}
+                            </div>
                           )}
-                          <span className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200/80 dark:bg-indigo-950/60 dark:text-indigo-300 dark:ring-indigo-800/70">
-                            <FileCode2 className="h-3 w-3" />
-                            {selectedExplanation.whereItComesFrom.rawFileName || 'Raw Output File'}
-                          </span>
-                          <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
-                          <code className="rounded bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-sky-700 ring-1 ring-sky-200/80 dark:bg-slate-900 dark:text-sky-300 dark:ring-sky-800/70">
-                            {selectedExplanation.whereItComesFrom.rawFieldName ||
-                              selectedRecord.columnName}
-                          </code>
-                        </div>
+                        </>
                       )}
                     </div>
 
@@ -924,67 +1497,101 @@ export function ValidatePage({
                       </div>
                     </div>
 
-                    {/* Block 5: Quick Manual Check + Jump Buttons */}
-                    <div className="space-y-2">
+                    {/* Block 5: What to Check / Red Flags + Exact Jump Buttons */}
+                    <div className="space-y-2.5">
                       <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        5. Quick Manual Check
+                        5. What to Check &amp; Red Flags
                       </div>
                       <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
                         {selectedExplanation.quickManualCheck}
                       </p>
+                      <ul className="space-y-1.5 rounded-lg border border-slate-200/80 bg-slate-50/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-900/60">
+                        <li className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                          <span>
+                            <strong className="font-semibold text-slate-900 dark:text-slate-100">
+                              Healthy value:{' '}
+                            </strong>
+                            {selectedExplanation.whatToCheck.healthyValue}
+                          </span>
+                        </li>
+                        <li className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
+                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                          <span>
+                            <strong className="font-semibold text-slate-900 dark:text-slate-100">
+                              Common trap:{' '}
+                            </strong>
+                            {selectedExplanation.whatToCheck.commonTrap}
+                          </span>
+                        </li>
+                      </ul>
 
+                      {/* Exact Deep-Link Jump Buttons */}
                       <div className="flex flex-wrap items-center gap-2 pt-1">
-                        {view &&
-                        selectedRecord.deviceId === view.blueprint.id &&
-                        !selectedExplanation.whereItComesFrom.isExternalReference ? (
-                          <>
-                            {onJumpToRawFile && selectedRecord.fileName && (
-                              <button
-                                type="button"
-                                onClick={() => onJumpToRawFile(selectedRecord.fileName)}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 cursor-pointer"
-                              >
-                                <FileCode2 className="h-3.5 w-3.5" />
-                                <span>Open in Raw Output</span>
-                              </button>
-                            )}
-                            {onJumpToScopeCommand && matchingCommandIdForSelected && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onJumpToScopeCommand(matchingCommandIdForSelected)
-                                }
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
-                              >
-                                <Terminal className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                                <span>Open in Scope &amp; APIs</span>
-                              </button>
-                            )}
-                          </>
-                        ) : (
-                          onOpenDeviceReport && (
+                        {onOpenExactReportRow && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onOpenExactReportRow({
+                                deviceId: selectedRecord.deviceId,
+                                sheetName:
+                                  reportPositionContext?.sheetName ??
+                                  selectedRecord.reportName,
+                                headerId:
+                                  reportPositionContext?.resolvedHeaderId ??
+                                  selectedRecord.headerId,
+                                columnName: selectedRecord.columnName,
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-indigo-700 transition-colors cursor-pointer"
+                          >
+                            <Table2 className="h-3.5 w-3.5" />
+                            <span>Open Exact Row in Report</span>
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                        {!selectedExplanation.whereItComesFrom.isExternalReference &&
+                          onJumpToRawFile &&
+                          selectedRecord.fileName && (
                             <button
                               type="button"
                               onClick={() =>
-                                onOpenDeviceReport(
+                                onJumpToRawFile(
                                   selectedRecord.deviceId,
-                                  selectedRecord.reportName,
+                                  selectedRecord.fileName,
+                                  selectedRecord.rawFieldPath,
                                 )
                               }
                               className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 cursor-pointer"
                             >
-                              <Table2 className="h-3.5 w-3.5" />
-                              <span>Open {selectedRecord.deviceName} Report</span>
-                              <ArrowRight className="h-3.5 w-3.5" />
+                              <FileCode2 className="h-3.5 w-3.5" />
+                              <span>View in Raw Output</span>
                             </button>
-                          )
-                        )}
+                          )}
+                        {!selectedExplanation.whereItComesFrom.isExternalReference &&
+                          onJumpToScopeCommand &&
+                          (matchingCommandIdForSelected || selectedRecord.fileName) && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onJumpToScopeCommand(
+                                  selectedRecord.deviceId,
+                                  matchingCommandIdForSelected,
+                                  selectedRecord.fileName,
+                                )
+                              }
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 cursor-pointer"
+                            >
+                              <Terminal className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                              <span>View in Scope &amp; APIs</span>
+                            </button>
+                          )}
                       </div>
                     </div>
                   </div>
                 ) : (
                   <div className="wb-card rounded-xl border border-dashed border-slate-300 p-12 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
-                    Select any report column on the left to see its plain-English explanation and manual check steps.
+                    Select any report column on the left to see its inline report position, raw sample snippet, and plain-English checks.
                   </div>
                 )}
               </div>

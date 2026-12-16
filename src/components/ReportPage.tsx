@@ -85,23 +85,18 @@ export function ReportPage({
   const [baselineSyncedToast, setBaselineSyncedToast] = useState(false);
   const [flashedHeaderId, setFlashedHeaderId] = useState<string | null>(null);
   const specRowRefs = useRef<Map<string, HTMLTableRowElement>>(new Map());
+  const specScrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const specTheadRef = useRef<HTMLTableSectionElement | null>(null);
+  const triedEnsureForHeaderRef = useRef<string | null>(null);
+  const flashTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!highlightHeaderId) return;
-    setViewMode('spec');
-    setSearchQuery('');
-    setFlashedHeaderId(highlightHeaderId);
-    const frame = window.requestAnimationFrame(() => {
-      const el = specRowRefs.current.get(highlightHeaderId);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    });
-    const timer = window.setTimeout(() => setFlashedHeaderId(null), 2200);
-    onConsumeHighlightHeader?.();
     return () => {
-      window.cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+      }
     };
-  }, [highlightHeaderId, onConsumeHighlightHeader]);
+  }, []);
 
   const isBaselineMode = selection.reportMode === 'baseline';
   const isRestMethod = METHOD_INFO[selection.method].isRestEndpoint;
@@ -183,6 +178,112 @@ export function ReportPage({
         r.effectiveLogicsIfAny.toLowerCase().includes(q),
     );
   }, [selection.reportMode, customEditingTab, activeTab, searchQuery]);
+
+  // Guard #3: Wait until target sheet, Detailed mode (if needed), and Excel Mapping (spec)
+  // view have mounted before measuring sticky <thead> height, scrolling, and flashing for 3s.
+  useEffect(() => {
+    if (!highlightHeaderId) {
+      triedEnsureForHeaderRef.current = null;
+      return;
+    }
+
+    if (viewMode !== 'spec') {
+      setViewMode('spec');
+      return;
+    }
+    if (searchQuery !== '') {
+      setSearchQuery('');
+      return;
+    }
+
+    const rowInCurrentView = displaySpecRows.some((r) => r.id === highlightHeaderId);
+    if (!rowInCurrentView) {
+      if (triedEnsureForHeaderRef.current !== highlightHeaderId) {
+        triedEnsureForHeaderRef.current = highlightHeaderId;
+        const rawHdr = view.blueprint.reportHeaders.find(
+          (h) => h.id === highlightHeaderId,
+        );
+        if (rawHdr) {
+          if (activeSheet !== rawHdr.reportName) {
+            onSelectSheet(rawHdr.reportName);
+          }
+          if (
+            selection.reportMode === 'baseline' ||
+            selection.reportMode === 'general'
+          ) {
+            onChangeReportMode('detailed');
+          }
+          if (rawHdr.isExtendedField && !includeExtendedFields) {
+            onToggleIncludeExtendedFields?.(true);
+          }
+          if (!view.activeTabNames.has(rawHdr.reportName)) {
+            onEnableSheetInScope?.(rawHdr.reportName);
+          }
+          return;
+        }
+      }
+      // Header truly not present even after switching; consume cleanly
+      onConsumeHighlightHeader?.();
+      return;
+    }
+
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        const el = specRowRefs.current.get(highlightHeaderId);
+        const container = specScrollContainerRef.current;
+        if (el && container) {
+          const theadH = specTheadRef.current?.offsetHeight ?? 36;
+          const containerRect = container.getBoundingClientRect();
+          const rowRect = el.getBoundingClientRect();
+          const relativeTop =
+            rowRect.top - containerRect.top + container.scrollTop;
+          const visibleHeight = Math.max(0, container.clientHeight - theadH);
+          const targetTop = Math.max(
+            0,
+            relativeTop -
+              theadH -
+              Math.max(0, (visibleHeight - rowRect.height) / 2),
+          );
+          container.scrollTo({ top: targetTop, behavior: 'smooth' });
+          container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } else if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        setFlashedHeaderId(highlightHeaderId);
+        if (flashTimerRef.current !== null) {
+          window.clearTimeout(flashTimerRef.current);
+        }
+        flashTimerRef.current = window.setTimeout(() => {
+          setFlashedHeaderId(null);
+          flashTimerRef.current = null;
+        }, 3000);
+        onConsumeHighlightHeader?.();
+      });
+    });
+
+    return () => {
+      window.cancelAnimationFrame(raf1);
+      window.cancelAnimationFrame(raf2);
+    };
+  }, [
+    highlightHeaderId,
+    viewMode,
+    searchQuery,
+    displaySpecRows,
+    activeSheet,
+    selection.reportMode,
+    includeExtendedFields,
+    view.blueprint.reportHeaders,
+    view.activeTabNames,
+    onSelectSheet,
+    onChangeReportMode,
+    onToggleIncludeExtendedFields,
+    onEnableSheetInScope,
+    onConsumeHighlightHeader,
+  ]);
 
   const customSidebarFilteredRows = useMemo(() => {
     const base = customEditingTab?.allRowsForTab ?? [];
@@ -787,9 +888,15 @@ export function ReportPage({
                   )}
                 </div>
               ) : (
-                <div className="w-full max-h-[68vh] overflow-auto">
+                <div
+                  ref={specScrollContainerRef}
+                  className="w-full max-h-[68vh] overflow-auto"
+                >
                   <table className="w-full border-collapse text-left text-[11px]">
-                    <thead className="sticky top-0 z-20 bg-slate-50/95 backdrop-blur-xs text-[10px] uppercase tracking-wider text-slate-500 shadow-[inset_0_-1px_0_rgba(226,232,240,0.9)] dark:bg-[#0d1424]/95 dark:text-slate-400 dark:shadow-[inset_0_-1px_0_rgba(30,41,59,0.9)]">
+                    <thead
+                      ref={specTheadRef}
+                      className="sticky top-0 z-20 bg-slate-50/95 backdrop-blur-xs text-[10px] uppercase tracking-wider text-slate-500 shadow-[inset_0_-1px_0_rgba(226,232,240,0.9)] dark:bg-[#0d1424]/95 dark:text-slate-400 dark:shadow-[inset_0_-1px_0_rgba(30,41,59,0.9)]"
+                    >
                       <tr>
                         <th className="sticky left-0 z-30 border-r border-slate-200/90 bg-slate-50 px-2.5 py-2.5 whitespace-nowrap dark:border-slate-800 dark:bg-[#0d1424]">
                           {isBaselineMode ? 'Main Column Name' : 'Section'}
@@ -854,10 +961,13 @@ export function ReportPage({
                             }`}
                           >
                             <td
-                              className={`sticky left-0 z-10 border-r border-slate-200/90 px-2.5 py-2 text-slate-600 whitespace-nowrap dark:border-slate-800 dark:text-slate-300 ${row.isUnmapped
-                                ? 'bg-red-50 dark:bg-red-950'
-                                : 'bg-white dark:bg-[#111827]'
-                                }`}
+                              className={`sticky left-0 z-10 border-r border-slate-200/90 px-2.5 py-2 text-slate-600 whitespace-nowrap dark:border-slate-800 dark:text-slate-300 ${
+                                isFlashed
+                                  ? 'bg-amber-100 dark:bg-amber-950/80'
+                                  : row.isUnmapped
+                                    ? 'bg-red-50 dark:bg-red-950'
+                                    : 'bg-white dark:bg-[#111827]'
+                              }`}
                             >
                               <div className="flex items-center gap-1.5">
                                 {selection.reportMode === 'custom' && (

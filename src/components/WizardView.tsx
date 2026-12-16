@@ -51,6 +51,8 @@ interface WizardViewProps {
   onSkipToDefault: () => void;
   onOpenCatalog?: () => void;
   onOpenQuickSearch?: () => void;
+  recentDevices?: string[];
+  onSelectRecentDevice?: (deviceId: string) => void;
 }
 
 const STEP_LABELS = [
@@ -181,6 +183,8 @@ export function WizardView({
   onSkipToDefault,
   onOpenCatalog,
   onOpenQuickSearch,
+  recentDevices = [],
+  onSelectRecentDevice,
 }: WizardViewProps) {
   const [maxStepReached, setMaxStepReached] = useState<number>(() =>
     allStepsUnlocked ? 5 : step,
@@ -346,6 +350,14 @@ export function WizardView({
       .filter((entry) => entry.tiers.length > 0);
   }, [brandBlueprints, modelSearch]);
 
+  const recentSummaries = useMemo(() => {
+    if (!recentDevices.length) return [];
+    const byId = new Map(allBlueprints.map((b) => [b.id, b]));
+    return recentDevices
+      .map((id) => byId.get(id))
+      .filter((b): b is BlueprintSummary => Boolean(b));
+  }, [recentDevices, allBlueprints]);
+
   const stepSubLabels = [
     activeDomain.shortLabel,
     maxStepReached >= 2 ? selectedBrandName : '',
@@ -410,6 +422,32 @@ export function WizardView({
             </button>
           </div>
         </div>
+
+        {/* Recent Devices Quick-Pick Strip (Synced with Validate via urlState.ts) */}
+        {step === 1 && recentSummaries.length > 0 && onSelectRecentDevice && (
+          <div className="mt-4 flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/60">
+            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mr-1">
+              Recent Devices:
+            </span>
+            {recentSummaries.map((bp) => {
+              const brand = getBrandDisplayName(bp);
+              const label = bp.deviceFamily.toLowerCase().includes(brand.toLowerCase())
+                ? bp.deviceFamily
+                : `${brand} ${bp.deviceFamily}`;
+              return (
+                <button
+                  key={bp.id}
+                  type="button"
+                  onClick={() => onSelectRecentDevice(bp.id)}
+                  className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50/70 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-300 cursor-pointer"
+                >
+                  <span>{label}</span>
+                  <ArrowRight className="h-2.5 w-2.5 opacity-60" />
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Clickable 5-Step Breadcrumb Progress Bar */}
         <nav className="my-5" aria-label="Wizard Progress">

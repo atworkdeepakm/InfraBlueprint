@@ -63,6 +63,14 @@ import type { LocalRawFile } from './utils/validation/preflightChecker';
 import type { HeaderLintResult } from './utils/validation/headerLinter';
 import { GlobalSearchModal } from './components/GlobalSearchModal';
 import type { GlobalSearchItem } from './utils/globalSearchIndex';
+import type { ExactReportRowTarget } from './components/ValidatePage';
+import { extractLeafKeyFromPath } from './utils/plainEnglishFieldExplainer';
+import {
+  buildAppHash,
+  parseAppHashState,
+  readRecentDevices,
+  recordRecentDevice,
+} from './utils/urlState';
 
 const ReportPage = lazy(() =>
   import('./components/ReportPage').then((m) => ({ default: m.ReportPage })),
@@ -227,6 +235,16 @@ export function App() {
   const [deviceRequests, setDeviceRequests] = useState<DeviceRequestItem[]>(() =>
     readDeviceRequests(),
   );
+  const [recentDevices, setRecentDevices] = useState<string[]>(() =>
+    readRecentDevices(),
+  );
+  const isRestoringHashRef = useRef<boolean>(false);
+  const prevStageForHistoryRef = useRef<string>(stage);
+  const hasMountedHashRef = useRef<boolean>(false);
+
+  const handleRecordRecentDevice = (deviceId: string) => {
+    setRecentDevices(recordRecentDevice(deviceId));
+  };
 
   // Global Ctrl+K / Cmd+K Quick Device Switcher shortcut
   useEffect(() => {
@@ -387,12 +405,55 @@ export function App() {
         }
       }
       setScopeState(nextScope);
+      const resolvedHeaderId =
+        pending.category === 'header'
+          ? (() => {
+              if (
+                pending.target.headerId &&
+                blueprint.reportHeaders.some((h) => h.id === pending.target.headerId)
+              ) {
+                return pending.target.headerId;
+              }
+              if (pending.target.sheetName && pending.target.columnName) {
+                const sLower = pending.target.sheetName.toLowerCase();
+                const cLower = pending.target.columnName.toLowerCase();
+                const found =
+                  blueprint.reportHeaders.find(
+                    (h) =>
+                      h.reportName === pending.target.sheetName &&
+                      h.columnName === pending.target.columnName,
+                  ) ??
+                  blueprint.reportHeaders.find(
+                    (h) =>
+                      h.reportName.toLowerCase() === sLower &&
+                      h.columnName.toLowerCase() === cLower,
+                  );
+                return found?.id ?? pending.target.headerId ?? null;
+              }
+              return pending.target.headerId ?? null;
+            })()
+          : null;
+      const resolvedCommandId =
+        pending.category === 'api'
+          ? (() => {
+              if (pending.target.commandId) return pending.target.commandId;
+              if (pending.target.fileName) {
+                const fLower = pending.target.fileName.toLowerCase();
+                const found = getMethodDataCommands(blueprint, selection.method).find(
+                  (c) =>
+                    c.targetFileName.toLowerCase() === fLower ||
+                    (c.cliOutputFileName &&
+                      c.cliOutputFileName.toLowerCase() === fLower),
+                );
+                return found?.id ?? null;
+              }
+              return null;
+            })()
+          : null;
       setActiveReportSheet(
         pending.target.sheetName ?? blueprint.reportTabs[0]?.reportName ?? '',
       );
-      setDeepLinkCommandId(
-        pending.category === 'api' ? (pending.target.commandId ?? null) : null,
-      );
+      setDeepLinkCommandId(resolvedCommandId);
       setDeepLinkRawFileName(
         pending.category === 'json' ? (pending.target.fileName ?? null) : null,
       );
@@ -401,9 +462,7 @@ export function App() {
           ? (pending.target.leafKey ?? pending.target.textLine ?? null)
           : null,
       );
-      setDeepLinkHeaderId(
-        pending.category === 'header' ? (pending.target.headerId ?? null) : null,
-      );
+      setDeepLinkHeaderId(resolvedHeaderId);
       setDeepLinkRequirement(
         pending.category === 'requirement'
           ? {
@@ -450,28 +509,94 @@ export function App() {
     }
   }, [view, activeReportSheet]);
 
-  // Persist lightweight URL hash so refreshing (F5) restores the exact stage/device/tab
+  // Record visited blueprint device in shared recentDevices (localStorage: device IDs only)
+  useEffect(() => {
+    if (stage === 'blueprint' && selection.deviceId) {
+      setRecentDevices(recordRecentDevice(selection.deviceId));
+    }
+  }, [stage, selection.deviceId]);
+
+  // Restore stage/device/tab cleanly on Browser Back/Forward (popstate / hashchange)
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const params = new URLSearchParams();
-    params.set('stage', stage);
-    if (stage === 'blueprint') {
-      params.set('device', selection.deviceId);
-      if (selection.tierId) params.set('tier', selection.tierId);
-      params.set('version', selection.versionId);
-      params.set('method', selection.method);
-      params.set('tab', activePage);
-      if (activePage === 'report' && activeReportSheet) {
-        params.set('sheet', activeReportSheet);
+    const onHistoryChange = () => {
+      const parsed = parseAppHashState(window.location.hash);
+      if (!parsed) return;
+      isRestoringHashRef.current = true;
+      prevStageForHistoryRef.current = parsed.stage;
+      if (parsed.stage !== 'blueprint') {
+        setStage(parsed.stage);
+      } else {
+        const summary = parsed.deviceId
+          ? BLUEPRINT_SUMMARIES.find((b) => b.id === parsed.deviceId)
+          : undefined;
+        if (!summary) {
+          setStage('wizard');
+        } else {
+          const nextTierId =
+            parsed.tierId && summary.hardwareTiers.some((t) => t.id === parsed.tierId)
+              ? parsed.tierId
+              : summary.hardwareTiers[0]?.id ?? defaultTierId;
+          const nextVersionId =
+            parsed.versionId && summary.versions.some((v) => v.id === parsed.versionId)
+              ? parsed.versionId
+              : summary.versions[0]?.id ?? '';
+          const nextMethod =
+            parsed.method && summary.collectionMethods.some((m) => m.id === parsed.method)
+              ? parsed.method
+              : summary.collectionMethods[0]?.id ?? 'rest_v2';
+          setSelection((prev) => ({
+            ...prev,
+            domainId: summary.domainId,
+            deviceId: summary.id,
+            tierId: nextTierId,
+            versionId: nextVersionId,
+            method: nextMethod,
+          }));
+          setActivePage(parsed.tab ?? 'requirements');
+          if (parsed.sheet && summary.reportTabNames.includes(parsed.sheet)) {
+            setActiveReportSheet(parsed.sheet);
+          }
+          setStage('blueprint');
+        }
       }
-    }
-    const nextHash = `#${params.toString()}`;
+      window.setTimeout(() => {
+        isRestoringHashRef.current = false;
+      }, 0);
+    };
+    window.addEventListener('popstate', onHistoryChange);
+    window.addEventListener('hashchange', onHistoryChange);
+    return () => {
+      window.removeEventListener('popstate', onHistoryChange);
+      window.removeEventListener('hashchange', onHistoryChange);
+    };
+  }, [defaultTierId]);
+
+  // Persist lightweight URL hash so refreshing (F5) restores the exact stage/device/tab
+  // and stage transitions (e.g. standalone Validate -> Blueprint) push cleanly for Browser Back.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (isRestoringHashRef.current) return;
+    const nextHash = buildAppHash({
+      stage,
+      deviceId: selection.deviceId,
+      tierId: selection.tierId,
+      versionId: selection.versionId,
+      method: selection.method,
+      tab: activePage,
+      sheet: activeReportSheet,
+    });
+    const stageChanged =
+      hasMountedHashRef.current && prevStageForHistoryRef.current !== stage;
+    prevStageForHistoryRef.current = stage;
+    hasMountedHashRef.current = true;
     try {
-      if (
-        window.location.hash !== nextHash &&
-        typeof window.history?.replaceState === 'function'
-      ) {
-        window.history.replaceState(null, '', nextHash);
+      if (window.location.hash !== nextHash) {
+        if (stageChanged && typeof window.history?.pushState === 'function') {
+          window.history.pushState(null, '', nextHash);
+        } else if (typeof window.history?.replaceState === 'function') {
+          window.history.replaceState(null, '', nextHash);
+        }
       }
     } catch {
       // ignore restricted history contexts
@@ -820,36 +945,101 @@ export function App() {
     navigateToPage('raw');
   };
 
-  const handleJumpToScopeCommand = (commandId: string) => {
-    setDeepLinkCommandId(commandId);
-    navigateToPage('scope');
+  const handleOpenExactReportRowFromValidate = (target: ExactReportRowTarget) => {
+    const targetSummary = getBlueprintSummaryById(target.deviceId);
+    const brand = getBrandDisplayName(targetSummary);
+    const deviceName = targetSummary.deviceFamily
+      .toLowerCase()
+      .includes(brand.toLowerCase())
+      ? targetSummary.deviceFamily
+      : `${brand} ${targetSummary.deviceFamily}`;
+    handleSelectGlobalSearchResult({
+      id: `val-hdr::${target.deviceId}::${target.sheetName}::${target.columnName}`,
+      category: 'header',
+      deviceId: targetSummary.id,
+      deviceName,
+      brand,
+      domainLabel: targetSummary.domainId,
+      isBlueprintAvailable: true,
+      title: target.columnName,
+      snippet: target.sheetName,
+      target: {
+        sheetName: target.sheetName,
+        headerId: target.headerId,
+        columnName: target.columnName,
+      },
+      titleLower: target.columnName.toLowerCase(),
+      secondaryLower: target.sheetName.toLowerCase(),
+      leafKeyLower: '',
+      haystackLower: `${target.columnName} ${target.sheetName}`.toLowerCase(),
+    });
   };
 
-  const handleOpenDeviceReportFromValidate = (deviceId: string, sheetName: string) => {
+  const handleJumpToRawFromValidate = (
+    deviceId: string,
+    fileName: string,
+    rawFieldPath?: string,
+  ) => {
     const targetSummary = getBlueprintSummaryById(deviceId);
-    const nextTierId = targetSummary.hardwareTiers[0]?.id ?? '';
-    const nextVersion = targetSummary.versions[0];
-    const nextVersionId = nextVersion?.id ?? '';
-    const preferredMethod =
-      targetSummary.collectionMethods.find(
-        (m) => nextVersion?.methodSupport?.[m.id]?.status === 'preferred',
-      )?.id ??
-      targetSummary.collectionMethods[0]?.id ??
-      'rest_v2';
-    setSelection((prev) => ({
-      ...prev,
-      domainId: targetSummary.domainId,
+    const brand = getBrandDisplayName(targetSummary);
+    const deviceName = targetSummary.deviceFamily
+      .toLowerCase()
+      .includes(brand.toLowerCase())
+      ? targetSummary.deviceFamily
+      : `${brand} ${targetSummary.deviceFamily}`;
+    const leafKey = rawFieldPath ? extractLeafKeyFromPath(rawFieldPath) : undefined;
+    handleSelectGlobalSearchResult({
+      id: `val-raw::${deviceId}::${fileName}`,
+      category: 'json',
       deviceId: targetSummary.id,
-      tierId: nextTierId,
-      versionId: nextVersionId,
-      method: preferredMethod,
-      reportMode: 'detailed',
-    }));
-    setActiveReportSheet(sheetName);
-    setWizardCompletedOnce(true);
-    setStage('blueprint');
-    setActivePage('report');
-    scrollTop();
+      deviceName,
+      brand,
+      domainLabel: targetSummary.domainId,
+      isBlueprintAvailable: true,
+      title: fileName,
+      snippet: rawFieldPath || fileName,
+      target: {
+        fileName,
+        leafKey,
+      },
+      titleLower: fileName.toLowerCase(),
+      secondaryLower: (rawFieldPath || '').toLowerCase(),
+      leafKeyLower: (leafKey || '').toLowerCase(),
+      haystackLower: `${fileName} ${rawFieldPath || ''}`.toLowerCase(),
+    });
+  };
+
+  const handleJumpToScopeFromValidate = (
+    deviceId: string,
+    commandId?: string,
+    fileName?: string,
+  ) => {
+    const targetSummary = getBlueprintSummaryById(deviceId);
+    const brand = getBrandDisplayName(targetSummary);
+    const deviceName = targetSummary.deviceFamily
+      .toLowerCase()
+      .includes(brand.toLowerCase())
+      ? targetSummary.deviceFamily
+      : `${brand} ${targetSummary.deviceFamily}`;
+    handleSelectGlobalSearchResult({
+      id: `val-api::${deviceId}::${commandId || fileName || ''}`,
+      category: 'api',
+      deviceId: targetSummary.id,
+      deviceName,
+      brand,
+      domainLabel: targetSummary.domainId,
+      isBlueprintAvailable: true,
+      title: fileName || commandId || '',
+      snippet: '',
+      target: {
+        commandId,
+        fileName,
+      },
+      titleLower: '',
+      secondaryLower: '',
+      leafKeyLower: '',
+      haystackLower: '',
+    });
   };
 
   const handleSelectGlobalSearchResult = (item: GlobalSearchItem) => {
@@ -925,14 +1115,59 @@ export function App() {
       });
     } else {
       // Target blueprint is already loaded and active: apply highlights & scope immediately
-      setDeepLinkCommandId(item.category === 'api' ? (item.target.commandId ?? null) : null);
+      const resolvedHeaderId =
+        item.category === 'header'
+          ? (() => {
+              if (
+                item.target.headerId &&
+                blueprint.reportHeaders.some((h) => h.id === item.target.headerId)
+              ) {
+                return item.target.headerId;
+              }
+              if (item.target.sheetName && item.target.columnName) {
+                const sLower = item.target.sheetName.toLowerCase();
+                const cLower = item.target.columnName.toLowerCase();
+                const found =
+                  blueprint.reportHeaders.find(
+                    (h) =>
+                      h.reportName === item.target.sheetName &&
+                      h.columnName === item.target.columnName,
+                  ) ??
+                  blueprint.reportHeaders.find(
+                    (h) =>
+                      h.reportName.toLowerCase() === sLower &&
+                      h.columnName.toLowerCase() === cLower,
+                  );
+                return found?.id ?? item.target.headerId ?? null;
+              }
+              return item.target.headerId ?? null;
+            })()
+          : null;
+      const resolvedCommandId =
+        item.category === 'api'
+          ? (() => {
+              if (item.target.commandId) return item.target.commandId;
+              if (item.target.fileName) {
+                const fLower = item.target.fileName.toLowerCase();
+                const found = getMethodDataCommands(blueprint, validTargetMethod).find(
+                  (c) =>
+                    c.targetFileName.toLowerCase() === fLower ||
+                    (c.cliOutputFileName &&
+                      c.cliOutputFileName.toLowerCase() === fLower),
+                );
+                return found?.id ?? null;
+              }
+              return null;
+            })()
+          : null;
+      setDeepLinkCommandId(resolvedCommandId);
       setDeepLinkRawFileName(item.category === 'json' ? (item.target.fileName ?? null) : null);
       setDeepLinkRawHighlight(
         item.category === 'json'
           ? (item.target.leafKey ?? item.target.textLine ?? null)
           : null,
       );
-      setDeepLinkHeaderId(item.category === 'header' ? (item.target.headerId ?? null) : null);
+      setDeepLinkHeaderId(resolvedHeaderId);
       setDeepLinkRequirement(
         item.category === 'requirement'
           ? {
@@ -1321,7 +1556,11 @@ export function App() {
               view={null}
               backLabel={prevStage === 'blueprint' ? 'Back to Blueprint' : 'Back to Wizard'}
               onBack={handleBackFromValidateWorkbench}
-              onOpenDeviceReport={handleOpenDeviceReportFromValidate}
+              recentDevices={recentDevices}
+              onRecordRecentDevice={handleRecordRecentDevice}
+              onOpenExactReportRow={handleOpenExactReportRowFromValidate}
+              onJumpToRawFile={handleJumpToRawFromValidate}
+              onJumpToScopeCommand={handleJumpToScopeFromValidate}
               localFiles={localValidateFiles}
               onSetLocalFiles={setLocalValidateFiles}
               localLintResult={localLintResult}
@@ -1365,6 +1604,8 @@ export function App() {
           onSkipToDefault={handleSkipToDefault}
           onOpenCatalog={handleOpenCatalog}
           onOpenQuickSearch={() => setPaletteOpen(true)}
+          recentDevices={recentDevices}
+          onSelectRecentDevice={handleOpenBlueprintFromCatalog}
         />
       ) : !view ? (
         <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
@@ -1496,9 +1737,11 @@ export function App() {
               <ValidatePage
                 view={view}
                 selection={selection}
-                onJumpToRawFile={handleJumpToRawSample}
-                onJumpToScopeCommand={handleJumpToScopeCommand}
-                onOpenDeviceReport={handleOpenDeviceReportFromValidate}
+                recentDevices={recentDevices}
+                onRecordRecentDevice={handleRecordRecentDevice}
+                onOpenExactReportRow={handleOpenExactReportRowFromValidate}
+                onJumpToRawFile={handleJumpToRawFromValidate}
+                onJumpToScopeCommand={handleJumpToScopeFromValidate}
                 localFiles={localValidateFiles}
                 onSetLocalFiles={setLocalValidateFiles}
                 localLintResult={localLintResult}

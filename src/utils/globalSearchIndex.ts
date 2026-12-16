@@ -25,6 +25,7 @@ export interface SearchDeepLinkTarget {
   textLine?: string;
   sheetName?: string;
   headerId?: string;
+  columnName?: string;
   requirementSection?: 'prereqs' | 'roles' | 'setup' | 'traps';
   requirementTerm?: string;
   catalogQuery?: string;
