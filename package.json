@@ -14,6 +14,7 @@
     "pretypecheck": "npm run generate:indexes",
     "typecheck": "node ./node_modules/typescript/bin/tsc --noEmit",
     "validate-blueprints": "node ./scripts/validate-blueprints.mjs",
+    "check-freshness": "node ./scripts/checkFreshness.mjs",
     "prebuild": "npm run generate:indexes",
     "build": "node ./node_modules/typescript/bin/tsc --noEmit && node ./node_modules/vite/bin/vite.js build",
     "preview": "node ./node_modules/vite/bin/vite.js preview",

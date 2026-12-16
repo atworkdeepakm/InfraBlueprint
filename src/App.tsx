@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   ArrowRight,
   ChevronRight,
+  Compass,
   Database,
   LayoutGrid,
   Loader2,
@@ -83,6 +84,11 @@ const DeviceCatalogPage = lazy(() =>
     default: m.DeviceCatalogPage,
   })),
 );
+const NewDeviceDiscoveryPage = lazy(() =>
+  import('./components/NewDeviceDiscoveryPage').then((m) => ({
+    default: m.NewDeviceDiscoveryPage,
+  })),
+);
 
 function PageLoadingFallback({ label = 'Loading view…' }: { label?: string }) {
   return (
@@ -153,10 +159,18 @@ export function App() {
     if (!raw || !raw.includes('=')) return null;
     const params = new URLSearchParams(raw);
     const s = params.get('stage');
-    if (s !== 'wizard' && s !== 'blueprint' && s !== 'catalog' && s !== 'validate') {
+    if (
+      s !== 'wizard' &&
+      s !== 'blueprint' &&
+      s !== 'catalog' &&
+      s !== 'validate' &&
+      s !== 'new-device'
+    ) {
       return null;
     }
-    if (s !== 'blueprint') return { stage: s as 'wizard' | 'catalog' | 'validate' };
+    if (s !== 'blueprint') {
+      return { stage: s as 'wizard' | 'catalog' | 'validate' | 'new-device' };
+    }
     const devId = params.get('device');
     const summary = devId ? BLUEPRINT_SUMMARIES.find((b) => b.id === devId) : undefined;
     if (!summary) return { stage: 'wizard' as const };
@@ -196,9 +210,9 @@ export function App() {
     };
   }, [defaultTierId]);
 
-  const [stage, setStage] = useState<'wizard' | 'blueprint' | 'catalog' | 'validate'>(
-    () => initialHashState?.stage ?? 'wizard',
-  );
+  const [stage, setStage] = useState<
+    'wizard' | 'blueprint' | 'catalog' | 'validate' | 'new-device'
+  >(() => initialHashState?.stage ?? 'wizard');
   const [prevStage, setPrevStage] = useState<'wizard' | 'blueprint'>(() =>
     initialHashState?.stage === 'blueprint' ? 'blueprint' : 'wizard',
   );
@@ -507,6 +521,19 @@ export function App() {
     setWizardCompletedOnce(true);
     setStage('blueprint');
     setActivePage('requirements');
+    scrollTop();
+  };
+
+  const handleOpenNewDeviceGuide = () => {
+    if (stage === 'wizard' || stage === 'blueprint') {
+      setPrevStage(stage);
+    }
+    setStage('new-device');
+    scrollTop();
+  };
+
+  const handleBackFromNewDeviceGuide = () => {
+    setStage(prevStage);
     scrollTop();
   };
 
@@ -1156,6 +1183,20 @@ export function App() {
 
             <button
               type="button"
+              onClick={handleOpenNewDeviceGuide}
+              title="New Device Discovery Guide — zero-clue starter playbook & worksheet for researching a brand-new device"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold shadow-[0_1px_1px_rgba(15,23,42,0.03)] transition-colors cursor-pointer ${
+                stage === 'new-device'
+                  ? 'border-indigo-400 bg-indigo-50 text-indigo-800 dark:border-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200'
+                  : 'border-slate-200/90 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-300'
+              }`}
+            >
+              <Compass className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+              <span className="hidden md:inline">New Device</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleOpenValidateWorkbench}
               title="100% Local Validate Workbench — Capture Preflight, Local Mirror & Header .xlsx Linter (Zero Uploads)"
               className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold shadow-[0_1px_1px_rgba(15,23,42,0.03)] transition-colors cursor-pointer ${
@@ -1264,7 +1305,16 @@ export function App() {
       </header>
 
       {/* Stage 1: Guided 5-Step Wizard OR Stage 2: Blueprint Page OR Stage 3: Device Catalog OR Stage 4: Local Validate Workbench */}
-      {stage === 'validate' ? (
+      {stage === 'new-device' ? (
+        <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
+          <Suspense fallback={<PageLoadingFallback label="Loading New Device Discovery Guide…" />}>
+            <NewDeviceDiscoveryPage
+              backLabel={prevStage === 'blueprint' ? 'Back to Blueprint' : 'Back to Wizard'}
+              onBack={handleBackFromNewDeviceGuide}
+            />
+          </Suspense>
+        </main>
+      ) : stage === 'validate' ? (
         <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
           <Suspense fallback={<PageLoadingFallback label="Loading Validate Workbench…" />}>
             <ValidatePage
@@ -1296,6 +1346,7 @@ export function App() {
             onConsumeInitialSearch={() => setCatalogSearchQuery(null)}
             onBack={handleBackFromCatalog}
             onOpenBlueprint={handleOpenBlueprintFromCatalog}
+            onOpenNewDeviceGuide={handleOpenNewDeviceGuide}
             onUpsertRequest={handleUpsertDeviceRequest}
             onDeleteRequest={handleDeleteDeviceRequest}
             onClearRequests={handleClearDeviceRequests}

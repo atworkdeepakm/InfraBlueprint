@@ -8,6 +8,7 @@ import {
   Check,
   ClipboardList,
   Cloud,
+  Compass,
   Copy,
   Cpu,
   Database,
@@ -22,6 +23,7 @@ import {
   Network,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
   Server,
   ShieldCheck,
@@ -37,6 +39,11 @@ import {
   type ResolvedCatalogDevice,
 } from '../data/generated/catalogMeta';
 import { downloadTextFile } from '../utils/exporters';
+import {
+  fetchFreshnessSnapshotOnce,
+  type FreshnessSnapshot,
+} from '../utils/provenanceSummary';
+import { ProvenanceBanner } from './ProvenanceBanner';
 
 interface DeviceCatalogPageProps {
   backLabel: string;
@@ -45,6 +52,7 @@ interface DeviceCatalogPageProps {
   onConsumeInitialSearch?: () => void;
   onBack: () => void;
   onOpenBlueprint: (blueprintId: string) => void;
+  onOpenNewDeviceGuide?: () => void;
   onUpsertRequest: (item: DeviceRequestItem) => void;
   onDeleteRequest: (requestId: string) => void;
   onClearRequests: () => void;
@@ -257,6 +265,7 @@ export function DeviceCatalogPage({
   onConsumeInitialSearch,
   onBack,
   onOpenBlueprint,
+  onOpenNewDeviceGuide,
   onUpsertRequest,
   onDeleteRequest,
   onClearRequests,
@@ -265,6 +274,18 @@ export function DeviceCatalogPage({
 
   const [selectedDomain, setSelectedDomain] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState(() => initialSearchQuery ?? '');
+  const [freshnessSnapshot, setFreshnessSnapshot] = useState<FreshnessSnapshot | null>(null);
+  const [updatesOnly, setUpdatesOnly] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchFreshnessSnapshotOnce().then((snap) => {
+      if (active && snap) setFreshnessSnapshot(snap);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!initialSearchQuery) return;
@@ -345,6 +366,13 @@ export function DeviceCatalogPage({
     };
   }, [catalogDevices]);
 
+  const updatesAvailableCount = useMemo(() => {
+    if (!freshnessSnapshot) return 0;
+    return catalogDevices.filter(
+      (d) => freshnessSnapshot.devices[d.blueprintId]?.status === 'update_available',
+    ).length;
+  }, [catalogDevices, freshnessSnapshot]);
+
   const filteredDevices = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return catalogDevices.filter((device) => {
@@ -352,6 +380,12 @@ export function DeviceCatalogPage({
       if (statusSegment === 'available' && !device.isAvailable) return false;
       if (statusSegment === 'missing' && device.isAvailable) return false;
       if (workFilter === 'work' && !device.workSupported) return false;
+      if (
+        updatesOnly &&
+        freshnessSnapshot?.devices[device.blueprintId]?.status !== 'update_available'
+      ) {
+        return false;
+      }
 
       if (q.length > 0) {
         const haystack = [
@@ -371,7 +405,7 @@ export function DeviceCatalogPage({
 
       return true;
     });
-  }, [catalogDevices, selectedDomain, statusSegment, workFilter, searchQuery]);
+  }, [catalogDevices, selectedDomain, statusSegment, workFilter, updatesOnly, freshnessSnapshot, searchQuery]);
 
   const groupedDomains = useMemo(() => {
     const map = new Map<string, ResolvedCatalogDevice[]>();
@@ -673,6 +707,15 @@ export function DeviceCatalogPage({
                 {device.workSupported === 'synthetic' ? 'Work · Synthetic' : 'Work'}
               </span>
             )}
+            {freshnessSnapshot?.devices[device.blueprintId]?.status === 'update_available' && (
+              <span
+                title="Newer upstream vendor documentation/spec detected in freshness.json"
+                className="inline-flex shrink-0 items-center gap-1 rounded bg-orange-50 px-1.5 py-0.5 text-[10px] font-semibold text-orange-800 ring-1 ring-orange-300/80 dark:bg-orange-950/60 dark:text-orange-300 dark:ring-orange-800/70"
+              >
+                <RefreshCw className="h-2.5 w-2.5" />
+                Update
+              </span>
+            )}
           </div>
           {/* Mobile-only subtle track subtitle */}
           <div className="mt-0.5 truncate text-[11px] text-slate-400 dark:text-slate-500 md:hidden">
@@ -756,7 +799,17 @@ export function DeviceCatalogPage({
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onOpenNewDeviceGuide && (
+              <button
+                type="button"
+                onClick={onOpenNewDeviceGuide}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200/90 bg-indigo-50/80 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100/80 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300 dark:hover:bg-indigo-950 transition-colors cursor-pointer"
+              >
+                <Compass className="h-3.5 w-3.5" />
+                <span>New Device Guide</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={openModalForUnlisted}
@@ -1050,6 +1103,22 @@ export function DeviceCatalogPage({
               Work Supported
             </button>
 
+            <button
+              type="button"
+              onClick={() => setUpdatesOnly((prev) => !prev)}
+              title="Filter to devices with newer upstream vendor documentation detected in freshness.json"
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                updatesOnly
+                  ? 'border-orange-300 bg-orange-50 text-orange-900 dark:border-orange-700 dark:bg-orange-950/60 dark:text-orange-200'
+                  : updatesAvailableCount > 0
+                    ? 'border-orange-200 bg-orange-50/50 text-orange-800 hover:bg-orange-50 dark:border-orange-900/70 dark:bg-orange-950/30 dark:text-orange-300'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300'
+              }`}
+            >
+              <RefreshCw className="h-3 w-3" />
+              <span>Updates Available ({updatesAvailableCount})</span>
+            </button>
+
             <div
               role="group"
               aria-label="Filter by availability"
@@ -1251,6 +1320,17 @@ export function DeviceCatalogPage({
                   ))}
                 </ul>
               </div>
+
+              {/* Provenance, What We Collect & Freshness */}
+              <ProvenanceBanner
+                compact
+                deviceFamily={selectedDevice.deviceName}
+                domainId={selectedDevice.domainId}
+                reportTabNames={selectedDevice.reportTabNames ?? []}
+                lastVerifiedDate={selectedDevice.lastVerifiedDate}
+                officialGuides={selectedDevice.officialGuides}
+                freshnessEntry={freshnessSnapshot?.devices[selectedDevice.blueprintId]}
+              />
 
               {/* Documentation Availability */}
               <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-950/50">

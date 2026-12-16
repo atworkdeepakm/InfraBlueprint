@@ -169,7 +169,23 @@ export const DATA = {
   CATALOG_DOMAINS,
   DOC_READINESS_META,
   DEVICE_REQUESTS_STORAGE_KEY,
-  resolvedCatalog: resolvedCatalog.map(({ blueprint: _bp, ...rest }) => rest),
+  resolvedCatalog: resolvedCatalog.map(({ blueprint: bp, ...rest }) => ({
+    ...rest,
+    ...(bp?.lastVerifiedDate ? { lastVerifiedDate: bp.lastVerifiedDate } : {}),
+    ...(bp?.domainId ? { domainId: bp.domainId } : {}),
+    ...(bp?.officialGuides?.length
+      ? {
+          officialGuides: bp.officialGuides.map((g) => ({
+            title: g.title,
+            url: g.url,
+            docVersionScope: g.docVersionScope,
+          })),
+        }
+      : {}),
+    ...(bp?.reportTabs?.length
+      ? { reportTabNames: bp.reportTabs.map((t) => t.reportName) }
+      : {}),
+  })),
   compactIndex,
   fullIndexCount: fullIndex.length,
   compactFieldIndex,
@@ -244,6 +260,12 @@ function main() {
     })),
     reportTabNames: bp.reportTabs.map((t) => t.reportName),
     defaultReportTab: bp.reportTabs[0]?.reportName ?? '',
+    lastVerifiedDate: bp.lastVerifiedDate ?? '',
+    officialGuides: (bp.officialGuides ?? []).map((g) => ({
+      title: g.title,
+      url: g.url,
+      docVersionScope: g.docVersionScope,
+    })),
   }));
 
   const blueprintMetaSrc = `/* eslint-disable */
@@ -278,6 +300,12 @@ export interface BlueprintSummary {
   collectionMethods: BlueprintSummaryMethod[];
   reportTabNames: string[];
   defaultReportTab: string;
+  lastVerifiedDate: string;
+  officialGuides: Array<{
+    title: string;
+    url: string;
+    docVersionScope: string;
+  }>;
 }
 
 export const DOMAINS: DomainMeta[] = ${JSON.stringify(data.DOMAINS)};
@@ -420,6 +448,14 @@ export type { CatalogDomain, DeviceRequestItem, DocReadiness, MasterCatalogDevic
 export interface ResolvedCatalogDevice extends MasterCatalogDevice {
   isAvailable: boolean;
   primaryTrackHint: string;
+  domainId?: string;
+  lastVerifiedDate?: string;
+  officialGuides?: Array<{
+    title: string;
+    url: string;
+    docVersionScope: string;
+  }>;
+  reportTabNames?: string[];
 }
 
 export const CATALOG_DOMAINS: readonly CatalogDomain[] = ${JSON.stringify(data.CATALOG_DOMAINS)} as const;

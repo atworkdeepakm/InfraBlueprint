@@ -19,6 +19,11 @@ import type {
 import { METHOD_INFO } from '../utils/methodMeta';
 import { CopyButton } from './CopyButton';
 import { PermissionStatusBar } from './PermissionStatusBar';
+import { ProvenanceBanner } from './ProvenanceBanner';
+import {
+  fetchFreshnessSnapshotOnce,
+  type FreshnessDeviceEntry,
+} from '../utils/provenanceSummary';
 
 interface RequirementsPageProps {
   view: ResolvedBlueprintView;
@@ -50,7 +55,21 @@ export function RequirementsPage({
     'prereqs' | 'roles' | 'setup' | 'traps' | null
   >(null);
   const [flashedTerm, setFlashedTerm] = useState<string | null>(null);
+  const [freshnessEntry, setFreshnessEntry] = useState<FreshnessDeviceEntry | undefined>(
+    undefined,
+  );
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
+
+  useEffect(() => {
+    let active = true;
+    fetchFreshnessSnapshotOnce().then((snap) => {
+      if (!active || !snap) return;
+      setFreshnessEntry(snap.devices[blueprint.id]);
+    });
+    return () => {
+      active = false;
+    };
+  }, [blueprint.id]);
 
   useEffect(() => {
     if (!highlightTarget) return;
@@ -119,6 +138,16 @@ export function RequirementsPage({
         onRemoveEndpoint={onRemoveEndpoint}
         onResetToLeastPrivilege={onResetToLeastPrivilege}
         onViewRequirements={() => {}}
+      />
+
+      {/* Data Provenance, What We Collect & Freshness Badge */}
+      <ProvenanceBanner
+        deviceFamily={blueprint.deviceFamily}
+        domainId={blueprint.domainId}
+        reportTabNames={blueprint.reportTabs.map((t) => t.reportName)}
+        lastVerifiedDate={blueprint.lastVerifiedDate}
+        officialGuides={blueprint.officialGuides}
+        freshnessEntry={freshnessEntry}
       />
       {/* Inline Page Title + Active Method & Version Compatibility Pill */}
       <div className="flex flex-wrap items-center justify-between gap-3">
