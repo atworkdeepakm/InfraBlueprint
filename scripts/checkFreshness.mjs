@@ -56,20 +56,15 @@ function loadBlueprintSummaries() {
   }
   fs.mkdirSync(TMP_DIR, { recursive: true });
   const outBundle = path.join(TMP_DIR, 'meta.cjs');
-  const esbuildBin = path.join(ROOT, 'node_modules', 'esbuild', 'bin', 'esbuild');
-  execFileSync(
-    process.execPath,
-    [
-      esbuildBin,
-      GENERATED_META_PATH,
-      '--bundle',
-      '--platform=node',
-      '--format=cjs',
-      `--outfile=${outBundle}`,
-    ],
-    { cwd: ROOT, stdio: 'pipe' },
-  );
   const require = createRequire(import.meta.url);
+  const esbuild = require('esbuild');
+  esbuild.buildSync({
+    entryPoints: [GENERATED_META_PATH],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: outBundle,
+  });
   delete require.cache[require.resolve(outBundle)];
   return require(outBundle).BLUEPRINT_SUMMARIES;
 }

@@ -408,47 +408,47 @@ export function App() {
       const resolvedHeaderId =
         pending.category === 'header'
           ? (() => {
-              if (
-                pending.target.headerId &&
-                blueprint.reportHeaders.some((h) => h.id === pending.target.headerId)
-              ) {
-                return pending.target.headerId;
-              }
-              if (pending.target.sheetName && pending.target.columnName) {
-                const sLower = pending.target.sheetName.toLowerCase();
-                const cLower = pending.target.columnName.toLowerCase();
-                const found =
-                  blueprint.reportHeaders.find(
-                    (h) =>
-                      h.reportName === pending.target.sheetName &&
-                      h.columnName === pending.target.columnName,
-                  ) ??
-                  blueprint.reportHeaders.find(
-                    (h) =>
-                      h.reportName.toLowerCase() === sLower &&
-                      h.columnName.toLowerCase() === cLower,
-                  );
-                return found?.id ?? pending.target.headerId ?? null;
-              }
-              return pending.target.headerId ?? null;
-            })()
+            if (
+              pending.target.headerId &&
+              blueprint.reportHeaders.some((h) => h.id === pending.target.headerId)
+            ) {
+              return pending.target.headerId;
+            }
+            if (pending.target.sheetName && pending.target.columnName) {
+              const sLower = pending.target.sheetName.toLowerCase();
+              const cLower = pending.target.columnName.toLowerCase();
+              const found =
+                blueprint.reportHeaders.find(
+                  (h) =>
+                    h.reportName === pending.target.sheetName &&
+                    h.columnName === pending.target.columnName,
+                ) ??
+                blueprint.reportHeaders.find(
+                  (h) =>
+                    h.reportName.toLowerCase() === sLower &&
+                    h.columnName.toLowerCase() === cLower,
+                );
+              return found?.id ?? pending.target.headerId ?? null;
+            }
+            return pending.target.headerId ?? null;
+          })()
           : null;
       const resolvedCommandId =
         pending.category === 'api'
           ? (() => {
-              if (pending.target.commandId) return pending.target.commandId;
-              if (pending.target.fileName) {
-                const fLower = pending.target.fileName.toLowerCase();
-                const found = getMethodDataCommands(blueprint, selection.method).find(
-                  (c) =>
-                    c.targetFileName.toLowerCase() === fLower ||
-                    (c.cliOutputFileName &&
-                      c.cliOutputFileName.toLowerCase() === fLower),
-                );
-                return found?.id ?? null;
-              }
-              return null;
-            })()
+            if (pending.target.commandId) return pending.target.commandId;
+            if (pending.target.fileName) {
+              const fLower = pending.target.fileName.toLowerCase();
+              const found = getMethodDataCommands(blueprint, selection.method).find(
+                (c) =>
+                  c.targetFileName.toLowerCase() === fLower ||
+                  (c.cliOutputFileName &&
+                    c.cliOutputFileName.toLowerCase() === fLower),
+              );
+              return found?.id ?? null;
+            }
+            return null;
+          })()
           : null;
       setActiveReportSheet(
         pending.target.sheetName ?? blueprint.reportTabs[0]?.reportName ?? '',
@@ -466,9 +466,9 @@ export function App() {
       setDeepLinkRequirement(
         pending.category === 'requirement'
           ? {
-              section: pending.target.requirementSection ?? 'prereqs',
-              term: pending.target.requirementTerm,
-            }
+            section: pending.target.requirementSection ?? 'prereqs',
+            term: pending.target.requirementTerm,
+          }
           : null,
       );
       return;
@@ -491,10 +491,10 @@ export function App() {
     () =>
       blueprint
         ? resolveBlueprintView(blueprint, selection, {
-            enabledSheets: scopeState.selectedSheetNames,
-            selectedHeaderIds: scopeState.selectedHeaderIds,
-            scopeState,
-          })
+          enabledSheets: scopeState.selectedSheetNames,
+          selectedHeaderIds: scopeState.selectedHeaderIds,
+          scopeState,
+        })
         : null,
     [blueprint, selection, scopeState],
   );
@@ -1062,7 +1062,7 @@ export function App() {
     // Pick target method (prefer hit's methodId if valid on target blueprint)
     const validTargetMethod =
       item.methodId &&
-      targetSummary.collectionMethods.some((m) => m.id === item.methodId)
+        targetSummary.collectionMethods.some((m) => m.id === item.methodId)
         ? item.methodId
         : sameLoadedDevice
           ? selection.method
@@ -1076,8 +1076,8 @@ export function App() {
     const targetVersionId = sameLoadedDevice
       ? selection.versionId
       : (targetSummary.versions.find(
-          (v) => v.methodSupport[validTargetMethod]?.status !== 'unsupported',
-        )?.id ?? targetSummary.versions[0].id);
+        (v) => v.methodSupport[validTargetMethod]?.status !== 'unsupported',
+      )?.id ?? targetSummary.versions[0].id);
 
     const needsContextSwitch =
       !sameLoadedDevice ||
@@ -1118,47 +1118,47 @@ export function App() {
       const resolvedHeaderId =
         item.category === 'header'
           ? (() => {
-              if (
-                item.target.headerId &&
-                blueprint.reportHeaders.some((h) => h.id === item.target.headerId)
-              ) {
-                return item.target.headerId;
-              }
-              if (item.target.sheetName && item.target.columnName) {
-                const sLower = item.target.sheetName.toLowerCase();
-                const cLower = item.target.columnName.toLowerCase();
-                const found =
-                  blueprint.reportHeaders.find(
-                    (h) =>
-                      h.reportName === item.target.sheetName &&
-                      h.columnName === item.target.columnName,
-                  ) ??
-                  blueprint.reportHeaders.find(
-                    (h) =>
-                      h.reportName.toLowerCase() === sLower &&
-                      h.columnName.toLowerCase() === cLower,
-                  );
-                return found?.id ?? item.target.headerId ?? null;
-              }
-              return item.target.headerId ?? null;
-            })()
+            if (
+              item.target.headerId &&
+              blueprint.reportHeaders.some((h) => h.id === item.target.headerId)
+            ) {
+              return item.target.headerId;
+            }
+            if (item.target.sheetName && item.target.columnName) {
+              const sLower = item.target.sheetName.toLowerCase();
+              const cLower = item.target.columnName.toLowerCase();
+              const found =
+                blueprint.reportHeaders.find(
+                  (h) =>
+                    h.reportName === item.target.sheetName &&
+                    h.columnName === item.target.columnName,
+                ) ??
+                blueprint.reportHeaders.find(
+                  (h) =>
+                    h.reportName.toLowerCase() === sLower &&
+                    h.columnName.toLowerCase() === cLower,
+                );
+              return found?.id ?? item.target.headerId ?? null;
+            }
+            return item.target.headerId ?? null;
+          })()
           : null;
       const resolvedCommandId =
         item.category === 'api'
           ? (() => {
-              if (item.target.commandId) return item.target.commandId;
-              if (item.target.fileName) {
-                const fLower = item.target.fileName.toLowerCase();
-                const found = getMethodDataCommands(blueprint, validTargetMethod).find(
-                  (c) =>
-                    c.targetFileName.toLowerCase() === fLower ||
-                    (c.cliOutputFileName &&
-                      c.cliOutputFileName.toLowerCase() === fLower),
-                );
-                return found?.id ?? null;
-              }
-              return null;
-            })()
+            if (item.target.commandId) return item.target.commandId;
+            if (item.target.fileName) {
+              const fLower = item.target.fileName.toLowerCase();
+              const found = getMethodDataCommands(blueprint, validTargetMethod).find(
+                (c) =>
+                  c.targetFileName.toLowerCase() === fLower ||
+                  (c.cliOutputFileName &&
+                    c.cliOutputFileName.toLowerCase() === fLower),
+              );
+              return found?.id ?? null;
+            }
+            return null;
+          })()
           : null;
       setDeepLinkCommandId(resolvedCommandId);
       setDeepLinkRawFileName(item.category === 'json' ? (item.target.fileName ?? null) : null);
@@ -1171,9 +1171,9 @@ export function App() {
       setDeepLinkRequirement(
         item.category === 'requirement'
           ? {
-              section: item.target.requirementSection ?? 'prereqs',
-              term: item.target.requirementTerm,
-            }
+            section: item.target.requirementSection ?? 'prereqs',
+            term: item.target.requirementTerm,
+          }
           : null,
       );
       if (needsDetailedMode && selection.reportMode !== 'detailed') {
@@ -1300,9 +1300,8 @@ export function App() {
       <header className="wb-header sticky top-0 z-40 border-b border-slate-200/80 dark:border-slate-800/80">
         {/* Row 1 — Utility Bar (54px) */}
         <div
-          className={`mx-auto flex h-[54px] max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 ${
-            stage === 'blueprint' ? 'border-b border-slate-200/60 dark:border-slate-800/70' : ''
-          }`}
+          className={`mx-auto flex h-[54px] max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6 ${stage === 'blueprint' ? 'border-b border-slate-200/60 dark:border-slate-800/70' : ''
+            }`}
         >
           {/* Left: Refined Brand Emblem + Live Catalog Count Pill */}
           <div className="flex items-center gap-2.5 shrink-0">
@@ -1314,9 +1313,8 @@ export function App() {
                   setStage('wizard');
                 }
               }}
-              className={`group flex items-center gap-2.5 text-left ${
-                stage !== 'wizard' ? 'cursor-pointer' : ''
-              }`}
+              className={`group flex items-center gap-2.5 text-left ${stage !== 'wizard' ? 'cursor-pointer' : ''
+                }`}
               title={stage !== 'wizard' ? 'Back to Blueprint Wizard' : undefined}
             >
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-xs ring-1 ring-inset ring-white/20 transition-transform group-hover:scale-[1.03]">
@@ -1360,9 +1358,8 @@ export function App() {
                         setStage('wizard');
                       }}
                       title={`Jump to Step ${seg.step}: ${seg.label}`}
-                      className={`truncate rounded px-1 py-0.5 transition-colors hover:bg-white hover:text-indigo-600 dark:hover:bg-slate-800 dark:hover:text-indigo-300 cursor-pointer ${
-                        idx === 2 ? 'font-semibold text-slate-900 dark:text-slate-100' : ''
-                      }`}
+                      className={`truncate rounded px-1 py-0.5 transition-colors hover:bg-white hover:text-indigo-600 dark:hover:bg-slate-800 dark:hover:text-indigo-300 cursor-pointer ${idx === 2 ? 'font-semibold text-slate-900 dark:text-slate-100' : ''
+                        }`}
                     >
                       {seg.label}
                     </button>
@@ -1420,11 +1417,10 @@ export function App() {
               type="button"
               onClick={handleOpenNewDeviceGuide}
               title="New Device Discovery Guide — zero-clue starter playbook & worksheet for researching a brand-new device"
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold shadow-[0_1px_1px_rgba(15,23,42,0.03)] transition-colors cursor-pointer ${
-                stage === 'new-device'
-                  ? 'border-indigo-400 bg-indigo-50 text-indigo-800 dark:border-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200'
-                  : 'border-slate-200/90 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-300'
-              }`}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold shadow-[0_1px_1px_rgba(15,23,42,0.03)] transition-colors cursor-pointer ${stage === 'new-device'
+                ? 'border-indigo-400 bg-indigo-50 text-indigo-800 dark:border-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200'
+                : 'border-slate-200/90 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-300'
+                }`}
             >
               <Compass className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
               <span className="hidden md:inline">New Device</span>
@@ -1434,11 +1430,10 @@ export function App() {
               type="button"
               onClick={handleOpenValidateWorkbench}
               title="100% Local Validate Workbench — Capture Preflight, Local Mirror & Header .xlsx Linter (Zero Uploads)"
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold shadow-[0_1px_1px_rgba(15,23,42,0.03)] transition-colors cursor-pointer ${
-                stage === 'validate'
-                  ? 'border-emerald-400 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200'
-                  : 'border-slate-200/90 bg-white text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/60 hover:text-emerald-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/50 dark:hover:text-emerald-300'
-              }`}
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold shadow-[0_1px_1px_rgba(15,23,42,0.03)] transition-colors cursor-pointer ${stage === 'validate'
+                ? 'border-emerald-400 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200'
+                : 'border-slate-200/90 bg-white text-slate-700 hover:border-emerald-300 hover:bg-emerald-50/60 hover:text-emerald-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-emerald-700 dark:hover:bg-emerald-950/50 dark:hover:text-emerald-300'
+                }`}
             >
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>Validate</span>
@@ -1510,11 +1505,10 @@ export function App() {
                   key={page.id}
                   type="button"
                   onClick={() => navigateToPage(page.id)}
-                  className={`relative inline-flex shrink-0 items-center gap-1.5 px-3 text-xs font-semibold transition-colors cursor-pointer ${
-                    isActive
-                      ? 'text-indigo-600 dark:text-indigo-400'
-                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
-                  }`}
+                  className={`relative inline-flex shrink-0 items-center gap-1.5 px-3 text-xs font-semibold transition-colors cursor-pointer ${isActive
+                    ? 'text-indigo-600 dark:text-indigo-400'
+                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+                    }`}
                 >
                   <span>{getPageLabel(page)}</span>
                   {badge && (
@@ -1526,11 +1520,10 @@ export function App() {
                   )}
                   <span
                     aria-hidden="true"
-                    className={`pointer-events-none absolute right-2 bottom-0 left-2 h-[2px] rounded-t-full transition-all ${
-                      isActive
-                        ? 'bg-indigo-600 opacity-100 dark:bg-indigo-400'
-                        : 'bg-slate-300 opacity-0 dark:bg-slate-700'
-                    }`}
+                    className={`pointer-events-none absolute right-2 bottom-0 left-2 h-[2px] rounded-t-full transition-all ${isActive
+                      ? 'bg-indigo-600 opacity-100 dark:bg-indigo-400'
+                      : 'bg-slate-300 opacity-0 dark:bg-slate-700'
+                      }`}
                   />
                 </button>
               );

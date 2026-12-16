@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -195,21 +194,16 @@ export const DATA = {
     'utf8',
   );
 
-  const esbuildBin = path.join(ROOT, 'node_modules', 'esbuild', 'bin', 'esbuild');
-  execFileSync(
-    process.execPath,
-    [
-      esbuildBin,
-      entryFile,
-      '--bundle',
-      '--platform=node',
-      '--format=cjs',
-      `--outfile=${outBundle}`,
-    ],
-    { cwd: ROOT, stdio: 'pipe' },
-  );
-
   const require = createRequire(import.meta.url);
+  const esbuild = require('esbuild');
+  esbuild.buildSync({
+    entryPoints: [entryFile],
+    bundle: true,
+    platform: 'node',
+    format: 'cjs',
+    outfile: outBundle,
+  });
+
   delete require.cache[require.resolve(outBundle)];
   const mod = require(outBundle);
   return mod.DATA;
