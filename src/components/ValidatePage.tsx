@@ -24,8 +24,10 @@ import {
   FileSpreadsheet,
   FolderOpen,
   HardDrive,
+  Info,
   Loader2,
   RefreshCw,
+  RotateCcw,
   Search,
   ShieldCheck,
   Table2,
@@ -40,6 +42,7 @@ import type {
   ResolvedBlueprintView,
   SelectionState,
 } from '../types/blueprint';
+import type { CatalogAuditReport } from '../types/catalogAudit';
 import type { CollectionManifest } from '../types/manifest';
 import {
   BLUEPRINT_SUMMARIES,
@@ -50,6 +53,12 @@ import {
   loadBlueprintById,
 } from '../data/generated/blueprintLoaders';
 import { downloadTextFile } from '../utils/exporters';
+import { CopyButton } from './CopyButton';
+import {
+  TRUST_LEVEL_META,
+  ValidationAuditDrawer,
+  fetchCatalogAuditOnce,
+} from './ValidationAuditDrawer';
 import {
   explainReportField,
   extractRawSourceSnippet,
@@ -193,6 +202,43 @@ function fetchFieldLookupIndexOnce(): Promise<FieldLookupRecord[]> {
   return cachedFieldIndexPromise;
 }
 
+function formatSourceHint(commandOrEndpoint: string, fileName: string): string {
+  const cmd = (commandOrEndpoint || '').trim();
+  const file = (fileName || '').trim();
+  if (cmd) {
+    const withoutVerb = cmd
+      .replace(/^(GET|POST|PUT|DELETE|PATCH|HEAD)\s+/i, '')
+      .trim();
+    if (withoutVerb.startsWith('/') || /^https?:\/\//i.test(withoutVerb)) {
+      const stripped = withoutVerb
+        .replace(/^https?:\/\/[^/]+/i, '')
+        .split('?')[0]
+        .replace(/\([^)]*\)/g, '');
+      const segments = stripped.split('/').filter(Boolean);
+      if (segments.length > 0) {
+        const last = segments[segments.length - 1];
+        if (
+          segments.length > 1 &&
+          (last.length <= 4 ||
+            /^(list|info|details?|summary|status|items|\{.*\})$/i.test(last))
+        ) {
+          return `${segments[segments.length - 2]}/${last}`;
+        }
+        return last;
+      }
+    }
+  }
+  if (file) {
+    const cleaned = file
+      .replace(/_period_period(?=\.[a-z0-9]+$)/i, '')
+      .replace(/^reports_microsoft_graph_/i, '');
+    if (cleaned.length <= 34) return cleaned;
+    return `…${cleaned.slice(-32)}`;
+  }
+  if (cmd.length <= 34) return cmd;
+  return `${cmd.slice(0, 32)}…`;
+}
+
 function detectManifestInFiles(files: LocalRawFile[]): CollectionManifest | null {
   for (const f of files) {
     if (
@@ -257,6 +303,16 @@ export function ValidatePage({
   const [selectedFieldId, setSelectedFieldId] = useState<string>('');
   const [fieldVisibleLimit, setFieldVisibleLimit] = useState<number>(FIELD_LIST_PAGE_SIZE);
   const [rawSnippetExpanded, setRawSnippetExpanded] = useState(true);
+  const [checkedChecklistIds, setCheckedChecklistIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [failureGuideExpanded, setFailureGuideExpanded] = useState(false);
+
+  // Lazy catalog audit summary (loaded inside useEffect; never blocks Validate)
+  const [auditReport, setAuditReport] = useState<CatalogAuditReport | null>(null);
+  const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
+  const [auditDrawerOpen, setAuditDrawerOpen] = useState(false);
 
   // Lazy-loaded global field index (fetched ONLY when user explicitly switches to 'all')
   const [globalFields, setGlobalFields] = useState<FieldLookupRecord[]>([]);
@@ -278,6 +334,46 @@ export function ValidatePage({
       setDeviceLoading(false);
     }
   }, [view]);
+
+  // Lazily fetch optional catalog-audit.json once inside useEffect (never blocks Validate)
+  const handleRetryCatalogAudit = useCallback(() => {
+    setAuditLoading(true);
+    setAuditError(null);
+    fetchCatalogAuditOnce(true)
+      .then((rep) => {
+        setAuditReport(rep);
+        setAuditLoading(false);
+      })
+      .catch((err) => {
+        setAuditError(
+          err instanceof Error ? err.message : 'Failed to load catalog audit.',
+        );
+        setAuditLoading(false);
+      });
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setAuditLoading(true);
+    fetchCatalogAuditOnce()
+      .then((rep) => {
+        if (!cancelled) {
+          setAuditReport(rep);
+          setAuditLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setAuditError(
+            err instanceof Error ? err.message : 'Failed to load catalog audit.',
+          );
+          setAuditLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Close searchable device dropdown on outside click
   useEffect(() => {
@@ -487,6 +583,20 @@ export function ValidatePage({
     );
   }, [filteredFields, selectedFieldId]);
 
+  // Reset in-RAM validation checklist ticks whenever the active column changes (never persisted to localStorage)
+  useEffect(() => {
+    setCheckedChecklistIds(new Set());
+  }, [selectedRecord?.id]);
+
+  const toggleChecklistItem = useCallback((itemId: string) => {
+    setCheckedChecklistIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(itemId)) next.delete(itemId);
+      else next.add(itemId);
+      return next;
+    });
+  }, []);
+
   // Guard #2: In 'all' mode, lazily load the selected record's single blueprint for inline Report Strip & Raw Snippet
   useEffect(() => {
     if (lookupScope !== 'all' || !selectedRecord) {
@@ -534,7 +644,11 @@ export function ValidatePage({
   const selectedExplanation = useMemo(
     () =>
       selectedRecord
-        ? explainReportField(selectedRecord, contextBlueprint?.traps)
+        ? explainReportField(
+            selectedRecord,
+            contextBlueprint?.traps,
+            contextBlueprint,
+          )
         : null,
     [selectedRecord, contextBlueprint],
   );
@@ -833,9 +947,26 @@ export function ValidatePage({
     window.setTimeout(() => setCopiedSummary(false), 1800);
   };
 
+  const activeAuditDeviceId =
+    selectedRecord?.deviceId || pickedDeviceId || view?.blueprint.id || '';
+  const activeDeviceAudit =
+    auditReport && activeAuditDeviceId
+      ? auditReport.devices[activeAuditDeviceId] ?? null
+      : null;
+  const activeAuditDeviceName =
+    selectedRecord?.deviceName ||
+    (pickedDeviceSummary
+      ? (() => {
+          const b = getBrandDisplayName(pickedDeviceSummary);
+          return pickedDeviceSummary.deviceFamily.toLowerCase().includes(b.toLowerCase())
+            ? pickedDeviceSummary.deviceFamily
+            : `${b} ${pickedDeviceSummary.deviceFamily}`;
+        })()
+      : undefined);
+
   return (
     <div className="space-y-4" data-page="validate">
-      {/* Top Bar: Title, Privacy Badge & 2-Tab Switcher */}
+      {/* Top Bar: Title, Privacy Badge, Catalog Audit & 2-Tab Switcher */}
       <div className="wb-card flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 px-4 py-3 dark:border-slate-800/90">
         <div className="flex flex-wrap items-center gap-2.5">
           {onBack && (
@@ -858,6 +989,25 @@ export function ValidatePage({
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             100% Local Browser Memory — Zero Uploads
           </span>
+          <button
+            type="button"
+            onClick={() => setAuditDrawerOpen(true)}
+            title="Open Catalog Truth & Audit drawer"
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 transition-colors hover:border-indigo-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-indigo-700 dark:hover:bg-slate-800 cursor-pointer"
+          >
+            <ShieldCheck className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+            <span>Catalog Audit</span>
+            {activeDeviceAudit && (
+              <span
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0 text-[10px] font-semibold ${TRUST_LEVEL_META[activeDeviceAudit.trustLevel].badgeCls}`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${TRUST_LEVEL_META[activeDeviceAudit.trustLevel].dotCls}`}
+                />
+                {TRUST_LEVEL_META[activeDeviceAudit.trustLevel].label}
+              </span>
+            )}
+          </button>
         </div>
 
         {/* Clean 2-Tab Workspace Switcher */}
@@ -1249,12 +1399,19 @@ export function ValidatePage({
                                 {rec.deviceName}
                               </span>
                             )}
-                            <span className="rounded bg-slate-100 px-1.5 py-0.2 font-medium dark:bg-slate-800">
+                            <span className="rounded bg-slate-100 px-1.5 py-0.2 font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                               {rec.reportName}
                             </span>
-                            {rec.fileName && (
-                              <span className="truncate font-mono text-slate-400 dark:text-slate-500 max-w-[180px]">
-                                {rec.fileName}
+                            {(rec.commandOrEndpoint || rec.fileName) && (
+                              <span
+                                title={
+                                  [rec.fileName, rec.commandOrEndpoint]
+                                    .filter(Boolean)
+                                    .join(' · ') || undefined
+                                }
+                                className="font-mono text-slate-500 dark:text-slate-400 break-all"
+                              >
+                                {formatSourceHint(rec.commandOrEndpoint, rec.fileName)}
                               </span>
                             )}
                           </div>
@@ -1279,13 +1436,13 @@ export function ValidatePage({
                 </div>
               </div>
 
-              {/* Right Pane: Enriched Plain-English Validation Card */}
+              {/* Right Pane: 3-Step Beginner Walkthrough Card */}
               <div className="lg:col-span-7">
                 {selectedRecord && selectedExplanation ? (
-                  <div className="wb-card rounded-xl border border-slate-200/90 p-5 space-y-4 dark:border-slate-800/90">
-                    {/* Card Header */}
+                  <div className="wb-card rounded-xl border border-slate-200/90 p-5 space-y-5 dark:border-slate-800/90">
+                    {/* Header Strip */}
                     <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3.5 dark:border-slate-800">
-                      <div className="space-y-1">
+                      <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <h2 className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-50">
                             {selectedRecord.columnName}
@@ -1293,6 +1450,51 @@ export function ValidatePage({
                           <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200/80 dark:bg-indigo-950/60 dark:text-indigo-300 dark:ring-indigo-800/70">
                             Sheet: {selectedRecord.reportName}
                           </span>
+                          {/* Granularity Pill */}
+                          <span
+                            title={selectedExplanation.granularity.beginnerHint}
+                            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                              selectedExplanation.granularity.kind === 'summary_total'
+                                ? 'border-amber-300/90 bg-amber-50 text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200'
+                                : selectedExplanation.granularity.kind ===
+                                    'external_reference'
+                                  ? 'border-amber-300/90 bg-amber-50 text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200'
+                                  : 'border-emerald-200/90 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300'
+                            }`}
+                          >
+                            {selectedExplanation.granularity.label}
+                          </span>
+                          {/* Honest Trust Badge (only when catalog audit summary is available) */}
+                          {activeDeviceAudit && (
+                            <button
+                              type="button"
+                              onClick={() => setAuditDrawerOpen(true)}
+                              title={
+                                TRUST_LEVEL_META[activeDeviceAudit.trustLevel]
+                                  .description
+                              }
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold cursor-pointer ${TRUST_LEVEL_META[activeDeviceAudit.trustLevel].badgeCls}`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${TRUST_LEVEL_META[activeDeviceAudit.trustLevel].dotCls}`}
+                              />
+                              <span>
+                                {
+                                  TRUST_LEVEL_META[activeDeviceAudit.trustLevel]
+                                    .label
+                                }
+                              </span>
+                            </button>
+                          )}
+                          {/* Subtle Auto-Drafted Badge */}
+                          {selectedExplanation.isAutoDrafted && (
+                            <span
+                              title="Derived from raw field metadata — confirm exact meaning in the vendor doc."
+                              className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                            >
+                              Auto-Drafted
+                            </span>
+                          )}
                         </div>
                         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                           <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300">
@@ -1313,131 +1515,175 @@ export function ValidatePage({
                       )}
                     </div>
 
-                    {/* Inline Report Sheet Position Preview ("Where This Appears in the Report") */}
-                    {reportPositionContext && (
-                      <div className="space-y-1.5">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            Where This Appears in the Report
-                          </span>
-                          <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                            Column {reportPositionContext.colIndex} of {reportPositionContext.totalCols} on &ldquo;{reportPositionContext.sheetName}&rdquo;
-                          </span>
-                        </div>
-                        <div className="overflow-x-auto rounded-lg border border-slate-200/90 dark:border-slate-800">
-                          <table className="w-full border-collapse text-left text-[11px]">
-                            <thead>
-                              <tr className="border-b border-slate-200/80 bg-slate-50 dark:border-slate-800 dark:bg-[#0d1424]">
-                                {reportPositionContext.neighbors.map((col) => (
-                                  <th
-                                    key={col.headerId}
-                                    className={`px-2.5 py-1.5 whitespace-nowrap font-semibold ${
-                                      col.isTarget
-                                        ? 'bg-indigo-100/90 text-indigo-900 ring-1 ring-inset ring-indigo-300 dark:bg-indigo-950/80 dark:text-indigo-200 dark:ring-indigo-700'
-                                        : 'text-slate-500 dark:text-slate-400'
-                                    }`}
-                                  >
-                                    {col.columnName}
-                                  </th>
-                                ))}
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                              {reportPositionContext.sampleRowCount > 0 ? (
-                                Array.from({ length: reportPositionContext.sampleRowCount }).map((_, rIdx) => (
-                                  <tr key={rIdx}>
-                                    {reportPositionContext.neighbors.map((col) => (
-                                      <td
-                                        key={col.headerId}
-                                        className={`px-2.5 py-1.5 font-mono text-[11px] whitespace-nowrap ${
-                                          col.isTarget
-                                            ? 'bg-indigo-50/70 font-semibold text-indigo-950 dark:bg-indigo-950/40 dark:text-indigo-100'
-                                            : 'text-slate-600 dark:text-slate-400'
-                                        }`}
-                                      >
-                                        {col.samples[rIdx] ?? '—'}
-                                      </td>
-                                    ))}
-                                  </tr>
-                                ))
-                              ) : (
-                                <tr>
-                                  {reportPositionContext.neighbors.map((col) => (
-                                    <td
-                                      key={col.headerId}
-                                      className={`px-2.5 py-1.5 text-[10px] italic ${
-                                        col.isTarget
-                                          ? 'bg-indigo-50/70 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300'
-                                          : 'text-slate-400'
-                                      }`}
-                                    >
-                                      {col.isTarget ? 'Selected column' : 'Neighbor'}
-                                    </td>
-                                  ))}
-                                </tr>
-                              )}
-                            </tbody>
-                          </table>
-                        </div>
+                    {/* Step 1 — Understand What You Are Looking At */}
+                    <section className="space-y-2.5">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                        Step 1 — Understand What You Are Looking At
                       </div>
-                    )}
-
-                    {/* Block 1: What this field is */}
-                    <div className="space-y-1">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        1. What this field is
-                      </div>
-                      <p className="text-xs leading-relaxed text-slate-800 dark:text-slate-200">
+                      <p className="text-xs leading-relaxed text-slate-900 dark:text-slate-100">
                         {selectedExplanation.whatItIs}
                       </p>
-                    </div>
-
-                    {/* Block 2: Why it is presented on the report */}
-                    <div className="space-y-1">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        2. Why it is presented on the report
-                      </div>
-                      <p className="text-xs leading-relaxed text-slate-800 dark:text-slate-200">
+                      <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                        <strong className="font-semibold text-slate-800 dark:text-slate-200">
+                          Why it&apos;s on the report:{' '}
+                        </strong>
                         {selectedExplanation.whyPresented}
                       </p>
-                    </div>
+                      {selectedExplanation.granularity.kind === 'summary_total' && (
+                        <div className="flex items-start gap-2.5 rounded-lg border border-amber-300/90 bg-amber-50/85 px-3.5 py-2.5 text-xs text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-100">
+                          <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                          <div>
+                            <div className="font-semibold">
+                              Summary Total — Do Not Expect Individual User or Device Rows Here
+                            </div>
+                            <p className="mt-0.5 text-[11px] leading-relaxed text-amber-900/90 dark:text-amber-200/90">
+                              {selectedExplanation.granularity.beginnerHint}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </section>
 
-                    {/* Block 3: Where it comes from + Inline Raw Source Snippet */}
-                    <div className="space-y-2">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        3. Where it comes from
+                    {/* Step 2 — Trace Raw -> Report (Visual Side-by-Side) */}
+                    <section className="space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+                      <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                        Step 2 — Trace Raw &rarr; Report
                       </div>
-                      {selectedExplanation.whereItComesFrom.isExternalReference ? (
-                        <div className="inline-flex items-center gap-2 rounded-lg border border-amber-300/80 bg-amber-50/90 px-3 py-2 text-xs font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
-                          <Database className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                          <span>
-                            {selectedExplanation.whereItComesFrom.externalBadgeLabel}
-                          </span>
+
+                      {selectedExplanation.rawToReportFlow.isExternal ? (
+                        <div className="space-y-2.5">
+                          <div className="flex items-start gap-2.5 rounded-lg border border-amber-300/80 bg-amber-50/90 px-3.5 py-2.5 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950/45 dark:text-amber-100">
+                            <Database className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                            <div>
+                              <div className="font-semibold">
+                                {selectedExplanation.whereItComesFrom.externalBadgeLabel}
+                              </div>
+                              <p className="mt-0.5 text-[11px] text-amber-900/90 dark:text-amber-200/90">
+                                {selectedExplanation.granularity.beginnerHint}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                            <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/50 p-3 dark:border-emerald-900/60 dark:bg-emerald-950/25">
+                              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                                Simple English Rule
+                              </div>
+                              <p className="mt-1 text-xs leading-relaxed text-emerald-950 dark:text-emerald-100">
+                                {selectedExplanation.rawToReportFlow.simpleRule}
+                              </p>
+                            </div>
+                            <div className="rounded-lg border border-indigo-200/80 bg-indigo-50/50 p-3 dark:border-indigo-900/60 dark:bg-indigo-950/25">
+                              <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
+                                Expected Report Cell
+                              </div>
+                              <div className="mt-1 font-mono text-xs font-bold text-indigo-950 dark:text-indigo-100 break-words">
+                                {selectedExplanation.rawToReportFlow.expectedReportValue}
+                              </div>
+                              <div className="mt-0.5 text-[10px] text-slate-500 dark:text-slate-400">
+                                Column: {selectedRecord.columnName}
+                              </div>
+                            </div>
+                          </div>
                         </div>
                       ) : (
                         <>
-                          <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/80 p-2.5 text-xs dark:border-slate-800 dark:bg-slate-950/60">
-                            {selectedExplanation.whereItComesFrom.commandOrEndpoint && (
-                              <>
-                                <span className="inline-flex items-center gap-1 rounded bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800 ring-1 ring-slate-200 dark:bg-slate-900 dark:text-slate-200 dark:ring-slate-700">
-                                  <Terminal className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                                  {selectedExplanation.whereItComesFrom.commandOrEndpoint}
+                          {/* 3-Column Horizontal Flow (stacks on mobile) */}
+                          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-3">
+                            <div className="rounded-lg border border-slate-200/90 bg-slate-50/75 p-3 space-y-1.5 dark:border-slate-800 dark:bg-slate-900/60">
+                              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                1. Raw Source &amp; Sample Value
+                              </div>
+                              <div className="font-mono text-[11px] font-semibold text-sky-700 dark:text-sky-300 break-all">
+                                {selectedExplanation.rawToReportFlow.rawKey ||
+                                  selectedRecord.columnName}
+                              </div>
+                              <div className="rounded bg-white px-2 py-1 font-mono text-xs font-bold text-slate-900 ring-1 ring-slate-200/90 dark:bg-slate-950 dark:text-slate-100 dark:ring-slate-700 break-words">
+                                {selectedExplanation.rawToReportFlow.sampleRawValue}
+                              </div>
+                              {selectedExplanation.rawToReportFlow.rawFileName && (
+                                <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400 break-all">
+                                  {selectedExplanation.rawToReportFlow.rawFileName}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/50 p-3 space-y-1.5 dark:border-emerald-900/60 dark:bg-emerald-950/25">
+                              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                                2. Simple English Rule (No SQL/Math)
+                              </div>
+                              <p className="text-xs leading-relaxed text-emerald-950 dark:text-emerald-100">
+                                {selectedExplanation.rawToReportFlow.simpleRule}
+                              </p>
+                            </div>
+
+                            <div className="rounded-lg border border-indigo-200/90 bg-indigo-50/50 p-3 space-y-1.5 dark:border-indigo-900/60 dark:bg-indigo-950/25">
+                              <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
+                                3. Expected Report Cell
+                              </div>
+                              <div className="rounded bg-white px-2 py-1 font-mono text-xs font-bold text-indigo-950 ring-1 ring-indigo-200/80 dark:bg-slate-950 dark:text-indigo-100 dark:ring-indigo-800/70 break-words">
+                                {selectedExplanation.rawToReportFlow.expectedReportValue}
+                              </div>
+                              <div className="text-[10px] text-slate-600 dark:text-slate-300">
+                                Sheet &ldquo;{selectedRecord.reportName}&rdquo; ·{' '}
+                                <span className="font-mono">
+                                  {selectedRecord.metricUnitType || 'String'}
                                 </span>
-                                <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
-                              </>
-                            )}
-                            <span className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-700 ring-1 ring-indigo-200/80 dark:bg-indigo-950/60 dark:text-indigo-300 dark:ring-indigo-800/70">
-                              <FileCode2 className="h-3 w-3" />
-                              {selectedExplanation.whereItComesFrom.rawFileName || 'Raw Output File'}
-                            </span>
-                            <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
-                            <code className="rounded bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-sky-700 ring-1 ring-sky-200/80 dark:bg-slate-900 dark:text-sky-300 dark:ring-sky-800/70">
-                              {selectedExplanation.whereItComesFrom.rawFieldName ||
-                                selectedRecord.columnName}
-                            </code>
+                              </div>
+                            </div>
                           </div>
 
-                          {/* Inline Raw Source Snippet (5-8 lines centered on matched key) */}
+                          {/* Full Untruncated Endpoint + Raw Filename (wrapped cleanly with 1-click Copy button) */}
+                          {(selectedExplanation.whereItComesFrom.commandOrEndpoint ||
+                            selectedExplanation.whereItComesFrom.rawFileName) && (
+                            <div className="rounded-lg border border-slate-200/80 bg-slate-50/70 p-3 space-y-2 dark:border-slate-800 dark:bg-slate-950/60">
+                              {selectedExplanation.whereItComesFrom.commandOrEndpoint && (
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <div className="min-w-0 flex-1 space-y-0.5">
+                                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                      Collection Endpoint / Command
+                                    </div>
+                                    <div className="flex items-start gap-1.5 font-mono text-[11px] font-semibold text-slate-800 dark:text-slate-200 break-all">
+                                      <Terminal className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                                      <span>
+                                        {
+                                          selectedExplanation.whereItComesFrom
+                                            .commandOrEndpoint
+                                        }
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <CopyButton
+                                    text={
+                                      selectedExplanation.whereItComesFrom
+                                        .commandOrEndpoint
+                                    }
+                                    label="Copy"
+                                  />
+                                </div>
+                              )}
+                              {selectedExplanation.whereItComesFrom.rawFileName && (
+                                <div className="flex flex-wrap items-start justify-between gap-2 border-t border-slate-200/70 pt-2 first:border-t-0 first:pt-0 dark:border-slate-800">
+                                  <div className="min-w-0 flex-1 space-y-0.5">
+                                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                      Raw Output File
+                                    </div>
+                                    <div className="flex items-start gap-1.5 font-mono text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 break-all">
+                                      <FileCode2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                      <span>
+                                        {selectedExplanation.whereItComesFrom.rawFileName}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <CopyButton
+                                    text={selectedExplanation.whereItComesFrom.rawFileName}
+                                    label="Copy"
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Collapsible Raw Sample Preview (5-8 lines centered on matched key) */}
                           {rawSourceSnippet && (
                             <div className="overflow-hidden rounded-lg border border-slate-200/90 bg-slate-950 text-slate-200 dark:border-slate-800">
                               <button
@@ -1485,46 +1731,221 @@ export function ValidatePage({
                           )}
                         </>
                       )}
-                    </div>
 
-                    {/* Block 4: Simple English Rule (NO SQL, NO MATH FORMULAS) */}
-                    <div className="space-y-1">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        4. Simple English Rule
-                      </div>
-                      <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/50 px-3.5 py-2.5 text-xs leading-relaxed text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-100">
-                        {selectedExplanation.simpleEnglishRule}
-                      </div>
-                    </div>
+                      {/* Inline Report Sheet Position Preview ("Where This Appears in the Report") */}
+                      {reportPositionContext && (
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                              Where This Appears in the Report
+                            </span>
+                            <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                              Column {reportPositionContext.colIndex} of{' '}
+                              {reportPositionContext.totalCols} on &ldquo;
+                              {reportPositionContext.sheetName}&rdquo;
+                            </span>
+                          </div>
+                          <div className="overflow-x-auto rounded-lg border border-slate-200/90 dark:border-slate-800">
+                            <table className="w-full border-collapse text-left text-[11px]">
+                              <thead>
+                                <tr className="border-b border-slate-200/80 bg-slate-50 dark:border-slate-800 dark:bg-[#0d1424]">
+                                  {reportPositionContext.neighbors.map((col) => (
+                                    <th
+                                      key={col.headerId}
+                                      className={`px-2.5 py-1.5 whitespace-nowrap font-semibold ${
+                                        col.isTarget
+                                          ? 'bg-indigo-100/90 text-indigo-900 ring-1 ring-inset ring-indigo-300 dark:bg-indigo-950/80 dark:text-indigo-200 dark:ring-indigo-700'
+                                          : 'text-slate-500 dark:text-slate-400'
+                                      }`}
+                                    >
+                                      {col.columnName}
+                                    </th>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                                {reportPositionContext.sampleRowCount > 0 ? (
+                                  Array.from({
+                                    length: reportPositionContext.sampleRowCount,
+                                  }).map((_, rIdx) => (
+                                    <tr key={rIdx}>
+                                      {reportPositionContext.neighbors.map((col) => (
+                                        <td
+                                          key={col.headerId}
+                                          className={`px-2.5 py-1.5 font-mono text-[11px] whitespace-nowrap ${
+                                            col.isTarget
+                                              ? 'bg-indigo-50/70 font-semibold text-indigo-950 dark:bg-indigo-950/40 dark:text-indigo-100'
+                                              : 'text-slate-600 dark:text-slate-400'
+                                          }`}
+                                        >
+                                          {col.samples[rIdx] ?? '—'}
+                                        </td>
+                                      ))}
+                                    </tr>
+                                  ))
+                                ) : (
+                                  <tr>
+                                    {reportPositionContext.neighbors.map((col) => (
+                                      <td
+                                        key={col.headerId}
+                                        className={`px-2.5 py-1.5 text-[10px] italic ${
+                                          col.isTarget
+                                            ? 'bg-indigo-50/70 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300'
+                                            : 'text-slate-400'
+                                        }`}
+                                      >
+                                        {col.isTarget ? 'Selected column' : 'Neighbor'}
+                                      </td>
+                                    ))}
+                                  </tr>
+                                )}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      )}
+                    </section>
 
-                    {/* Block 5: What to Check / Red Flags + Exact Jump Buttons */}
-                    <div className="space-y-2.5">
-                      <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                        5. What to Check &amp; Red Flags
+                    {/* Step 3 — Beginner's 4-Point Validation Checklist & Real Red Flags */}
+                    <section className="space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                          Step 3 — Beginner&apos;s 4-Point Validation Checklist &amp; Real Red Flags
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                            {checkedChecklistIds.size} /{' '}
+                            {selectedExplanation.beginnerChecklist.length} checked
+                          </span>
+                          <button
+                            type="button"
+                            disabled={checkedChecklistIds.size === 0}
+                            onClick={() => setCheckedChecklistIds(new Set())}
+                            className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            <span>Reset Checks</span>
+                          </button>
+                        </div>
                       </div>
-                      <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
-                        {selectedExplanation.quickManualCheck}
-                      </p>
-                      <ul className="space-y-1.5 rounded-lg border border-slate-200/80 bg-slate-50/70 p-3 text-xs dark:border-slate-800 dark:bg-slate-900/60">
-                        <li className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
-                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                          <span>
-                            <strong className="font-semibold text-slate-900 dark:text-slate-100">
-                              Healthy value:{' '}
-                            </strong>
-                            {selectedExplanation.whatToCheck.healthyValue}
+
+                      {/* Interactive In-RAM 4-Point Checklist (never saved to localStorage) */}
+                      <div className="space-y-2">
+                        {selectedExplanation.beginnerChecklist.map((item) => {
+                          const isChecked = checkedChecklistIds.has(item.id);
+                          return (
+                            <label
+                              key={item.id}
+                              className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-xs transition-colors cursor-pointer ${
+                                isChecked
+                                  ? 'border-emerald-200/90 bg-emerald-50/50 dark:border-emerald-900/60 dark:bg-emerald-950/20'
+                                  : 'border-slate-200/80 bg-slate-50/60 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900/50 dark:hover:bg-slate-900'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => toggleChecklistItem(item.id)}
+                                className="mt-0.5 h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 dark:border-slate-600 dark:bg-slate-800"
+                              />
+                              <span
+                                className={
+                                  isChecked
+                                    ? 'text-slate-500 line-through dark:text-slate-400'
+                                    : 'text-slate-700 dark:text-slate-300'
+                                }
+                              >
+                                <strong className="font-semibold text-slate-900 dark:text-slate-100">
+                                  {item.title}:{' '}
+                                </strong>
+                                {item.check}
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+
+                      {/* Genuine Device Traps ONLY (no generic fallback guesses) */}
+                      <div className="space-y-1.5">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Real Red Flags for This Column
+                        </div>
+                        {selectedExplanation.relevantTraps.length > 0 ? (
+                          <ul className="space-y-1.5 rounded-lg border border-amber-200/90 bg-amber-50/60 p-3 text-xs dark:border-amber-900/60 dark:bg-amber-950/25">
+                            {selectedExplanation.relevantTraps.map((trap, idx) => (
+                              <li
+                                key={idx}
+                                className="flex items-start gap-2 text-amber-950 dark:text-amber-100"
+                              >
+                                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                                <span>{trap}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <div className="flex items-center gap-2 rounded-lg border border-slate-200/80 bg-slate-50/60 px-3 py-2 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-400">
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                            <span>No special device traps flagged for this column.</span>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Collapsible Compact Failure Classification Guide (Type A–D) */}
+                      <div className="overflow-hidden rounded-lg border border-slate-200/80 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-900/40">
+                        <button
+                          type="button"
+                          onClick={() => setFailureGuideExpanded((v) => !v)}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100/70 dark:text-slate-200 dark:hover:bg-slate-800/50 cursor-pointer"
+                        >
+                          <span className="inline-flex items-center gap-1.5">
+                            {failureGuideExpanded ? (
+                              <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                            ) : (
+                              <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                            )}
+                            <span>How to Classify a Failure (Type A–D Guide)</span>
                           </span>
-                        </li>
-                        <li className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
-                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
-                          <span>
-                            <strong className="font-semibold text-slate-900 dark:text-slate-100">
-                              Common trap:{' '}
-                            </strong>
-                            {selectedExplanation.whatToCheck.commonTrap}
+                          <span className="text-[10px] font-medium text-slate-400">
+                            {failureGuideExpanded ? 'Hide' : 'Show'}
                           </span>
-                        </li>
-                      </ul>
+                        </button>
+                        {failureGuideExpanded && (
+                          <div className="grid grid-cols-1 gap-2 border-t border-slate-200/80 p-3 text-[11px] sm:grid-cols-2 dark:border-slate-800">
+                            <div className="rounded border border-slate-200/80 bg-white p-2 dark:border-slate-800 dark:bg-slate-950/70">
+                              <div className="font-bold text-rose-700 dark:text-rose-300">
+                                Type A — Not Collected
+                              </div>
+                              <p className="mt-0.5 text-slate-600 dark:text-slate-300">
+                                The raw file is missing, empty, or returned an RBAC/API permission error. Check Scope &amp; APIs and Preflight Health.
+                              </p>
+                            </div>
+                            <div className="rounded border border-slate-200/80 bg-white p-2 dark:border-slate-800 dark:bg-slate-950/70">
+                              <div className="font-bold text-amber-700 dark:text-amber-300">
+                                Type B — Blank in Raw Output
+                              </div>
+                              <p className="mt-0.5 text-slate-600 dark:text-slate-300">
+                                The raw file exists, but the source field is null or omitted by this device/OS version. Verify in Raw Sample Preview.
+                              </p>
+                            </div>
+                            <div className="rounded border border-slate-200/80 bg-white p-2 dark:border-slate-800 dark:bg-slate-950/70">
+                              <div className="font-bold text-indigo-700 dark:text-indigo-300">
+                                Type C — Dropped or Altered by Parser
+                              </div>
+                              <p className="mt-0.5 text-slate-600 dark:text-slate-300">
+                                The raw key has a value, but the report cell is blank, wrong, or shifted. Compare the raw key against the Simple English Rule.
+                              </p>
+                            </div>
+                            <div className="rounded border border-slate-200/80 bg-white p-2 dark:border-slate-800 dark:bg-slate-950/70">
+                              <div className="font-bold text-sky-700 dark:text-sky-300">
+                                Type D — Unit or Format Mismatch
+                              </div>
+                              <p className="mt-0.5 text-slate-600 dark:text-slate-300">
+                                Both raw and report values exist, but units (GB vs GiB, bytes vs MiB), timezone (UTC vs local), or date formats differ.
+                              </p>
+                            </div>
+                          </div>
+                        )}
+                      </div>
 
                       {/* Exact Deep-Link Jump Buttons */}
                       <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -1587,7 +2008,7 @@ export function ValidatePage({
                             </button>
                           )}
                       </div>
-                    </div>
+                    </section>
                   </div>
                 ) : (
                   <div className="wb-card rounded-xl border border-dashed border-slate-300 p-12 text-center text-xs text-slate-500 dark:border-slate-700 dark:text-slate-400">
@@ -2377,6 +2798,17 @@ export function ValidatePage({
           )}
         </div>
       )}
+
+      <ValidationAuditDrawer
+        open={auditDrawerOpen}
+        onClose={() => setAuditDrawerOpen(false)}
+        report={auditReport}
+        loading={auditLoading}
+        error={auditError}
+        onRetry={handleRetryCatalogAudit}
+        activeDeviceId={activeAuditDeviceId || undefined}
+        activeDeviceName={activeAuditDeviceName}
+      />
     </div>
   );
 }
